@@ -69,6 +69,11 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .steps { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0; margin: 6px 0 0; list-style: none; color: var(--muted); font-size: 13px; }
 .steps li::before { content: ""; display: inline-block; width: 7px; height: 7px; background: var(--accent); border-radius: 50%; margin-inline-end: 8px; }
 /* filters */
+.catalog-tools { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr); align-items: end; gap: 14px; margin-top: 18px; }
+.searchbox { display: grid; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.searchbox input { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 10px 14px; }
+.catalog-note { margin: 0; color: var(--muted); font-size: 13px; }
+@media (max-width: 650px) { .catalog-tools { grid-template-columns: 1fr; } }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; padding-block: 12px 18px; }
 .tab { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 16px; min-height: 38px; }
 .tab[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -138,6 +143,7 @@ textarea { min-height: 64px; resize: vertical; }
 <button class="btn-ghost" data-act="lang" id="lang-btn" type="button">English</button>
 <a class="btn-ghost" href="#contact" id="contact-link">تواصل معنا</a>
 <a class="btn-ghost" href="#main" id="shop-link">Shop products</a>
+<button class="btn-ghost" id="cart-btn" type="button" data-act="cart"><span id="cart-label">Saved items</span> <span class="count" id="cart-count">0</span></button>
 </div>
 </header>
 <main class="wrap" id="main">
@@ -146,6 +152,7 @@ textarea { min-height: 64px; resize: vertical; }
 <p id="hero-p">بطاقات هدايا رقمية، ألعاب، شحن هاتف، برامج واشتراكات رقمية — في متجر واحد.</p>
 <ul class="steps" id="hero-steps"></ul>
 </section>
+<div class="catalog-tools"><label class="searchbox" for="catalog-search"><span id="search-label">Search products</span><input id="catalog-search" type="search" autocomplete="off" placeholder="Search gift cards, games, software…"></label><p class="catalog-note" id="catalog-note">Browse products by category. Items marked Coming soon are not yet available to purchase.</p></div>
 <div class="tabs" id="tabs" role="group"></div>
 <div class="grid" id="grid"></div>
 <noscript><p class="disclose">Akram Digital Shop — digital gift cards, gaming, mobile top-ups, software and online services. JavaScript is required for language and catalogue filters.</p></noscript>
@@ -201,7 +208,7 @@ en: {
 brand: "Akram Digital Shop", langBtn: "العربية", contactLink: "Support", close: "Close", cartLabel: "Saved items", languageLabel: "Change language", decrease: "Decrease quantity", increase: "Increase quantity", skip: "Skip to content",
 heroH: "Your digital world, delivered simply.", heroP: "Discover digital gift cards, gaming credit, mobile top-ups, software and trusted online services — all in one place.",
 steps: ["Explore digital categories", "Choose the right product", "Get clear delivery and support information"],
-all: "All products", services: "Coming soon", partners: "Partner offers", badgeOwn: "Coming soon", badgePartner: "Partner offer", perMonth: "per month",
+all: "All products", searchLabel: "Search the catalogue", searchPlaceholder: "Search gift cards, games, software…", catalogNote: "Browse by category. Products marked Coming soon are not yet available to purchase.", noResults: "No products match your search. Try another term.", services: "Coming soon", partners: "Partner offers", badgeOwn: "Coming soon", badgePartner: "Partner offer", perMonth: "per month",
 priceAtPartner: "See offer and price", add: "Add to list", open: "View offer", coming: "Coming soon",
 disclose: "Some partner links may be affiliate links. If you purchase through them, Akram Digital Shop may earn a commission at no extra cost to you. Partner pricing and terms are set by the provider.",
 discloseNone: "Partner offers open the provider's website. Prices and terms are set by each provider.",
@@ -221,7 +228,7 @@ ar: {
 brand: "Akram Digital Shop", langBtn: "English", contactLink: "الدعم", close: "إغلاق", cartLabel: "العناصر المحفوظة", languageLabel: "تغيير اللغة", decrease: "تقليل الكمية", increase: "زيادة الكمية", skip: "تخطَّ إلى المحتوى",
 heroH: "عالمك الرقمي، أصبح أقرب إليك.", heroP: "اكتشف بطاقات الهدايا الرقمية، وشحن الألعاب والهاتف، والبرامج، والخدمات الرقمية الموثوقة في مكان واحد.",
 steps: ["تصفّح الأقسام الرقمية", "اختر المنتج المناسب", "اطّلع على تفاصيل التسليم والدعم"],
-all: "كل المنتجات", services: "قريبًا", partners: "عروض الشركاء", badgeOwn: "قريبًا", badgePartner: "عرض شريك", perMonth: "شهريًا",
+all: "كل المنتجات", searchLabel: "ابحث في المتجر", searchPlaceholder: "ابحث عن بطاقات الهدايا والألعاب والبرامج…", catalogNote: "تصفح حسب القسم. المنتجات التي تحمل قريبًا غير متاحة للشراء بعد.", noResults: "لا توجد منتجات مطابقة. جرّب كلمة أخرى.", services: "قريبًا", partners: "عروض الشركاء", badgeOwn: "قريبًا", badgePartner: "عرض شريك", perMonth: "شهريًا",
 priceAtPartner: "عرض السعر والتفاصيل", add: "أضف إلى القائمة", open: "عرض العرض", coming: "قريبًا",
 disclose: "قد تتضمن بعض روابط الشركاء روابط تسويقية. قد يحصل متجر أكرم الرقمي على عمولة دون تكلفة إضافية عليك. يحدد المزوّد الأسعار والشروط.",
 discloseNone: "تفتح عروض الشركاء موقع المزوّد مباشرة. الأسعار والشروط يحددها كل مزوّد.",
@@ -269,7 +276,7 @@ obsoleteKeys.forEach(function (k) { window.localStorage.removeItem(k); });
 // Language: saved choice first, otherwise the browser's language (Arabic or English).
 var savedLanguage = load("ads_lang", null);
 if (savedLanguage !== "en" && savedLanguage !== "ar") savedLanguage = ((navigator.language || "ar").toLowerCase().indexOf("ar") === 0) ? "ar" : "en";
-var S = { lang: savedLanguage, cart: cleanCart(load("ads_cart", {})), filter: "all", note: "", copyFallback: "", contactName: "", contactEmail: "" };
+var S = { lang: savedLanguage, cart: cleanCart(load("ads_cart", {})), filter: "all", query: "", note: "", copyFallback: "", contactName: "", contactEmail: "" };
 function t(key) { return I18N[S.lang][key] || I18N.en[key] || key; }
 function esc(value) {
 return String(value).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
@@ -326,7 +333,9 @@ document.getElementById("lang-btn").setAttribute("aria-label", t("languageLabel"
 setText("contact-link", t("contactLink"));
 var shopLink = document.getElementById("shop-link"); if (shopLink) shopLink.textContent = S.lang === "ar" ? "تسوق المنتجات" : "Shop products";
 setText("skip", t("skip"));
-document.getElementById("cart-btn").setAttribute("aria-label", t("cartLabel"));
+var cartBtn = document.getElementById("cart-btn"); if (cartBtn) { cartBtn.setAttribute("aria-label", t("cartLabel")); setText("cart-label", t("cartLabel")); }
+setText("search-label", t("searchLabel")); var searchInput = document.getElementById("catalog-search"); if (searchInput) { searchInput.placeholder = t("searchPlaceholder"); searchInput.value = S.query; }
+setText("catalog-note", t("catalogNote"));
 setText("hero-h", t("heroH"));
 setText("hero-p", t("heroP"));
 document.getElementById("hero-steps").innerHTML = t("steps").map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("");
@@ -352,8 +361,13 @@ return '<button class="tab" type="button" data-act="filter" data-v="' + f[0] + '
 }).join("");
 }
 function renderGrid() {
-var list = PRODUCTS.filter(function (p) { return S.filter === "all" || p.category === S.filter; });
-document.getElementById("grid").innerHTML = list.map(function (p) {
+var q = S.query.trim().toLowerCase();
+var list = PRODUCTS.filter(function (p) {
+var categoryMatch = S.filter === "all" || p.category === S.filter;
+var haystack = [p.en.n, p.en.d, p.ar.n, p.ar.d, p.category].join(" ").toLowerCase();
+return categoryMatch && (!q || haystack.indexOf(q) !== -1);
+});
+document.getElementById("grid").innerHTML = list.length ? list.map(function (p) {
 var isPartner = p.kind === "partner";
 var price = isPartner ? '<div class="price note">' + esc(t("priceAtPartner")) + '</div>' : '<div class="price note">' + esc(t("coming")) + '</div>';
 var action = isPartner
@@ -361,7 +375,7 @@ var action = isPartner
 : '<button class="btn alt" type="button" disabled aria-disabled="true">' + esc(t("coming")) + '</button>';
 return '<article class="card ' + (isPartner ? 'partner' : 'coming') + '"><div class="tile"><span class="badge">' + esc(isPartner ? t("badgePartner") : t("badgeOwn")) + '</span>' + icon(p.icon) + '</div>' +
 '<div class="body"><h3>' + esc(p[S.lang].n) + '</h3><p>' + esc(p[S.lang].d) + '</p>' + price + action + '</div></article>';
-}).join("");
+}).join("") : '<p class="empty">' + esc(t("noResults")) + '</p>';
 }
 function renderCart() {
 var items = cartItems();
@@ -488,6 +502,7 @@ if (ok) { S.copyFallback = ""; renderCart(); toast(t("copied")); } else fail();
 });
 document.addEventListener("input", function (event) {
 var id = event.target && event.target.id;
+if (id === "catalog-search") { S.query = event.target.value; renderGrid(); return; }
 if (id === "note") S.note = event.target.value;
 else if (id === "contact-name") S.contactName = event.target.value;
 else if (id === "contact-email") S.contactEmail = event.target.value;
