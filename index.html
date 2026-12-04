@@ -122,6 +122,9 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .panel h2 { font-size: 20px; }
 .panel p { margin: 0; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.payment-info { margin-block-start: 8px; padding-block-start: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.payment-info h3 { font-size: 16px; margin: 0; }
+.payment-info p { font-size: 13px; line-height: 1.7; }
 .foot { margin-block-start: 32px; padding-block-start: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
 .foot a { color: var(--muted); }
 /* drawer */
@@ -219,7 +222,7 @@ textarea { min-height: 64px; resize: vertical; }
 <p class="disclose" id="disclose"></p>
 <div class="info">
 <section class="panel" id="about" aria-labelledby="about-h"><h2 id="about-h"></h2><p id="about-p"></p></section>
-<section class="panel" id="contact" aria-labelledby="contact-h"><h2 id="contact-h"></h2><p id="contact-p"></p><div class="actions" id="contact-actions"></div></section>
+<section class="panel" id="contact" aria-labelledby="contact-h"><h2 id="contact-h"></h2><p id="contact-p"></p><div class="actions" id="contact-actions"></div><div class="payment-info"><h3 id="payment-h"></h3><p id="payment-p"></p></div></section>
 </div>
 <nav class="foot" id="foot" aria-label="Legal"></nav>
 </main>
@@ -292,7 +295,7 @@ priceAtPartner: "See offer and price", add: "Add to list", open: "View offer", c
 disclose: "Some partner links may be affiliate links. If you purchase through them, Akram Digital Shop may earn a commission at no extra cost to you. Partner pricing and terms are set by the provider.",
 discloseNone: "Partner offers open the provider's website. Prices and terms are set by each provider.",
 aboutH: "A smarter digital shop", aboutP: "Akram Digital Shop is building a convenient marketplace for digital products, including gift cards, gaming, mobile recharge, software and subscriptions. Product availability, regional restrictions, delivery and support terms will be shown clearly before an order is accepted.",
-contactH: "Customer support", contactP: "Need help choosing a digital product? Contact our support team.", contactNone: "Customer support contact details will be published here shortly.",
+contactH: "Customer support", contactP: "Need help choosing a digital product? Contact our support team.", contactNone: "Customer support contact details will be published here shortly.", paymentH: "Payment methods", paymentP: "Available on request: Binance Pay and BaridiMob (manual transfer; details shared privately after support confirms your order). Visa and PayPal secure checkout links are not configured yet. Do not send payment until the store confirms the amount and availability. No payment is collected on this website.",
 waBtn: "WhatsApp", emailBtn: "Email", terms: "Terms", privacy: "Privacy", refund: "Refunds", cart: "Saved items", cartEmpty: "Your saved list is empty.",
 remove: "Remove", oneTime: "Products", monthly: "Subscriptions", deposit: "Estimated total", depositNote: "No payment is collected on this website at this time.",
 partnerOffers: "Partner offers", note: "Order details (optional)", contactName: "Your name (optional)", contactEmail: "Email (optional)", send: "Contact support", copy: "Copy details",
@@ -312,7 +315,7 @@ priceAtPartner: "عرض السعر والتفاصيل", add: "أضف إلى ال
 disclose: "قد تتضمن بعض روابط الشركاء روابط تسويقية. قد يحصل متجر أكرم الرقمي على عمولة دون تكلفة إضافية عليك. يحدد المزوّد الأسعار والشروط.",
 discloseNone: "تفتح عروض الشركاء موقع المزوّد مباشرة. الأسعار والشروط يحددها كل مزوّد.",
 aboutH: "متجرك الرقمي بطريقة أسهل", aboutP: "يبني متجر أكرم الرقمي سوقًا للمنتجات الرقمية يشمل بطاقات الهدايا، والألعاب، وشحن الهاتف، والبرامج والاشتراكات. سنوضح توفر كل منتج والبلدان المدعومة وطريقة التسليم وشروط الاسترداد قبل قبول الطلب.",
-contactH: "خدمة العملاء", contactP: "هل تحتاج مساعدة في اختيار منتج رقمي؟ تواصل مع فريق الدعم.", contactNone: "سيتم نشر بيانات خدمة العملاء هنا قريبًا.",
+contactH: "خدمة العملاء", contactP: "هل تحتاج مساعدة في اختيار منتج رقمي؟ تواصل مع فريق الدعم.", contactNone: "سيتم نشر بيانات خدمة العملاء هنا قريبًا.", paymentH: "طرق الدفع", paymentP: "متاحة عند الطلب: Binance Pay وBaridiMob (تحويل يدوي؛ تُرسل التفاصيل بشكل خاص بعد تأكيد الطلب من الدعم). روابط الدفع الآمن عبر Visa وPayPal غير مُعدّة بعد. لا ترسل أي مبلغ قبل تأكيد المتجر للمبلغ والتوفر. لا يتم تحصيل أي مدفوعات عبر هذا الموقع.",
 waBtn: "واتساب", emailBtn: "البريد الإلكتروني", terms: "الشروط", privacy: "الخصوصية", refund: "الاسترداد", cart: "العناصر المحفوظة", cartEmpty: "قائمة العناصر المحفوظة فارغة.",
 remove: "حذف", oneTime: "المنتجات", monthly: "الاشتراكات", deposit: "الإجمالي التقديري", depositNote: "لا يتم تحصيل أي مدفوعات عبر هذا الموقع حاليًا.",
 partnerOffers: "عروض الشركاء", note: "تفاصيل الطلب (اختياري)", contactName: "اسمك (اختياري)", contactEmail: "البريد الإلكتروني (اختياري)", send: "تواصل مع الدعم", copy: "نسخ التفاصيل",
@@ -423,6 +426,8 @@ setText("disclose", (hasAffiliate() ? t("disclose") : t("discloseNone")) + " " +
 setText("about-h", t("aboutH"));
 setText("about-p", t("aboutP"));
 setText("contact-h", t("contactH"));
+setText("payment-h", t("paymentH"));
+setText("payment-p", t("paymentP"));
 var hasContact = validWhatsApp() || validEmail();
 setText("contact-p", hasContact ? t("contactP") : t("contactNone"));
 var acts = "";
