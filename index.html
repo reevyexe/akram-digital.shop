@@ -69,6 +69,28 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .steps { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0; margin: 6px 0 0; list-style: none; color: var(--muted); font-size: 13px; }
 .steps li::before { content: ""; display: inline-block; width: 7px; height: 7px; background: var(--accent); border-radius: 50%; margin-inline-end: 8px; }
 /* filters */
+.brand-showcase { margin: 28px 0 22px; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(135deg, rgba(139,124,255,.09), rgba(18,26,45,.55)); }
+.brand-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+.brand-heading h2 { font-size: clamp(20px,3vw,26px); }
+.eyebrow { color:var(--accent); font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; margin:0 0 5px; }
+.brand-status { border:1px solid var(--line); border-radius:999px; padding:6px 10px; color:var(--muted); font-size:11px; white-space:nowrap; }
+.brand-logos { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.brand-word { min-height:62px; display:flex; align-items:center; justify-content:center; gap:2px; padding:10px; border:1px solid var(--line); border-radius:12px; background:rgba(9,14,27,.5); color:#F4F7FF; font-size:clamp(12px,1.5vw,17px); font-weight:750; letter-spacing:-.04em; text-align:center; }
+.brand-word.netflix { color:#E50914; letter-spacing:.03em; font-family:Arial,sans-serif; }
+.brand-word.spotify { color:#1ED760; }
+.brand-word.disney { color:#B9C8FF; font-family:Georgia,serif; font-style:italic; }
+.brand-word.disney span { color:#B9C8FF; }
+.brand-word.youtube { color:#FF5555; }
+.brand-word.prime { color:#A8D9FF; }
+.brand-word.steam { color:#C8D6E5; letter-spacing:.08em; }
+.brand-word.playstation { color:#D7DFFF; }
+.brand-word.xbox { color:#8BCF75; letter-spacing:.08em; }
+.brand-word.apple { color:#F1F3F7; }
+.brand-word.google { color:#A9C7FF; }
+.brand-word.chatgpt { color:#A6E5D6; }
+.brand-disclaimer { margin:14px 0 0; color:var(--muted); font-size:11px; }
+@media(max-width:760px){.brand-logos{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:420px){.brand-logos{grid-template-columns:repeat(2,minmax(0,1fr));}.brand-showcase{padding:15px;}}
 .catalog-tools { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr); align-items: end; gap: 14px; margin-top: 18px; }
 .searchbox { display: grid; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .searchbox input { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 10px 14px; }
@@ -152,6 +174,7 @@ textarea { min-height: 64px; resize: vertical; }
 <p id="hero-p">بطاقات هدايا رقمية، ألعاب، شحن هاتف، برامج واشتراكات رقمية — في متجر واحد.</p>
 <ul class="steps" id="hero-steps"></ul>
 </section>
+<section class="brand-showcase" aria-labelledby="brands-title"><div class="brand-heading"><div><p class="eyebrow" id="brands-eyebrow">Explore the digital brands you love</p><h2 id="brands-title">Popular digital brands</h2></div><span class="brand-status" id="brands-status">Catalogue expanding</span></div><div class="brand-logos" aria-label="Brands we plan to feature"><span class="brand-word netflix">NETFLIX</span><span class="brand-word spotify">Spotify</span><span class="brand-word disney">Disney<span>+</span></span><span class="brand-word youtube">YouTube</span><span class="brand-word prime">prime video</span><span class="brand-word steam">STEAM</span><span class="brand-word playstation">PlayStation</span><span class="brand-word xbox">XBOX</span><span class="brand-word apple">Apple</span><span class="brand-word google">Google Play</span><span class="brand-word chatgpt">ChatGPT</span></div><p class="brand-disclaimer" id="brands-disclaimer">Brand names are shown for discovery only. Products are not currently available for purchase unless listed with an active offer; availability and resale authorization vary by country.</p></section>
 <div class="catalog-tools"><label class="searchbox" for="catalog-search"><span id="search-label">Search products</span><input id="catalog-search" type="search" autocomplete="off" placeholder="Search gift cards, games, software…"></label><p class="catalog-note" id="catalog-note">Browse products by category. Items marked Coming soon are not yet available to purchase.</p></div>
 <div class="tabs" id="tabs" role="group"></div>
 <div class="grid" id="grid"></div>
@@ -205,7 +228,7 @@ sim: '<path d="M7 3h7l4 4v14H7V3z"/><rect x="9.5" y="11" width="5" height="6" rx
 };
 var I18N = {
 en: {
-brand: "Akram Digital Shop", langBtn: "العربية", contactLink: "Support", close: "Close", cartLabel: "Saved items", languageLabel: "Change language", decrease: "Decrease quantity", increase: "Increase quantity", skip: "Skip to content",
+brand: "Akram Digital Shop", brandsEyebrow: "Explore the digital brands you love", brandsTitle: "Popular digital brands", brandsStatus: "Catalogue expanding", brandsDisclaimer: "Brand names are shown for discovery only. Products are not currently available for purchase unless listed with an active offer; availability and resale authorization vary by country.", langBtn: "العربية", contactLink: "Support", close: "Close", cartLabel: "Saved items", languageLabel: "Change language", decrease: "Decrease quantity", increase: "Increase quantity", skip: "Skip to content",
 heroH: "Your digital world, delivered simply.", heroP: "Discover digital gift cards, gaming credit, mobile top-ups, software and trusted online services — all in one place.",
 steps: ["Explore digital categories", "Choose the right product", "Get clear delivery and support information"],
 all: "All products", searchLabel: "Search the catalogue", searchPlaceholder: "Search gift cards, games, software…", catalogNote: "Browse by category. Products marked Coming soon are not yet available to purchase.", noResults: "No products match your search. Try another term.", services: "Coming soon", partners: "Partner offers", badgeOwn: "Coming soon", badgePartner: "Partner offer", perMonth: "per month",
@@ -225,7 +248,7 @@ msgDep: "Indicative start amount", msgNoPayment: "Not paid on this website", msg
 msgPriceNote: "Prices are in USD. Please confirm scope, availability and final terms before payment."
 },
 ar: {
-brand: "Akram Digital Shop", langBtn: "English", contactLink: "الدعم", close: "إغلاق", cartLabel: "العناصر المحفوظة", languageLabel: "تغيير اللغة", decrease: "تقليل الكمية", increase: "زيادة الكمية", skip: "تخطَّ إلى المحتوى",
+brand: "Akram Digital Shop", brandsEyebrow: "اكتشف العلامات الرقمية المفضلة لديك", brandsTitle: "علامات رقمية شهيرة", brandsStatus: "الكتالوج قيد التوسّع", brandsDisclaimer: "تُعرض أسماء العلامات للتعريف فقط. المنتجات غير متاحة للشراء حاليًا ما لم يظهر عرض نشط؛ ويختلف التوفر والترخيص حسب البلد.", langBtn: "English", contactLink: "الدعم", close: "إغلاق", cartLabel: "العناصر المحفوظة", languageLabel: "تغيير اللغة", decrease: "تقليل الكمية", increase: "زيادة الكمية", skip: "تخطَّ إلى المحتوى",
 heroH: "عالمك الرقمي، أصبح أقرب إليك.", heroP: "اكتشف بطاقات الهدايا الرقمية، وشحن الألعاب والهاتف، والبرامج، والخدمات الرقمية الموثوقة في مكان واحد.",
 steps: ["تصفّح الأقسام الرقمية", "اختر المنتج المناسب", "اطّلع على تفاصيل التسليم والدعم"],
 all: "كل المنتجات", searchLabel: "ابحث في المتجر", searchPlaceholder: "ابحث عن بطاقات الهدايا والألعاب والبرامج…", catalogNote: "تصفح حسب القسم. المنتجات التي تحمل قريبًا غير متاحة للشراء بعد.", noResults: "لا توجد منتجات مطابقة. جرّب كلمة أخرى.", services: "قريبًا", partners: "عروض الشركاء", badgeOwn: "قريبًا", badgePartner: "عرض شريك", perMonth: "شهريًا",
@@ -333,6 +356,7 @@ document.getElementById("lang-btn").setAttribute("aria-label", t("languageLabel"
 setText("contact-link", t("contactLink"));
 var shopLink = document.getElementById("shop-link"); if (shopLink) shopLink.textContent = S.lang === "ar" ? "تسوق المنتجات" : "Shop products";
 setText("skip", t("skip"));
+setText("brands-eyebrow", t("brandsEyebrow")); setText("brands-title", t("brandsTitle")); setText("brands-status", t("brandsStatus")); setText("brands-disclaimer", t("brandsDisclaimer"));
 var cartBtn = document.getElementById("cart-btn"); if (cartBtn) { cartBtn.setAttribute("aria-label", t("cartLabel")); setText("cart-label", t("cartLabel")); }
 setText("search-label", t("searchLabel")); var searchInput = document.getElementById("catalog-search"); if (searchInput) { searchInput.placeholder = t("searchPlaceholder"); searchInput.value = S.query; }
 setText("catalog-note", t("catalogNote"));
