@@ -153,6 +153,23 @@ textarea { min-height: 64px; resize: vertical; }
 .local-note { font-size: 12px; color: var(--muted); margin: 0; }
 .toast { position: fixed; inset-inline: 0; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); margin-inline: auto; width: max-content; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 60; font-size: 14px; }
 @media (prefers-reduced-motion: no-preference) { .card { transition: border-color .15s; } .card:hover { border-color: var(--accent); } }
+
+/* customizable storefront assistant */
+.bot-launch{position:fixed;z-index:70;inset-inline-end:20px;bottom:20px;border:0;border-radius:999px;background:var(--accent);color:#fff;padding:13px 18px;font-weight:700;box-shadow:0 8px 28px #0006;display:flex;align-items:center;gap:9px}
+.bot-panel{position:fixed;z-index:71;inset-inline-end:20px;bottom:82px;width:min(370px,calc(100vw - 28px));height:min(520px,calc(100dvh - 115px));background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 60px #0008;display:flex;flex-direction:column;overflow:hidden}
+.bot-panel[hidden]{display:none}
+.bot-head{padding:14px 16px;background:var(--surface-2);display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.bot-head strong{flex:1}.bot-head small{display:block;color:var(--muted);font-weight:400}
+.bot-messages{padding:14px;overflow:auto;display:flex;flex-direction:column;gap:10px;flex:1}
+.bot-msg{max-width:88%;padding:10px 12px;border-radius:13px;background:var(--surface-2);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.bot-msg.user{align-self:flex-end;background:var(--accent);color:white}
+.bot-quick{display:flex;gap:7px;flex-wrap:wrap;padding:0 12px 10px}
+.bot-quick button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 10px;font-size:12px}
+.bot-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.bot-form input{min-width:0;flex:1}
+.bot-form button{border:0;border-radius:9px;background:var(--accent);color:#fff;padding:0 14px;font-weight:700}
+@media(max-width:480px){.bot-launch{inset-inline-end:14px;bottom:14px}.bot-panel{inset-inline:10px;bottom:72px;width:auto;height:min(520px,calc(100dvh - 90px))}}
+
 </style>
 </head><body>
 <a class="skip" href="#main" id="skip">Skip to content</a>
@@ -193,6 +210,15 @@ textarea { min-height: 64px; resize: vertical; }
 <footer id="cart-foot"></footer>
 </aside>
 <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+<button class="bot-launch" id="bot-launch" type="button" aria-controls="bot-panel" aria-expanded="false"><span aria-hidden="true">✦</span><span id="bot-launch-label">Chat with us</span></button>
+<section class="bot-panel" id="bot-panel" hidden role="dialog" aria-label="Store assistant">
+ <header class="bot-head"><span aria-hidden="true">✦</span><div><strong id="bot-title">Akram Assistant</strong><small id="bot-subtitle">Store help</small></div><button class="x" id="bot-close" type="button" aria-label="Close chat">×</button></header>
+ <div class="bot-messages" id="bot-messages" aria-live="polite"></div>
+ <div class="bot-quick" id="bot-quick"></div>
+ <form class="bot-form" id="bot-form"><input id="bot-input" type="text" maxlength="500" autocomplete="off" placeholder="Type your question…" aria-label="Your message"><button id="bot-send" type="submit">Send</button></form>
+</section>
+
 <script>
 /* ---------- Owner settings: edit these, then republish ---------- */
 var CONFIG = {
@@ -202,7 +228,9 @@ whatsapp: "",
 email: "",
 depositPct: 50,
 // Paste your approved affiliate links here. Blank = plain provider website.
-affiliate: { vpn: "", host: "", domain: "", esim: "" }
+affiliate: { vpn: "", host: "", domain: "", esim: "" },
+// Store assistant settings: edit these values to personalize the chatbot.
+bot: { name: "Akram Assistant", greeting: "Hi! I can help you find products, understand ordering, and contact the store.", accent: "#8B7CFF", supportUrl: "" }
 };
 var PRODUCTS = [
 { id: "vpn", kind: "partner", category: "security", url: "https://surfshark.com", icon: "shield", en: { n: "Surfshark VPN", d: "VPN protection for safer browsing, private connections and travel." }, ar: { n: "Surfshark VPN", d: "حماية اتصالك وتصفح أكثر خصوصية أثناء السفر والاستخدام اليومي." } },
@@ -546,5 +574,37 @@ else if (!event.shiftKey && document.activeElement === last) { event.preventDefa
 }
 });
 renderAll();
+
+/* ---------- customizable FAQ assistant (no external AI/API) ---------- */
+(function(){
+ var cfg = CONFIG.bot || {}, panel=document.getElementById("bot-panel"), msgs=document.getElementById("bot-messages"), input=document.getElementById("bot-input");
+ var quick=[{en:"What products are available?",ar:"ما المنتجات المتاحة؟",key:"products"},{en:"How do I order?",ar:"كيف أطلب؟",key:"order"},{en:"How can I pay?",ar:"كيف أدفع؟",key:"payment"},{en:"Talk to support",ar:"التواصل مع الدعم",key:"support"}];
+ if(cfg.accent && /^#[0-9a-f]{6}$/i.test(cfg.accent)) document.documentElement.style.setProperty("--bot-accent",cfg.accent);
+ function tr(en,ar){return S.lang==="ar"?ar:en;}
+ function add(text,who){var d=document.createElement("div");d.className="bot-msg"+(who==="user"?" user":"");d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;}
+ function answer(q){
+  var x=q.toLowerCase();
+  if(/product|available|stock|catalog|منتج|متاح|المنتجات/.test(x)) return tr("Browse the catalogue and check each offer. Items marked “Coming soon” are not available to buy yet. Brand names alone do not mean a product is in stock.","تصفح الكتالوج وتحقق من كل عرض. المنتجات المكتوب عليها «قريباً» غير متاحة للشراء حالياً. ظهور اسم علامة تجارية لا يعني توفر منتجها.");
+  if(/order|buy|cart|طلب|شراء|سلة/.test(x)) return tr("Add an available offer to your saved items, then follow the contact/order instructions shown. This demo assistant cannot place or confirm an order.","أضف العرض المتاح إلى قائمتك ثم اتبع تعليمات التواصل والطلب الظاهرة. هذا المساعد التجريبي لا ينفذ الطلبات ولا يؤكدها.");
+  if(/pay|payment|card|دفع|الدفع|بطاقة/.test(x)) return tr("Please contact the store before paying. Online card checkout is not enabled on this website, and no payment is collected in this chat.","يرجى التواصل مع المتجر قبل الدفع. الدفع الإلكتروني بالبطاقة غير مفعّل على الموقع، ولا يتم تحصيل أي مبلغ عبر هذه المحادثة.");
+  if(/support|human|contact|help|دعم|اتصل|تواصل|مساعدة/.test(x)) return cfg.supportUrl && /^https:\/\//.test(cfg.supportUrl) ? tr("Contact the team here: ","تواصل مع الفريق هنا: ")+cfg.supportUrl : tr("Please use the Contact section on the website. Add your WhatsApp number or email in CONFIG to show direct support links.","يرجى استخدام قسم التواصل في الموقع. أضف رقم واتساب أو البريد الإلكتروني في CONFIG لإظهار روابط الدعم المباشر.");
+  return tr("I’m the store’s basic assistant. Ask about products, ordering, payment, or support. For anything else, use the Contact section.","أنا مساعد المتجر الأساسي. اسأل عن المنتجات أو الطلب أو الدفع أو الدعم. لأي استفسار آخر استخدم قسم التواصل.");
+ }
+ function send(q){q=(q||"").trim();if(!q)return;add(q,"user");add(answer(q),"bot");}
+ function open(){panel.hidden=false;document.getElementById("bot-launch").setAttribute("aria-expanded","true");input.focus();}
+ function close(){panel.hidden=true;document.getElementById("bot-launch").setAttribute("aria-expanded","false");document.getElementById("bot-launch").focus();}
+ document.getElementById("bot-title").textContent=cfg.name||"Akram Assistant";
+ document.getElementById("bot-subtitle").textContent=tr("Store help","مساعدة المتجر");
+ document.getElementById("bot-launch-label").textContent=tr("Chat with us","تحدث معنا");
+ document.getElementById("bot-input").placeholder=tr("Type your question…","اكتب سؤالك…");
+ document.getElementById("bot-send").textContent=tr("Send","إرسال");
+ document.getElementById("bot-launch").addEventListener("click",open);
+ document.getElementById("bot-close").addEventListener("click",close);
+ document.getElementById("bot-form").addEventListener("submit",function(e){e.preventDefault();send(input.value);input.value="";input.focus();});
+ var quickEl=document.getElementById("bot-quick");
+ quick.forEach(function(item){var b=document.createElement("button");b.type="button";b.textContent=tr(item.en,item.ar);b.addEventListener("click",function(){send(item.key);});quickEl.appendChild(b);});
+ add(cfg.greeting||tr("Hi! How can I help?","مرحباً! كيف يمكنني مساعدتك؟"),"bot");
+})();
+
 </script>
 </body></html>
