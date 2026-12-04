@@ -170,6 +170,26 @@ textarea { min-height: 64px; resize: vertical; }
 .bot-form button{border:0;border-radius:9px;background:var(--accent);color:#fff;padding:0 14px;font-weight:700}
 @media(max-width:480px){.bot-launch{inset-inline-end:14px;bottom:14px}.bot-panel{inset-inline:10px;bottom:72px;width:auto;height:min(520px,calc(100dvh - 90px))}}
 
+
+/* Guided product-request assistant — separate from the FAQ helper */
+.order-launch{position:fixed;z-index:70;inset-inline-start:20px;bottom:20px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--ink);padding:13px 17px;font-weight:700;box-shadow:0 8px 28px #0006;display:flex;align-items:center;gap:8px}
+.order-panel{position:fixed;z-index:71;inset-inline-start:20px;bottom:82px;width:min(390px,calc(100vw - 28px));max-height:min(590px,calc(100dvh - 115px));background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 60px #0008;display:flex;flex-direction:column;overflow:hidden}
+.order-panel[hidden]{display:none}
+.order-head{padding:14px 16px;background:var(--surface-2);display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.order-head strong{flex:1}.order-head small{display:block;color:var(--muted);font-weight:400}
+.order-log{padding:14px;overflow:auto;display:flex;flex-direction:column;gap:9px;min-height:130px}
+.order-bubble{max-width:92%;padding:10px 12px;border-radius:13px;background:var(--surface-2);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.order-bubble.user{align-self:flex-end;background:var(--accent);color:white}
+.order-controls{padding:12px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;max-height:48%;overflow:auto}
+.order-controls button,.order-controls a{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:9px 12px;text-decoration:none;font:inherit;text-align:start}
+.order-controls button.primary,.order-controls a.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.order-controls button:disabled{opacity:.5}
+.order-controls .order-field{width:100%;display:grid;gap:5px;color:var(--muted);font-size:13px}
+.order-controls input,.order-controls textarea{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--ink);font:inherit}
+.order-controls textarea{min-height:64px;resize:vertical}
+.order-launch{inset-inline-start:20px}
+@media(max-width:480px){.order-launch{inset-inline-start:14px;bottom:14px}.order-panel{inset-inline:10px;bottom:72px;width:auto;max-height:calc(100dvh - 90px)}}
+
 </style>
 </head><body>
 <a class="skip" href="#main" id="skip">Skip to content</a>
@@ -217,6 +237,14 @@ textarea { min-height: 64px; resize: vertical; }
  <div class="bot-messages" id="bot-messages" aria-live="polite"></div>
  <div class="bot-quick" id="bot-quick"></div>
  <form class="bot-form" id="bot-form"><input id="bot-input" type="text" maxlength="500" autocomplete="off" placeholder="Type your question…" aria-label="Your message"><button id="bot-send" type="submit">Send</button></form>
+</section>
+
+
+<button class="order-launch" id="order-bot-launch" type="button" aria-controls="order-bot-panel" aria-expanded="false"><span aria-hidden="true">＋</span><span id="order-launch-label">Product request</span></button>
+<section class="order-panel" id="order-bot-panel" hidden role="dialog" aria-label="Guided product request">
+ <header class="order-head"><span aria-hidden="true">＋</span><div><strong id="order-bot-title">Order assistant</strong><small id="order-bot-subtitle">Product enquiry · no payment collected</small></div><button class="x" id="order-bot-close" type="button" aria-label="Close">×</button></header>
+ <div class="order-log" id="order-bot-log" aria-live="polite"></div>
+ <div class="order-controls" id="order-bot-controls"></div>
 </section>
 
 <script>
@@ -604,6 +632,78 @@ renderAll();
  var quickEl=document.getElementById("bot-quick");
  quick.forEach(function(item){var b=document.createElement("button");b.type="button";b.textContent=tr(item.en,item.ar);b.addEventListener("click",function(){send(item.key);});quickEl.appendChild(b);});
  add(cfg.greeting||tr("Hi! How can I help?","مرحباً! كيف يمكنني مساعدتك؟"),"bot");
+})();
+
+
+/* ---------- Guided product enquiry assistant (separate from FAQ) ---------- */
+(function(){
+ var panel=document.getElementById("order-bot-panel"), log=document.getElementById("order-bot-log"), controls=document.getElementById("order-bot-controls");
+ var order={product:null,name:"",phone:"",note:""};
+ function tr(en,ar){return S.lang==="ar"?ar:en;}
+ function bubble(text,user){var d=document.createElement("div");d.className="order-bubble"+(user?" user":"");d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight;}
+ function clear(){controls.innerHTML="";}
+ function btn(label,fn,primary){var b=document.createElement("button");b.type="button";b.textContent=label;if(primary)b.className="primary";b.addEventListener("click",fn);controls.appendChild(b);return b;}
+ function field(label,type,placeholder){var wrap=document.createElement("label");wrap.className="order-field";wrap.textContent=label;var el=document.createElement(type==="textarea"?"textarea":"input");if(type!=="textarea")el.type=type;el.placeholder=placeholder||"";el.maxLength=type==="textarea"?500:120;wrap.appendChild(el);controls.appendChild(wrap);return el;}
+ function start(){
+  order={product:null,name:"",phone:"",note:""};log.innerHTML="";
+  bubble(tr("Hello! I can help send a product request to the store.","مرحباً! أساعدك على إرسال طلب استفسار عن منتج إلى المتجر."));
+  bubble(tr("Choose an item from the current catalogue. This is an enquiry only — it does not confirm stock, price, or an order.","اختر منتجاً من الكتالوج الحالي. هذا استفسار فقط ولا يؤكد توفر المنتج أو السعر أو الطلب."));
+  products();
+ }
+ function products(){
+  clear();
+  PRODUCTS.forEach(function(p){
+   var b=btn(p[S.lang].n+" · "+(p.kind==="partner"?tr("Partner offer","عرض شريك"):tr("Coming soon","قريباً")),function(){
+    order.product=p; bubble(p[S.lang].n,true);
+    bubble(tr("What name should we use for your request?","ما الاسم الذي نستخدمه في طلبك؟")); askDetails();
+   });
+  });
+ }
+ function askDetails(){
+  clear();
+  var name=field(tr("Your name","اسمك"),"text",tr("Name","الاسم"));
+  var phone=field(tr("WhatsApp number (include country code)","رقم واتساب (مع رمز الدولة)"),"tel","+213…");
+  var note=field(tr("Optional note","ملاحظة اختيارية"),"textarea",tr("Edition, region, quantity, or questions","النسخة أو المنطقة أو الكمية أو أي سؤال"));
+  btn(tr("Review request","مراجعة الطلب"),function(){
+   if(!name.value.trim()||phone.value.replace(/\D/g,"").length<8){bubble(tr("Please enter your name and a valid contact number.","يرجى إدخال اسمك ورقم تواصل صحيح."));return;}
+   order.name=name.value.trim();order.phone=phone.value.trim();order.note=note.value.trim();
+   bubble(tr("Name: ","الاسم: ")+order.name+"\n"+tr("Contact: ","التواصل: ")+order.phone+(order.note?"\n"+tr("Note: ","ملاحظة: ")+order.note:""),true);
+   review();
+  },true);
+ }
+ function requestText(){
+  return tr("Hello Akram Digital Shop, I would like to enquire about this product:","مرحباً متجر أكـرام الرقمي، أود الاستفسار عن المنتج التالي:")+" "+order.product[S.lang].n+"\n"+
+   tr("Name: ","الاسم: ")+order.name+"\n"+tr("My WhatsApp: ","رقم واتساب: ")+order.phone+"\n"+
+   (order.note?tr("Note: ","ملاحظة: ")+order.note+"\n":"")+
+   tr("Please confirm availability, final price, supported region and payment instructions before I pay.","يرجى تأكيد التوفر والسعر النهائي والمنطقة المدعومة وتعليمات الدفع قبل أن أدفع.");
+ }
+ function review(){
+  bubble(tr("Please review the request below. No payment is requested here.","راجع طلبك أدناه. لن يُطلب منك الدفع هنا."));
+  bubble(requestText());
+  clear();
+  btn(tr("Send request","إرسال الاستفسار"),send,true);
+  btn(tr("Start again","بدء من جديد"),start,false);
+ }
+ function send(){
+  var message=requestText();
+  if(validWhatsApp()){
+   var url="https://wa.me/"+CONFIG.whatsapp+"?text="+encodeURIComponent(message);
+   var a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.className="primary";a.textContent=tr("Continue to WhatsApp","المتابعة إلى واتساب");controls.insertBefore(a,controls.firstChild);
+   bubble(tr("Your request is ready. WhatsApp will open so you can send it to the store. The store must confirm availability and price.","طلبك جاهز. سيفتح واتساب لإرساله إلى المتجر. يجب على المتجر تأكيد التوفر والسعر."));
+  }else{
+   copyText(message).then(function(ok){
+    if(ok) bubble(tr("Request copied. Paste it into the store’s official contact channel. No message has been sent yet.","تم نسخ الطلب. الصقه في قناة التواصل الرسمية للمتجر. لم يتم إرسال أي رسالة بعد."));
+    else {var ta=document.createElement("textarea");ta.value=message;ta.readOnly=true;ta.style.width="100%";controls.insertBefore(ta,controls.firstChild);ta.focus();ta.select();bubble(tr("Copy the request text above and send it through the store’s official contact channel.","انسخ نص الطلب أعلاه وأرسله عبر قناة التواصل الرسمية للمتجر."));}
+   });
+  }
+ }
+ function open(){panel.hidden=false;document.getElementById("order-bot-launch").setAttribute("aria-expanded","true");if(!log.childNodes.length)start();}
+ function close(){panel.hidden=true;document.getElementById("order-bot-launch").setAttribute("aria-expanded","false");document.getElementById("order-bot-launch").focus();}
+ document.getElementById("order-bot-title").textContent=tr("Order assistant","مساعد الطلبات");
+ document.getElementById("order-bot-subtitle").textContent=tr("Product enquiry · no payment collected","استفسار عن منتج · لا يتم تحصيل أي دفعة");
+ document.getElementById("order-launch-label").textContent=tr("Product request","طلب منتج");
+ document.getElementById("order-bot-launch").addEventListener("click",open);
+ document.getElementById("order-bot-close").addEventListener("click",close);
 })();
 
 </script>
