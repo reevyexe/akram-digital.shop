@@ -18,7 +18,7 @@ db.from('player_profiles').select('favorite_player_name,favorite_card_type,favor
 db.from('matches').select('player_1,player_2,score_1,score_2').eq('status','confirmed').or('player_1.eq.'+id+',player_2.eq.'+id),
 db.from('tournaments').select('name,champion_player_id').eq('id',p.tournament_id).maybeSingle(),
 p.club_id?db.from('clubs').select('name').eq('id',p.club_id).maybeSingle():Promise.resolve({data:null,error:null}),
-db.from('friendships').select('id,user_low,user_high,requested_by,status').or('user_low.eq.'+id+',user_high.eq.'+id)
+viewer?db.from('friendships').select('id,user_low,user_high,requested_by,status').or('user_low.eq.'+id+',user_high.eq.'+id):Promise.resolve({data:[],error:null})
 ]);for(const r of [pr,mr,tr,cr,fr])if(r.error)throw r.error;
 let w=0,d=0,l=0,gf=0,ga=0;for(const m of mr.data||[]){const a=m.player_1===id?m.score_1:m.score_2,b=m.player_1===id?m.score_2:m.score_1;if(a==null||b==null)continue;gf+=a;ga+=b;if(a>b)w++;else if(a===b)d++;else l++}
 const champion=tr.data?.champion_player_id===id;$('hero').classList.toggle('champion',champion);put('player-name',p.display_name);put('player-sub',(cr.data?.name||'Club not set')+' · '+(tr.data?.name||'Reevyexe Arena')+' · '+p.status);if(champion)$('champion').innerHTML='<span class="champion-mark">♛ ARENA CHAMPION</span>';
