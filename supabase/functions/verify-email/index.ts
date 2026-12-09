@@ -20,6 +20,7 @@ Deno.serve(async (req: Request) => {
     if (error) throw error;
     return jsonResponse({ success: true, email_verified: true }, 200, origin);
   } catch (error) {
-    return jsonResponse({ error: safeError(error) }, 401, origin);
+    const message = safeError(error);
+    return jsonResponse({ error: message }, message.includes("Rate limit") ? 429 : 401, origin);
   }
 });
