@@ -44,10 +44,10 @@ create policy "public can read options for open polls" on public.arena_poll_opti
  for select to anon, authenticated using (
    exists (select 1 from public.arena_polls p where p.id = poll_id and p.is_open = true)
  );
-create policy "public can read published news" on public.arena_news
+create policy "players can read own poll vote" on public.arena_poll_votes\n for select to authenticated using (user_id = (select auth.uid()));\ncreate policy "public can read published news" on public.arena_news
  for select to anon, authenticated using (is_published = true);
 revoke all on public.arena_polls, public.arena_poll_options, public.arena_poll_votes, public.arena_news from anon, authenticated;
-grant select on public.arena_polls, public.arena_poll_options, public.arena_news to anon, authenticated;
+grant select on public.arena_polls, public.arena_poll_options, public.arena_news to anon, authenticated;\ngrant select on public.arena_poll_votes to authenticated;
 grant select, insert, update, delete on public.arena_polls, public.arena_poll_options, public.arena_news to service_role;
 grant select, insert, update, delete on public.arena_poll_votes to service_role;
 
