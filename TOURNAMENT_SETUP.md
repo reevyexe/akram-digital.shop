@@ -18,6 +18,7 @@ This branch contains the tournament implementation. It is not deployed automatic
 4. Paste and run the migration.
 5. Confirm the tables exist: `tournaments`, `clubs`, `groups`, `players`, `matches`, `match_reports`, `tournament_admins`, and `admin_audit_log`.
 6. Confirm RLS is enabled on every table.
+7. In **Integrations → Data API**, confirm the Data API is enabled and the `public` schema is in the exposed schemas list. The migration includes explicit minimum grants; Supabase no longer assumes newly created tables should automatically be exposed.
 
 The migration creates the first tournament in `draft` status with a maximum of 16 players. It deliberately does not open registration automatically.
 
