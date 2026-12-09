@@ -227,10 +227,16 @@ begin
     raise exception 'Tournament does not exist' using errcode = '23503';
   end if;
 
-  if new.status = 'registered'
-     and (tg_op = 'INSERT' or old.status not in ('registered','active') or old.tournament_id is distinct from new.tournament_id)
-     and tournament_status <> 'registration_open' then
-    raise exception 'Registration is closed' using errcode = '23514';
+  if new.status = 'registered' then
+    if tg_op = 'INSERT' then
+      if tournament_status <> 'registration_open' then
+        raise exception 'Registration is closed' using errcode = '23514';
+      end if;
+    elsif old.status not in ('registered','active') or old.tournament_id is distinct from new.tournament_id then
+      if tournament_status <> 'registration_open' then
+        raise exception 'Registration is closed' using errcode = '23514';
+      end if;
+    end if;
   end if;
 
   select count(*) into current_count
