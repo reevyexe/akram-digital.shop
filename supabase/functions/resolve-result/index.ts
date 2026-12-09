@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ success: true, decision }, 200, origin);
   } catch (error) {
     const message = safeError(error);
-    const status = message.includes("Rate limit") ? 429 : message.includes("permission") ? 403 : 400;
+    const status = message.includes("Rate limit") ? 429 : message.toLowerCase().includes("permission") ? 403 : 400;
     return jsonResponse({ error: message }, status, origin);
   }
 });
