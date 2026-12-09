@@ -1,65 +1,31 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Register | Reevyexe Arena</title>
-<meta name="description" content="Create your Reevyexe Arena player account for the eFootball friendly tournament.">
-<link rel="stylesheet" href="assets/tournament.css">
-<link rel="stylesheet" href="assets/tournament-app.css">
-</head>
-<body>
-<header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a class="back" href="../">Back to Shop</a></nav></div></header>
-<main class="wrap app-main"><section class="app-panel">
-<span class="eyebrow">JOIN THE COMPETITION</span><h1>Create your player account</h1>
-<p>Register for the eFootball friendly tournament. Every competitor has an individual account. You choose your team inside eFootball; Reevyexe Arena only records the final scoreline you report.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Register | Reevyexe Arena</title><link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css"></head>
+<body><header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a class="back" href="../">Back to Shop</a></nav></div></header>
+<main class="wrap app-main"><section class="app-panel"><span class="eyebrow">JOIN THE COMPETITION</span><h1>Create your player account</h1>
+<p>After email verification, Arena creates your player profile. Your preferred club is a profile choice, not an exclusive team assignment.</p>
 <form id="register-form" class="app-form">
 <label>Email address<input id="email" type="email" autocomplete="email" required maxlength="254"></label>
 <label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" required></label>
-<label>Player display name<input id="display-name" type="text" maxlength="40" minlength="2" autocomplete="nickname" required></label>
-<div class="app-actions"><button class="btn" type="submit">Create account</button><button class="btn secondary" type="button" id="signin-button">I already have an account</button><button class="btn secondary" type="button" id="resend-button">Resend verification email</button></div>
-</form>
-<p id="register-status" class="app-status" role="status" aria-live="polite"></p>
-<p class="muted">Registration is limited to 32 players. Email verification is required before your place is registered.</p>
-</section></main>
+<label>Player display name<input id="display-name" type="text" maxlength="40" minlength="2" required></label>
+<label>Preferred club<select id="club-id" required><option value="">Loading clubs…</option></select></label>
+<div class="rule-card" style="margin:0;padding:16px"><span class="eyebrow">PLAYER CARD</span>
+<p style="font-size:12px;color:var(--muted)">Choose a non-Standard version. Different card editions of the same footballer are separate choices.</p>
+<label>Favourite eFootball player<input id="favorite-player" type="text" minlength="2" maxlength="80" placeholder="e.g. Lionel Messi" required></label>
+<label>Card type<select id="card-type" required><option value="">Select card type</option><option>Epic</option><option>Big Time</option><option>Show Time</option><option>Highlight</option><option>Trending</option><option>Legendary</option><option>POTW</option><option>Featured</option><option>Other Special</option></select></label>
+<label>Overall rating (optional)<input id="favorite-overall" type="number" min="40" max="120" placeholder="e.g. 103"></label>
+<label>Card reference URL (optional)<input id="favorite-card-url" type="url" placeholder="https://…"></label>
+<p style="font-size:12px;color:var(--muted)">Check the exact edition and rating in the <a href="https://pesdb.net/efootball/players/" target="_blank" rel="noopener noreferrer" style="color:var(--cyan)">eFootball community player database ↗</a>. This is a community reference, not an official KONAMI integration.</p></div>
+<div class="app-actions"><button class="btn" type="submit">Create account & profile</button><button class="btn secondary" type="button" id="signin-button">I already have an account</button><button class="btn secondary" type="button" id="resend-button">Resend verification email</button></div></form>
+<p id="register-status" class="app-status" role="status" aria-live="polite"></p><p class="muted">Registration is limited to 32 players. Email verification is required.</p><p><a href="profile.html" style="color:var(--cyan)">Already registered? Open your profile.</a></p></section></main>
 <footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="./">Arena homepage</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
-<script src="assets/tournament-supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script>
 <script>
-(() => {
- const client=window.arenaSupabase,form=document.getElementById('register-form'),status=document.getElementById('register-status'),nameInput=document.getElementById('display-name');
- const say=(message,error=false)=>{status.textContent=message;status.classList.toggle('error',error)};
- async function finish(){
-  const {data:{session}}=await client.auth.getSession();
-  if(!session){say('Verify your email using the link we sent, then return to this page and sign in.');return}
-  if(!session.user.email_confirmed_at){say('Your email is not verified yet. Open the verification link in your inbox.');return}
-  const displayName=localStorage.getItem('rxy_pending_name')||nameInput.value.trim();
-  const {data,error}=await client.functions.invoke('register-player',{body:{display_name:displayName}});
-  if(error)throw error;if(data?.error)throw new Error(data.error);
-  localStorage.removeItem('rxy_pending_name');
-  form.classList.add('app-hidden');
-  say('Your Reevyexe Arena registration is confirmed. You are in! Keep this page bookmarked for tournament updates.');
- }
- form.addEventListener('submit',async e=>{
-  e.preventDefault();const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value,displayName=nameInput.value.trim();
-  if(displayName.length<2){say('Enter a display name with at least 2 characters.',true);return}
-  localStorage.setItem('rxy_pending_name',displayName);say('Creating your account…');
-  try{const {data,error}=await client.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:'https://reevyexe.store/tournament/register.html'}});if(error)throw error;if(data.session)await finish();else say('Account created. Check your inbox and verify your email. Then return to this page and sign in to complete registration.')}
-  catch(error){say(error.message||'Could not create account.',true)}
- });
- document.getElementById('resend-button').addEventListener('click',async()=>{
-  const email=document.getElementById('email').value.trim();
-  if(!email){say('Enter your email address first.',true);return}
-  say('Sending a new verification email…');
-  try{
-   const {error}=await client.auth.resend({type:'signup',email,options:{emailRedirectTo:'https://reevyexe.store/tournament/register.html'}});
-   if(error)throw error;
-   say('A new verification email has been sent. Use the newest email and ignore the older localhost link.');
-  }catch(error){say(error.message||'Could not resend verification email.',true)}
- });
- document.getElementById('signin-button').addEventListener('click',async()=>{
-  say('Signing in…');try{const {error}=await client.auth.signInWithPassword({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});if(error)throw error;await finish()}catch(error){say(error.message||'Sign-in failed.',true)}
- });
- (async()=>{try{const {data:{session}}=await client.auth.getSession();if(session&&localStorage.getItem('rxy_pending_name'))await finish()}catch(error){say(error.message||'Could not complete registration.',true)}})();
-})();
-</script>
-</body></html>
+(()=>{const client=window.arenaSupabase,form=document.getElementById('register-form'),status=document.getElementById('register-status'),say=(m,e=false)=>{status.textContent=m;status.classList.toggle('error',e)};
+const pending=()=>{try{return JSON.parse(localStorage.getItem('rxy_pending_profile')||'null')}catch{return null}};
+async function loadClubs(){const select=document.getElementById('club-id');try{const {data,error}=await client.from('clubs').select('id,name,region').order('sort_order');if(error)throw error;select.replaceChildren(new Option('Choose your preferred club',''));for(const c of data||[])select.add(new Option(c.name+' · '+c.region,c.id))}catch(e){select.replaceChildren(new Option('Could not load clubs — refresh',''));say('Could not load club choices. Refresh and try again.',true)}}
+async function finish(){const {data:{session}}=await client.auth.getSession();if(!session){say('Verify your email, then return and sign in.');return}if(!session.user.email_confirmed_at){say('Your email is not verified yet. Open the verification link.');return}const details=pending();if(!details){say('Signed in. Complete your player profile details to register.');return}say('Creating your Arena profile…');const {data,error}=await client.functions.invoke('register-player',{body:details});if(error)throw error;if(data?.error)throw new Error(data.error);localStorage.removeItem('rxy_pending_profile');location.href='profile.html?id='+encodeURIComponent(data.player.id)}
+form.addEventListener('submit',async e=>{e.preventDefault();const details={display_name:document.getElementById('display-name').value.trim(),club_id:document.getElementById('club-id').value,favorite_player_name:document.getElementById('favorite-player').value.trim(),favorite_card_type:document.getElementById('card-type').value,favorite_overall:document.getElementById('favorite-overall').value,favorite_card_url:document.getElementById('favorite-card-url').value.trim()};const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value;if(!details.club_id||details.favorite_player_name.length<2||!details.favorite_card_type){say('Choose a club, favourite player and non-Standard card type.',true);return}localStorage.setItem('rxy_pending_profile',JSON.stringify(details));say('Creating account…');try{const {data,error}=await client.auth.signUp({email,password,options:{data:{display_name:details.display_name},emailRedirectTo:'https://reevyexe.store/tournament/register.html'}});if(error)throw error;if(data.session)await finish();else say('Account created. Verify your email, then return and sign in to finish your profile.')}catch(e){say(e.message||'Could not create account.',true)}});
+document.getElementById('resend-button').addEventListener('click',async()=>{const email=document.getElementById('email').value.trim();if(!email){say('Enter your email first.',true);return}say('Sending verification email…');try{const {error}=await client.auth.resend({type:'signup',email,options:{emailRedirectTo:'https://reevyexe.store/tournament/register.html'}});if(error)throw error;say('A new verification email has been sent. Use the newest link.')}catch(e){say(e.message||'Could not resend email.',true)}});
+document.getElementById('signin-button').addEventListener('click',async()=>{say('Signing in…');try{const {error}=await client.auth.signInWithPassword({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});if(error)throw error;await finish()}catch(e){say(e.message||'Sign-in failed.',true)}});
+loadClubs();(async()=>{try{const {data:{session}}=await client.auth.getSession();if(session&&pending())await finish()}catch(e){say(e.message||'Could not complete registration.',true)}})()})();
+</script></body></html>
