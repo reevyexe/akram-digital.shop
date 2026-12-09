@@ -286,7 +286,7 @@ create or replace function public.consume_function_rate_limit(
 returns boolean
 language plpgsql
 set search_path = public
-as $
+as $$
 declare
   resulting_count integer;
 begin
@@ -303,7 +303,7 @@ begin
 
   return resulting_count <= p_max_requests;
 end;
-$;
+$$;
 
 revoke all on function public.consume_function_rate_limit(uuid, text, integer, integer) from public, anon, authenticated;
 grant execute on function public.consume_function_rate_limit(uuid, text, integer, integer) to service_role;
