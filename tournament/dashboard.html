@@ -22,27 +22,45 @@
  const content=document.getElementById('dashboard-content'), logout=document.getElementById('logout');
  const say=(s,e=false)=>{status.textContent=s;status.classList.toggle('error',e)};
  const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
+ async function invoke(name,body){const {data,error}=await client.functions.invoke(name,{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
  async function load() {
   const {data:{user}}=await client.auth.getUser();
   if(!user){form.classList.remove('app-hidden');content.classList.add('app-hidden');logout.classList.add('app-hidden');return}
   form.classList.add('app-hidden');logout.classList.remove('app-hidden');
   const {data:player,error}=await client.from('players').select('id,display_name,club_id,group_id,status,tournament_id').eq('id',user.id).maybeSingle();
   if(error) throw error;
-  if(!player){say('No tournament registration was found. Visit the registration page to enter.');return}
+  if(!player){content.classList.add('app-hidden');say('No tournament registration was found. Visit the registration page to enter.');return}
   content.classList.remove('app-hidden');say('Signed in as '+user.email);
   const info=document.getElementById('player-info');info.replaceChildren();
   const club=player.club_id?await client.from('clubs').select('name').eq('id',player.club_id).maybeSingle():{data:null};
   const group=player.group_id?await client.from('groups').select('name').eq('id',player.group_id).maybeSingle():{data:null};
   info.append(el('div','app-item','Player: '+player.display_name),el('div','app-item','Club: '+(club.data?.name||'Not assigned')),el('div','app-item','Group: '+(group.data?.name||'Not assigned')),el('div','app-item','Status: '+player.status));
-  const {data:matches, error:matchError}=await client.from('matches').select('id,player_1,player_2,score_1,score_2,status,scheduled_at').or('player_1.eq.'+user.id+',player_2.eq.'+user.id).order('scheduled_at',{ascending:true});
+  const {data:matches,error:matchError}=await client.from('matches').select('id,player_1,player_2,score_1,score_2,status,scheduled_at').or('player_1.eq.'+user.id+',player_2.eq.'+user.id).order('scheduled_at',{ascending:true});
   if(matchError) throw matchError;
   const list=document.getElementById('player-matches');list.replaceChildren();
   if(!matches?.length) list.append(el('p','muted','No matches have been scheduled yet.'));
   for(const match of matches||[]){
     const opponentId=match.player_1===user.id?match.player_2:match.player_1;
     const {data:opponent}=await client.from('players').select('display_name').eq('id',opponentId).maybeSingle();
-    const score=match.score_1===null?'Not played':match.score_1+' – '+match.score_2;
-    list.append(el('div','app-item',(match.scheduled_at?new Date(match.scheduled_at).toLocaleString():'Schedule TBA')+' · vs '+(opponent?.display_name||'Opponent')+' · '+score+' · '+match.status));
+    const item=el('div','app-item');
+    item.append(el('strong','',(match.scheduled_at?new Date(match.scheduled_at).toLocaleString():'Schedule TBA')+' · vs '+(opponent?.display_name||'Opponent')));
+    item.append(el('small','muted','Score: '+(match.score_1===null?'Not played':match.score_1+' – '+match.score_2)+' · '+match.status));
+    if(match.status!=='confirmed' && match.status!=='cancelled'){
+      const reportForm=el('form','app-form');
+      const score1=document.createElement('input');score1.type='number';score1.min='0';score1.max='99';score1.step='1';score1.required=true;score1.placeholder='Player 1 score';
+      const score2=document.createElement('input');score2.type='number';score2.min='0';score2.max='99';score2.step='1';score2.required=true;score2.placeholder='Player 2 score';
+      const label1=el('label','','Player 1 score');label1.append(score1);
+      const label2=el('label','','Player 2 score');label2.append(score2);
+      const submit=el('button','btn','Submit result report');submit.type='submit';
+      reportForm.append(label1,label2,submit);
+      reportForm.addEventListener('submit',async event=>{
+        event.preventDefault();submit.disabled=true;say('Submitting your report…');
+        try{await invoke('submit-result',{match_id:match.id,score_1:Number(score1.value),score_2:Number(score2.value)});say('Your result report was submitted for administrator review.');submit.textContent='Report submitted';}
+        catch(error){say(error.message||'Could not submit report.',true);submit.disabled=false;}
+      });
+      item.append(reportForm);
+    }
+    list.append(item);
   }
  }
  form.addEventListener('submit',async e=>{e.preventDefault();say('Signing in…');try{const {error}=await client.auth.signInWithPassword({email:document.getElementById('login-email').value.trim(),password:document.getElementById('login-password').value});if(error)throw error;await load()}catch(err){say(err.message||'Sign-in failed.',true)}});
