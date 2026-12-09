@@ -116,19 +116,24 @@ set search_path = public
 as $$
 declare
   configured_limit integer;
+  tournament_status text;
   current_count integer;
 begin
   if new.status not in ('registered','active') then
     return new;
   end if;
 
-  select max_players into configured_limit
+  select max_players, status into configured_limit, tournament_status
   from public.tournaments
   where id = new.tournament_id
   for update;
 
   if configured_limit is null then
     raise exception 'Tournament does not exist' using errcode = '23503';
+  end if;
+
+  if tournament_status <> 'registration_open' then
+    raise exception 'Registration is closed' using errcode = '23514';
   end if;
 
   select count(*) into current_count
