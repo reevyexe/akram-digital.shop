@@ -43,7 +43,7 @@
   e.preventDefault();const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value,displayName=nameInput.value.trim();
   if(displayName.length<2){say('Enter a display name with at least 2 characters.',true);return}
   localStorage.setItem('rxy_pending_name',displayName);say('Creating your account…');
-  try{const {data,error}=await client.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;if(data.session)await finish();else say('Account created. Check your inbox and verify your email. Then return to this page and sign in to complete registration.')}
+  try{const {data,error}=await client.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:'https://reevyexe.store/tournament/register.html'}});if(error)throw error;if(data.session)await finish();else say('Account created. Check your inbox and verify your email. Then return to this page and sign in to complete registration.')}
   catch(error){say(error.message||'Could not create account.',true)}
  });
  document.getElementById('signin-button').addEventListener('click',async()=>{
