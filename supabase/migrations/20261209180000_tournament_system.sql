@@ -37,6 +37,7 @@ create table if not exists public.players (
   status text not null default 'registered'
     check (status in ('registered','active','waitlisted','disqualified','withdrawn')),
   created_at timestamptz not null default now(),
+  constraint players_active_requires_club check (status not in ('registered','active') or club_id is not null),
   constraint players_group_same_tournament_fk
     foreign key (group_id, tournament_id)
     references public.groups(id, tournament_id)
@@ -48,8 +49,8 @@ create unique index if not exists players_one_active_owner_per_club
   on public.players (club_id)
   where club_id is not null and status in ('registered','active');
 
-create unique index if not exists players_one_entry_per_tournament
-  on public.players (tournament_id, id);
+create unique index if not exists players_id_tournament_unique
+  on public.players (id, tournament_id);
 
 create index if not exists players_tournament_status_idx
   on public.players (tournament_id, status);
@@ -58,8 +59,8 @@ create table if not exists public.matches (
   id uuid primary key default gen_random_uuid(),
   tournament_id uuid not null references public.tournaments(id) on delete cascade,
   group_id uuid references public.groups(id) on delete set null,
-  player_1 uuid not null references public.players(id) on delete restrict,
-  player_2 uuid not null references public.players(id) on delete restrict,
+  player_1 uuid not null,
+  player_2 uuid not null,
   score_1 integer check (score_1 is null or score_1 >= 0),
   score_2 integer check (score_2 is null or score_2 >= 0),
   status text not null default 'scheduled'
@@ -69,6 +70,8 @@ create table if not exists public.matches (
   confirmed_at timestamptz,
   created_at timestamptz not null default now(),
   constraint matches_distinct_players check (player_1 <> player_2),
+  constraint matches_player_1_same_tournament_fk foreign key (player_1, tournament_id) references public.players(id, tournament_id) on delete restrict,
+  constraint matches_player_2_same_tournament_fk foreign key (player_2, tournament_id) references public.players(id, tournament_id) on delete restrict,
   constraint matches_group_same_tournament_fk
     foreign key (group_id, tournament_id)
     references public.groups(id, tournament_id)
@@ -205,6 +208,49 @@ for each row execute function public.sync_club_reservation();
 insert into public.tournaments (name, status, max_players)
 select 'Reevyexe Arena — Season 1', 'draft', 16
 where not exists (select 1 from public.tournaments);
+
+
+-- Atomic per-user rate limiting for privileged Edge Function actions.
+create table if not exists public.function_rate_limits (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  action text not null,
+  window_started_at timestamptz not null default now(),
+  request_count integer not null default 0 check (request_count >= 0),
+  primary key (user_id, action)
+);
+alter table public.function_rate_limits enable row level security;
+revoke all on public.function_rate_limits from anon, authenticated;
+
+create or replace function public.consume_function_rate_limit(
+  p_user_id uuid,
+  p_action text,
+  p_max_requests integer,
+  p_window_seconds integer
+)
+returns boolean
+language plpgsql
+set search_path = public
+as $
+declare
+  resulting_count integer;
+begin
+  insert into public.function_rate_limits (user_id, action, window_started_at, request_count)
+  values (p_user_id, p_action, now(), 1)
+  on conflict (user_id, action) do update
+  set window_started_at = case
+        when now() - function_rate_limits.window_started_at >= make_interval(secs => p_window_seconds)
+        then now() else function_rate_limits.window_started_at end,
+      request_count = case
+        when now() - function_rate_limits.window_started_at >= make_interval(secs => p_window_seconds)
+        then 1 else function_rate_limits.request_count + 1 end
+  returning request_count into resulting_count;
+
+  return resulting_count <= p_max_requests;
+end;
+$;
+
+revoke all on function public.consume_function_rate_limit(uuid, text, integer, integer) from public, anon, authenticated;
+grant execute on function public.consume_function_rate_limit(uuid, text, integer, integer) to service_role;
 
 -- RLS on every exposed application table.
 alter table public.tournaments enable row level security;
