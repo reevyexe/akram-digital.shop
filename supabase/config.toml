@@ -1,0 +1,13 @@
+project_id = "pwghpvhuyxjfwvudvbwp"
+
+[functions.register-player]
+verify_jwt = true
+
+[functions.verify-email]
+verify_jwt = true
+
+[functions.submit-result]
+verify_jwt = true
+
+[functions.resolve-result]
+verify_jwt = true
