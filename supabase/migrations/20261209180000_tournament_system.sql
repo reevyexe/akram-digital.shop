@@ -220,6 +220,7 @@ create table if not exists public.function_rate_limits (
 );
 alter table public.function_rate_limits enable row level security;
 revoke all on public.function_rate_limits from anon, authenticated;
+grant select, insert, update on public.function_rate_limits to service_role;
 
 create or replace function public.consume_function_rate_limit(
   p_user_id uuid,
