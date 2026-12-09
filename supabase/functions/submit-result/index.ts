@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
 
     // This marks the fixture as reported; official scores remain unchanged until an admin resolves it.
     const { error: markError } = await admin.from("matches").update({ status: "reported", reported_by: user.id }).eq("id", matchId);
-    if (markError) throw markError;
+    if (markError) console.error("Report saved, but fixture status could not be updated:", markError.message);
     return jsonResponse({ success: true, report }, 201, origin);
   } catch (error) {
     const message = safeError(error);
