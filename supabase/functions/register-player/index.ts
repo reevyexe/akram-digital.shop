@@ -1,4 +1,4 @@
-import { createAdminClient, handleOptions, jsonResponse, requireVerifiedUser, safeError } from "../_shared/http.ts";
+import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser, safeError } from "../_shared/http.ts";
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
@@ -8,6 +8,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const user = await requireVerifiedUser(req);
+    await enforceRateLimit(user.id, "register-player", 3, 600);
     const body = await req.json();
     const clubId = typeof body.club_id === "string" ? body.club_id : "";
     const displayName = typeof body.display_name === "string"
