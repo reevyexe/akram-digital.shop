@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leaderboard | Reevyexe Arena</title><link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css"></head>
+<body>
+<header class="topbar"><div class="wrap nav"><a class="brand" href="index.html"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="fixtures.html">Fixtures</a><a href="dashboard.html">Dashboard</a><a href="register.html">Register</a><a class="back" href="../">Back to Shop</a></nav></div></header>
+<main class="wrap app-main"><section class="app-panel" style="max-width:1080px">
+<span class="eyebrow">TOURNAMENT TABLE</span><h1>Leaderboard</h1><p class="muted">Rankings use confirmed results only. Ties are settled by wins, goals scored, then fewest goals conceded.</p>
+<p id="leaderboard-status" class="app-status" role="status" aria-live="polite">Loading standings…</p>
+<div class="app-table-wrap"><table class="app-table" style="min-width:760px"><thead><tr><th>Rank</th><th>Player</th><th>Club</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody id="leaderboard-body"></tbody></table></div>
+<p class="muted" style="font-size:12px;margin-top:12px">MP: matches played · GF: goals scored · GA: goals conceded · GD: goal difference · Pts: 3 points for a win, 1 for a draw.</p>
+</section></main>
+<footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="rules.html">Tournament rules</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script>
+<script>
+(async()=>{
+ const client=window.arenaSupabase,status=document.getElementById('leaderboard-status'),body=document.getElementById('leaderboard-body');
+ try{
+  const {data:rows,error}=await client.from('tournament_leaderboard').select('player_id,display_name,club_name,played,wins,draws,losses,goals_for,goals_against,goal_difference,points').order('wins',{ascending:false}).order('goals_for',{ascending:false}).order('goals_against',{ascending:true}).order('display_name',{ascending:true});
+  if(error)throw error;
+  if(!rows?.length){status.textContent='The leaderboard will appear when the tournament groups are active and confirmed results are available.';return}
+  rows.forEach((r,i)=>{
+   const tr=document.createElement('tr');
+   const values=[String(i+1),r.display_name||'Player',r.club_name||'—',r.played,r.wins,r.draws,r.losses,r.goals_for,r.goals_against,(r.goal_difference>0?'+':'')+r.goal_difference,r.points];
+   values.forEach((v,j)=>{const td=document.createElement('td');td.textContent=String(v);if(j===0)td.style.fontWeight='800';tr.append(td)});
+   body.append(tr);
+  });
+  status.textContent=rows.length+' player(s) ranked. Standings refresh whenever this page is loaded.';
+ }catch(error){status.textContent=error.message||'Could not load the leaderboard. The leaderboard database view may not be deployed yet.';status.classList.add('error')}
+})();
+</script></body></html>
