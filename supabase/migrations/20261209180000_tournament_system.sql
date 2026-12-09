@@ -1,0 +1,256 @@
+-- Reevyexe Arena tournament schema
+-- Apply only after reviewing this migration. All browser writes are routed through Edge Functions.
+
+create table if not exists public.tournaments (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  status text not null default 'draft'
+    check (status in ('draft','registration_open','registration_closed','in_progress','completed','cancelled')),
+  max_players integer not null default 16 check (max_players between 1 and 16),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.clubs (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  is_reserved boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.groups (
+  id uuid primary key default gen_random_uuid(),
+  tournament_id uuid not null references public.tournaments(id) on delete cascade,
+  name text not null,
+  created_at timestamptz not null default now(),
+  unique (tournament_id, name),
+  unique (id, tournament_id)
+);
+
+create table if not exists public.players (
+  id uuid primary key references auth.users(id) on delete cascade,
+  tournament_id uuid not null references public.tournaments(id) on delete restrict,
+  email text not null,
+  email_verified boolean not null default false,
+  display_name text not null default 'Arena Player',
+  club_id uuid references public.clubs(id) on delete restrict,
+  group_id uuid,
+  status text not null default 'registered'
+    check (status in ('registered','active','waitlisted','disqualified','withdrawn')),
+  created_at timestamptz not null default now(),
+  constraint players_group_same_tournament_fk
+    foreign key (group_id, tournament_id)
+    references public.groups(id, tournament_id)
+    on delete set null (group_id)
+);
+
+-- A club can be held by only one currently registered/active player across the system.
+create unique index if not exists players_one_active_owner_per_club
+  on public.players (club_id)
+  where club_id is not null and status in ('registered','active');
+
+create unique index if not exists players_one_entry_per_tournament
+  on public.players (tournament_id, id);
+
+create index if not exists players_tournament_status_idx
+  on public.players (tournament_id, status);
+
+create table if not exists public.matches (
+  id uuid primary key default gen_random_uuid(),
+  tournament_id uuid not null references public.tournaments(id) on delete cascade,
+  group_id uuid references public.groups(id) on delete set null,
+  player_1 uuid not null references public.players(id) on delete restrict,
+  player_2 uuid not null references public.players(id) on delete restrict,
+  score_1 integer check (score_1 is null or score_1 >= 0),
+  score_2 integer check (score_2 is null or score_2 >= 0),
+  status text not null default 'scheduled'
+    check (status in ('scheduled','reported','confirmed','cancelled')),
+  reported_by uuid references auth.users(id) on delete set null,
+  scheduled_at timestamptz,
+  confirmed_at timestamptz,
+  created_at timestamptz not null default now(),
+  constraint matches_distinct_players check (player_1 <> player_2),
+  constraint matches_group_same_tournament_fk
+    foreign key (group_id, tournament_id)
+    references public.groups(id, tournament_id)
+    on delete set null (group_id),
+  constraint matches_score_pair_check
+    check ((score_1 is null and score_2 is null) or (score_1 is not null and score_2 is not null))
+);
+
+create table if not exists public.match_reports (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid not null references public.matches(id) on delete cascade,
+  submitted_by uuid not null references auth.users(id) on delete restrict,
+  proposed_score_1 integer not null check (proposed_score_1 >= 0),
+  proposed_score_2 integer not null check (proposed_score_2 >= 0),
+  notes text,
+  status text not null default 'pending'
+    check (status in ('pending','approved','rejected')),
+  reviewed_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  unique (match_id, submitted_by)
+);
+
+create table if not exists public.tournament_admins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  role text not null check (role in ('owner','admin','referee')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.admin_audit_log (
+  id uuid primary key default gen_random_uuid(),
+  admin_user_id uuid not null references auth.users(id) on delete restrict,
+  action text not null,
+  entity_type text not null,
+  entity_id uuid,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+-- Serialize registrations per tournament so concurrent requests cannot exceed max_players.
+create or replace function public.enforce_tournament_capacity()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  configured_limit integer;
+  current_count integer;
+begin
+  if new.status not in ('registered','active') then
+    return new;
+  end if;
+
+  select max_players into configured_limit
+  from public.tournaments
+  where id = new.tournament_id
+  for update;
+
+  if configured_limit is null then
+    raise exception 'Tournament does not exist' using errcode = '23503';
+  end if;
+
+  select count(*) into current_count
+  from public.players
+  where tournament_id = new.tournament_id
+    and status in ('registered','active')
+    and id <> new.id;
+
+  if current_count >= configured_limit then
+    raise exception 'Tournament is full' using errcode = '23514';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists players_capacity_guard on public.players;
+create trigger players_capacity_guard
+before insert or update of status, tournament_id on public.players
+for each row execute function public.enforce_tournament_capacity();
+
+-- Keep the club catalogue's reservation flag synchronized with active registrations.
+create or replace function public.sync_club_reservation()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.club_id is not null then
+      update public.clubs c
+      set is_reserved = exists (
+        select 1 from public.players p
+        where p.club_id = old.club_id and p.status in ('registered','active')
+      )
+      where c.id = old.club_id;
+    end if;
+    return old;
+  end if;
+
+  if tg_op = 'UPDATE' and old.club_id is not null and old.club_id is distinct from new.club_id then
+    update public.clubs c
+    set is_reserved = exists (
+      select 1 from public.players p
+      where p.club_id = old.club_id and p.status in ('registered','active')
+    )
+    where c.id = old.club_id;
+  end if;
+
+  if new.club_id is not null then
+    update public.clubs c
+    set is_reserved = exists (
+      select 1 from public.players p
+      where p.club_id = new.club_id and p.status in ('registered','active')
+    )
+    where c.id = new.club_id;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists players_sync_club_reservation on public.players;
+create trigger players_sync_club_reservation
+after insert or update of club_id, status or delete on public.players
+for each row execute function public.sync_club_reservation();
+
+-- Create the first event in draft state. An administrator opens registration after setup.
+insert into public.tournaments (name, status, max_players)
+select 'Reevyexe Arena — Season 1', 'draft', 16
+where not exists (select 1 from public.tournaments);
+
+-- RLS on every exposed application table.
+alter table public.tournaments enable row level security;
+alter table public.clubs enable row level security;
+alter table public.groups enable row level security;
+alter table public.players enable row level security;
+alter table public.matches enable row level security;
+alter table public.match_reports enable row level security;
+alter table public.tournament_admins enable row level security;
+alter table public.admin_audit_log enable row level security;
+
+-- Public read access is intentionally limited to tournament presentation data.
+create policy "public can read tournaments" on public.tournaments
+for select to anon, authenticated using (status <> 'draft');
+
+create policy "public can read clubs" on public.clubs
+for select to anon, authenticated using (true);
+
+create policy "public can read groups" on public.groups
+for select to anon, authenticated using (
+  exists (select 1 from public.tournaments t where t.id = tournament_id and t.status <> 'draft')
+);
+
+create policy "public can read public player fields" on public.players
+for select to anon, authenticated using (status in ('registered','active'));
+
+create policy "players can update own profile row" on public.players
+for update to authenticated
+using (id = (select auth.uid()))
+with check (id = (select auth.uid()));
+
+create policy "public can read fixtures" on public.matches
+for select to anon, authenticated using (
+  status <> 'cancelled'
+  and exists (select 1 from public.tournaments t where t.id = tournament_id and t.status <> 'draft')
+);
+
+create policy "players can read own reports" on public.match_reports
+for select to authenticated using (submitted_by = (select auth.uid()));
+
+-- No direct browser INSERT/UPDATE/DELETE policies on entries, scores, reports, admins or audit logs.
+-- Edge Functions use the server-side service role only after explicit authorization checks.
+
+revoke all on public.tournaments, public.clubs, public.groups, public.players,
+  public.matches, public.match_reports, public.tournament_admins, public.admin_audit_log
+  from anon, authenticated;
+
+grant select on public.tournaments, public.clubs, public.groups, public.matches to anon, authenticated;
+grant select (id, tournament_id, display_name, club_id, group_id, status, created_at)
+  on public.players to anon, authenticated;
+grant update (display_name) on public.players to authenticated;
+grant select on public.match_reports to authenticated;
+
+-- Admin membership and private player email are not readable through the public Data API.
