@@ -253,6 +253,8 @@ $;
 revoke all on function public.consume_function_rate_limit(uuid, text, integer, integer) from public, anon, authenticated;
 grant execute on function public.consume_function_rate_limit(uuid, text, integer, integer) to service_role;
 
+grant usage on schema public to anon, authenticated, service_role;
+
 -- RLS on every exposed application table.
 alter table public.tournaments enable row level security;
 alter table public.clubs enable row level security;
@@ -307,5 +309,9 @@ grant select (id, tournament_id, display_name, club_id, group_id, status, create
   on public.players to anon, authenticated;
 grant update (display_name) on public.players to authenticated;
 grant select on public.match_reports to authenticated;
+
+-- Trigger helpers are not callable through the public Data API.
+revoke all on function public.enforce_tournament_capacity() from public, anon, authenticated;
+revoke all on function public.sync_club_reservation() from public, anon, authenticated;
 
 -- Admin membership and private player email are not readable through the public Data API.
