@@ -11,9 +11,8 @@ Deno.serve(async (req: Request) => {
     await enforceRateLimit(user.id, "register-player", 3, 600);
     const body = await req.json();
     const clubId = typeof body.club_id === "string" ? body.club_id : "";
-    const displayName = typeof body.display_name === "string"
-      ? body.display_name.trim().slice(0, 40)
-      : (user.user_metadata?.display_name || "Arena Player").toString().slice(0, 40);
+    const requestedName = typeof body.display_name === "string" ? body.display_name.trim() : "";
+    const displayName = (requestedName || user.user_metadata?.display_name || "Arena Player").toString().slice(0, 40);
 
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clubId)) {
       return jsonResponse({ error: "Choose a valid club." }, 400, origin);
@@ -91,7 +90,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ success: true, player, email_sent: emailSent }, 201, origin);
   } catch (error) {
     const message = safeError(error);
-    const status = message.includes("Authentication") || message.includes("session") || message.includes("Verify") ? 401 : 400;
+    const status = message.includes("Rate limit") ? 429 : message.includes("Authentication") || message.includes("session") || message.includes("Verify") ? 401 : 400;
     return jsonResponse({ error: message }, status, origin);
   }
 });
