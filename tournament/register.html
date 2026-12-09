@@ -9,14 +9,13 @@
 <header class="topbar"><div class="wrap nav"><a class="brand" href="index.html"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="fixtures.html">Fixtures</a><a href="dashboard.html">Dashboard</a><a class="back" href="../">Back to Shop</a></nav></div></header>
 <main class="wrap app-main">
 <section class="app-panel">
-<span class="eyebrow">JOIN THE COMPETITION</span><h1>Player registration</h1>
-<p>Create an account or sign in to register. Email verification is required before a club can be reserved. Choose from 32 European and Latin American clubs. Each club can be reserved by one player. Registration is limited to 16 players.</p>
+<span class="eyebrow">JOIN THE COMPETITION</span><h1>Create your player account</h1>
+<p>Register for the eFootball friendly tournament. Each competitor has an individual account. Reevyexe Arena records the final scoreline you submit; it does not connect to or read match data from eFootball.</p>
 <form id="register-form" class="app-form">
 <label>Email address<input id="email" type="email" autocomplete="email" required maxlength="254"></label>
 <label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" required></label>
-<label>Display name<input id="display-name" type="text" maxlength="40" autocomplete="nickname" required></label>
-<label>Choose your club<select id="club" required><option value="">Loading available clubs…</option></select></label>
-<div class="app-actions"><button class="btn" type="submit" id="signup-button">Create account & register</button><button class="btn secondary" type="button" id="signin-button">Sign in & register</button></div>
+<label>Player display name<input id="display-name" type="text" maxlength="40" minlength="2" autocomplete="nickname" required></label>
+<div class="app-actions"><button class="btn" type="submit" id="signup-button">Create account</button><button class="btn secondary" type="button" id="signin-button">Sign in</button></div>
 </form>
 <p id="register-status" class="app-status" role="status" aria-live="polite"></p>
 <p class="muted">Already registered? <a class="app-small-link" href="dashboard.html">Open your dashboard</a>.</p>
@@ -30,70 +29,43 @@
   const client = window.arenaSupabase;
   const form = document.getElementById('register-form');
   const status = document.getElementById('register-status');
-  const clubSelect = document.getElementById('club');
   const say = (message, error=false) => { status.textContent = message; status.classList.toggle('error', error); };
+  const nameInput = document.getElementById('display-name');
   const functionCall = async (name, body={}) => {
     const {data,error} = await client.functions.invoke(name,{body});
     if(error) throw error;
     if(data && data.error) throw new Error(data.error);
     return data;
   };
-  async function loadClubs() {
-    const {data,error} = await client.from('clubs').select('id,name,region,country,sort_order,is_reserved').eq('is_reserved',false).order('sort_order');
-    if(error) { clubSelect.innerHTML='<option value="">Club list unavailable</option>'; say('Could not load clubs. Please try again later.',true); return; }
-    clubSelect.replaceChildren(new Option('Select a club',''));
-    const grouped = new Map();
-    (data||[]).forEach(club => {
-      const groupLabel = club.region + ' — ' + club.country;
-      if(!grouped.has(groupLabel)) {
-        const group = document.createElement('optgroup');
-        group.label = groupLabel;
-        grouped.set(groupLabel,group);
-        clubSelect.append(group);
-      }
-      grouped.get(groupLabel).append(new Option(club.name,club.id));
-    });
-    if(!data?.length) clubSelect.replaceChildren(new Option('No clubs currently available',''));
-  }
   async function completeRegistration() {
-    const clubId = clubSelect.value || localStorage.getItem('rxy_pending_club');
-    if(!clubId) { say('Choose a club first.',true); return; }
     const {data:{session}} = await client.auth.getSession();
-    if(!session) { say('Sign in after verifying your email to finish registration.',true); return; }
-    await functionCall('verify-email');
-    const result = await functionCall('register-player',{club_id:clubId,display_name:document.getElementById('display-name').value.trim()});
-    localStorage.removeItem('rxy_pending_club');
-    say(result.email_sent ? 'Registration successful. A confirmation email has been sent.' : 'Registration successful. Email notification is not configured yet.');
+    if (!session) { say('Please verify your email using the link we sent, then return here and sign in.'); return; }
+    if (!session.user.email_confirmed_at) { say('Please verify your email before completing registration.'); return; }
+    const displayName = localStorage.getItem('rxy_pending_name') || nameInput.value.trim();
+    const result = await functionCall('register-player',{display_name:displayName});
+    localStorage.removeItem('rxy_pending_name');
+    say(result.email_sent ? 'Registration confirmed. A welcome email has been sent.' : 'Registration confirmed. You can now open your dashboard.');
     location.href='dashboard.html';
   }
   async function finishEmailCallback() {
-    const params = new URLSearchParams(location.search);
-    const tokenHash = params.get('token_hash');
-    const type = params.get('type');
     try {
-      if(tokenHash && type) {
-        const {error} = await client.auth.verifyOtp({token_hash:tokenHash,type});
-        if(error) throw error;
-        history.replaceState({},document.title,location.pathname);
-      }
       const {data:{session}} = await client.auth.getSession();
-      if(session && localStorage.getItem('rxy_pending_club')) await completeRegistration();
-    } catch(error) { say(error.message || 'Email verification failed.',true); }
+      if (session && localStorage.getItem('rxy_pending_name')) await completeRegistration();
+    } catch(error) { say(error.message || 'Could not complete registration.',true); }
   }
   form.addEventListener('submit',async event => {
     event.preventDefault();
-    say('Creating your account…');
     const email=document.getElementById('email').value.trim();
     const password=document.getElementById('password').value;
-    const displayName=document.getElementById('display-name').value.trim();
-    const clubId=clubSelect.value;
-    if(!clubId) { say('Select an available club.',true); return; }
-    localStorage.setItem('rxy_pending_club',clubId);
+    const displayName=nameInput.value.trim();
+    if(displayName.length<2) { say('Enter a display name with at least 2 characters.',true); return; }
+    localStorage.setItem('rxy_pending_name',displayName);
+    say('Creating your account…');
     try {
       const {data,error}=await client.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:location.origin+location.pathname}});
       if(error) throw error;
       if(data.session) await completeRegistration();
-      else say('Account created. Check your email, verify your address, then return here to finish registration.');
+      else say('Account created. Check your inbox and verify your email. After verification, return here or sign in to finish registration.');
     } catch(error) { say(error.message || 'Could not create account.',true); }
   });
   document.getElementById('signin-button').addEventListener('click',async()=>{
@@ -104,7 +76,7 @@
       await completeRegistration();
     } catch(error) { say(error.message || 'Sign-in failed.',true); }
   });
-  loadClubs(); finishEmailCallback();
+  finishEmailCallback();
 })();
 </script>
 </body></html>
