@@ -79,3 +79,15 @@ export async function requireAdmin(userId: string, roles = ["owner", "admin", "r
 export function safeError(error: unknown): string {
   return error instanceof Error ? error.message : "Unexpected server error";
 }
+
+export async function enforceRateLimit(userId: string, action: string, maxRequests: number, windowSeconds: number) {
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("consume_function_rate_limit", {
+    p_user_id: userId,
+    p_action: action,
+    p_max_requests: maxRequests,
+    p_window_seconds: windowSeconds,
+  });
+  if (error) throw error;
+  if (data !== true) throw new Error("Rate limit exceeded. Please wait before trying again.");
+}
