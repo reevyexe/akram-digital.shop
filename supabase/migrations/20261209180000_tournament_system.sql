@@ -13,9 +13,52 @@ create table if not exists public.tournaments (
 create table if not exists public.clubs (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,
+  region text not null check (region in ('Europe','Latin America')),
+  country text not null,
+  sort_order integer not null,
   is_reserved boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+-- Season 1's curated 32-club catalogue: 20 European clubs and 12 Latin American clubs.
+-- Names are stored as plain text; this does not reproduce eFootball artwork or branding.
+insert into public.clubs (name, region, country, sort_order) values
+  ('Real Madrid','Europe','Spain',1),
+  ('Barcelona','Europe','Spain',2),
+  ('Atlético Madrid','Europe','Spain',3),
+  ('Manchester United','Europe','England',4),
+  ('Liverpool','Europe','England',5),
+  ('Arsenal','Europe','England',6),
+  ('Chelsea','Europe','England',7),
+  ('Manchester City','Europe','England',8),
+  ('AC Milan','Europe','Italy',9),
+  ('Inter Milan','Europe','Italy',10),
+  ('Juventus','Europe','Italy',11),
+  ('Napoli','Europe','Italy',12),
+  ('Bayern Munich','Europe','Germany',13),
+  ('Borussia Dortmund','Europe','Germany',14),
+  ('Paris Saint-Germain','Europe','France',15),
+  ('Marseille','Europe','France',16),
+  ('Benfica','Europe','Portugal',17),
+  ('Porto','Europe','Portugal',18),
+  ('Ajax','Europe','Netherlands',19),
+  ('Celtic','Europe','Scotland',20),
+  ('Flamengo','Latin America','Brazil',21),
+  ('Palmeiras','Latin America','Brazil',22),
+  ('São Paulo','Latin America','Brazil',23),
+  ('Santos','Latin America','Brazil',24),
+  ('Corinthians','Latin America','Brazil',25),
+  ('Grêmio','Latin America','Brazil',26),
+  ('Boca Juniors','Latin America','Argentina',27),
+  ('River Plate','Latin America','Argentina',28),
+  ('Independiente','Latin America','Argentina',29),
+  ('Racing Club','Latin America','Argentina',30),
+  ('Atlético Nacional','Latin America','Colombia',31),
+  ('Club América','Latin America','Mexico',32)
+on conflict (name) do update
+set region = excluded.region,
+    country = excluded.country,
+    sort_order = excluded.sort_order;
 
 create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
