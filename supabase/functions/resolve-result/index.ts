@@ -81,7 +81,58 @@ Deno.serve(async (req: Request) => {
     });
     if (auditError) throw auditError;
 
-    return jsonResponse({ success: true, decision }, 200, origin);
+    let notificationsQueued = 0;
+    if (decision === "approve") {
+      const resendKey = Deno.env.get("RESEND_API_KEY");
+      const from = Deno.env.get("RESEND_FROM_EMAIL");
+      if (resendKey && from) {
+        const { data: matchDetails } = await admin
+          .from("matches")
+          .select("player_1,player_2,score_1,score_2")
+          .eq("id", report.match_id)
+          .maybeSingle();
+
+        if (matchDetails) {
+          const { data: recipients } = await admin
+            .from("players")
+            .select("id,email")
+            .in("id", [matchDetails.player_1, matchDetails.player_2]);
+
+          for (const recipient of recipients || []) {
+            let deliveryStatus = "failed";
+            let providerId: string | null = null;
+            try {
+              const mail = await fetch("https://api.resend.com/emails", {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  from,
+                  to: [recipient.email],
+                  subject: "Reevyexe Arena: match result confirmed",
+                  html: `<p>An official Reevyexe Arena match result has been confirmed.</p><p>Final score: ${matchDetails.score_1} – ${matchDetails.score_2}</p><p>Sign in to your player dashboard for tournament updates.</p>`,
+                }),
+              });
+              const payload = await mail.json().catch(() => ({}));
+              deliveryStatus = mail.ok ? "sent" : "failed";
+              providerId = typeof payload.id === "string" ? payload.id : null;
+            } catch {
+              deliveryStatus = "failed";
+            }
+            await admin.from("notification_log").insert({
+              user_id: recipient.id,
+              event_type: "match_result_confirmed",
+              reference_id: report.match_id,
+              status: deliveryStatus,
+              provider_id: providerId,
+              sent_at: deliveryStatus === "sent" ? new Date().toISOString() : null,
+            });
+            if (deliveryStatus === "sent") notificationsQueued++;
+          }
+        }
+      }
+    }
+
+    return jsonResponse({ success: true, decision, notifications_sent: notificationsQueued }, 200, origin);
   } catch (error) {
     const message = safeError(error);
     const status = message.includes("Rate limit") ? 429 : message.toLowerCase().includes("permission") ? 403 : 400;
