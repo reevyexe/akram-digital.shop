@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Register | Reevyexe Arena</title>
+<meta name="description" content="Create your Reevyexe Arena player account for the eFootball friendly tournament.">
+<link rel="stylesheet" href="assets/tournament.css">
+<link rel="stylesheet" href="assets/tournament-app.css">
+</head>
+<body>
+<header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a class="back" href="../">Back to Shop</a></nav></div></header>
+<main class="wrap app-main"><section class="app-panel">
+<span class="eyebrow">JOIN THE COMPETITION</span><h1>Create your player account</h1>
+<p>Register for the eFootball friendly tournament. Every competitor has an individual account. You choose your team inside eFootball; Reevyexe Arena only records the final scoreline you report.</p>
+<form id="register-form" class="app-form">
+<label>Email address<input id="email" type="email" autocomplete="email" required maxlength="254"></label>
+<label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" required></label>
+<label>Player display name<input id="display-name" type="text" maxlength="40" minlength="2" autocomplete="nickname" required></label>
+<div class="app-actions"><button class="btn" type="submit">Create account</button><button class="btn secondary" type="button" id="signin-button">I already have an account</button></div>
+</form>
+<p id="register-status" class="app-status" role="status" aria-live="polite"></p>
+<p class="muted">Registration is limited to 32 players. Email verification is required before your place is registered.</p>
+</section></main>
+<footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="./">Arena homepage</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+<script src="assets/tournament-supabase.js"></script>
+<script>
+(() => {
+ const client=window.arenaSupabase,form=document.getElementById('register-form'),status=document.getElementById('register-status'),nameInput=document.getElementById('display-name');
+ const say=(message,error=false)=>{status.textContent=message;status.classList.toggle('error',error)};
+ async function finish(){
+  const {data:{session}}=await client.auth.getSession();
+  if(!session){say('Verify your email using the link we sent, then return to this page and sign in.');return}
+  if(!session.user.email_confirmed_at){say('Your email is not verified yet. Open the verification link in your inbox.');return}
+  const displayName=localStorage.getItem('rxy_pending_name')||nameInput.value.trim();
+  const {data,error}=await client.functions.invoke('register-player',{body:{display_name:displayName}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);
+  localStorage.removeItem('rxy_pending_name');
+  form.classList.add('app-hidden');
+  say('Your Reevyexe Arena registration is confirmed. You are in! Keep this page bookmarked for tournament updates.');
+ }
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value,displayName=nameInput.value.trim();
+  if(displayName.length<2){say('Enter a display name with at least 2 characters.',true);return}
+  localStorage.setItem('rxy_pending_name',displayName);say('Creating your account…');
+  try{const {data,error}=await client.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;if(data.session)await finish();else say('Account created. Check your inbox and verify your email. Then return to this page and sign in to complete registration.')}
+  catch(error){say(error.message||'Could not create account.',true)}
+ });
+ document.getElementById('signin-button').addEventListener('click',async()=>{
+  say('Signing in…');try{const {error}=await client.auth.signInWithPassword({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});if(error)throw error;await finish()}catch(error){say(error.message||'Sign-in failed.',true)}
+ });
+ (async()=>{try{const {data:{session}}=await client.auth.getSession();if(session&&localStorage.getItem('rxy_pending_name'))await finish()}catch(error){say(error.message||'Could not complete registration.',true)}})();
+})();
+</script>
+</body></html>
