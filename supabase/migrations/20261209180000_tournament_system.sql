@@ -278,6 +278,9 @@ for select to anon, authenticated using (
 create policy "public can read public player fields" on public.players
 for select to anon, authenticated using (status in ('registered','active'));
 
+create policy "players can read own profile" on public.players
+for select to authenticated using (id = (select auth.uid()));
+
 create policy "players can update own profile row" on public.players
 for update to authenticated
 using (id = (select auth.uid()))
