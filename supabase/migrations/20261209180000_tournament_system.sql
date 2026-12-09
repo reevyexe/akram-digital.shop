@@ -314,4 +314,15 @@ grant select on public.match_reports to authenticated;
 revoke all on function public.enforce_tournament_capacity() from public, anon, authenticated;
 revoke all on function public.sync_club_reservation() from public, anon, authenticated;
 
+-- The service role bypasses RLS but still needs SQL privileges. Grant only the operations
+-- used by the trusted Edge Functions and trigger helpers.
+grant select, update on public.tournaments to service_role;
+grant select, update on public.clubs to service_role;
+grant select on public.groups to service_role;
+grant select, insert, update on public.players to service_role;
+grant select, update on public.matches to service_role;
+grant select, insert, update on public.match_reports to service_role;
+grant select on public.tournament_admins to service_role;
+grant insert on public.admin_audit_log to service_role;
+
 -- Admin membership and private player email are not readable through the public Data API.
