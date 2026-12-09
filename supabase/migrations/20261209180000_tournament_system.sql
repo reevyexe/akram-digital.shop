@@ -6,7 +6,7 @@ create table if not exists public.tournaments (
   name text not null,
   status text not null default 'draft'
     check (status in ('draft','registration_open','registration_closed','in_progress','completed','cancelled')),
-  max_players integer not null default 16 check (max_players between 1 and 16),
+  max_players integer not null default 32 check (max_players between 1 and 128),
   created_at timestamptz not null default now()
 );
 
@@ -20,41 +20,41 @@ create table if not exists public.clubs (
   created_at timestamptz not null default now()
 );
 
--- Season 1's curated 32-club catalogue: 20 European clubs and 12 Latin American clubs.
+-- Season 1 reference catalogue: 26 European clubs and 6 Latin American clubs. Clubs are not assigned to player accounts.
 -- Names are stored as plain text; this does not reproduce eFootball artwork or branding.
 insert into public.clubs (name, region, country, sort_order) values
   ('Real Madrid','Europe','Spain',1),
   ('Barcelona','Europe','Spain',2),
   ('Atlético Madrid','Europe','Spain',3),
   ('Manchester United','Europe','England',4),
-  ('Liverpool','Europe','England',5),
-  ('Arsenal','Europe','England',6),
-  ('Chelsea','Europe','England',7),
-  ('Manchester City','Europe','England',8),
-  ('AC Milan','Europe','Italy',9),
-  ('Inter Milan','Europe','Italy',10),
-  ('Juventus','Europe','Italy',11),
-  ('Napoli','Europe','Italy',12),
-  ('Bayern Munich','Europe','Germany',13),
-  ('Borussia Dortmund','Europe','Germany',14),
-  ('Paris Saint-Germain','Europe','France',15),
-  ('Marseille','Europe','France',16),
-  ('Benfica','Europe','Portugal',17),
-  ('Porto','Europe','Portugal',18),
-  ('Ajax','Europe','Netherlands',19),
-  ('Celtic','Europe','Scotland',20),
-  ('Flamengo','Latin America','Brazil',21),
-  ('Palmeiras','Latin America','Brazil',22),
-  ('São Paulo','Latin America','Brazil',23),
-  ('Santos','Latin America','Brazil',24),
-  ('Corinthians','Latin America','Brazil',25),
-  ('Grêmio','Latin America','Brazil',26),
-  ('Boca Juniors','Latin America','Argentina',27),
-  ('River Plate','Latin America','Argentina',28),
-  ('Independiente','Latin America','Argentina',29),
-  ('Racing Club','Latin America','Argentina',30),
-  ('Atlético Nacional','Latin America','Colombia',31),
-  ('Club América','Latin America','Mexico',32)
+  ('Manchester City','Europe','England',5),
+  ('Liverpool','Europe','England',6),
+  ('Arsenal','Europe','England',7),
+  ('Chelsea','Europe','England',8),
+  ('Tottenham Hotspur','Europe','England',9),
+  ('AC Milan','Europe','Italy',10),
+  ('Inter Milan','Europe','Italy',11),
+  ('Juventus','Europe','Italy',12),
+  ('Roma','Europe','Italy',13),
+  ('Napoli','Europe','Italy',14),
+  ('Bayern Munich','Europe','Germany',15),
+  ('Borussia Dortmund','Europe','Germany',16),
+  ('Paris Saint-Germain','Europe','France',17),
+  ('Marseille','Europe','France',18),
+  ('Lyon','Europe','France',19),
+  ('Benfica','Europe','Portugal',20),
+  ('Porto','Europe','Portugal',21),
+  ('Sporting CP','Europe','Portugal',22),
+  ('Ajax','Europe','Netherlands',23),
+  ('PSV Eindhoven','Europe','Netherlands',24),
+  ('Celtic','Europe','Scotland',25),
+  ('Galatasaray','Europe','Türkiye',26),
+  ('Flamengo','Latin America','Brazil',27),
+  ('Palmeiras','Latin America','Brazil',28),
+  ('Corinthians','Latin America','Brazil',29),
+  ('Santos','Latin America','Brazil',30),
+  ('Boca Juniors','Latin America','Argentina',31),
+  ('River Plate','Latin America','Argentina',32)
 on conflict (name) do update
 set region = excluded.region,
     country = excluded.country,
@@ -80,17 +80,11 @@ create table if not exists public.players (
   status text not null default 'registered'
     check (status in ('registered','active','waitlisted','disqualified','withdrawn')),
   created_at timestamptz not null default now(),
-  constraint players_active_requires_club check (status not in ('registered','active') or club_id is not null),
   constraint players_group_same_tournament_fk
     foreign key (group_id, tournament_id)
     references public.groups(id, tournament_id)
     on delete set null (group_id)
 );
-
--- A club can be held by only one currently registered/active player across the system.
-create unique index if not exists players_one_active_owner_per_club
-  on public.players (club_id)
-  where club_id is not null and status in ('registered','active');
 
 create unique index if not exists players_id_tournament_unique
   on public.players (id, tournament_id);
@@ -233,7 +227,9 @@ begin
     raise exception 'Tournament does not exist' using errcode = '23503';
   end if;
 
-  if tournament_status <> 'registration_open' then
+  if new.status = 'registered'
+     and (tg_op = 'INSERT' or old.status not in ('registered','active') or old.tournament_id is distinct from new.tournament_id)
+     and tournament_status <> 'registration_open' then
     raise exception 'Registration is closed' using errcode = '23514';
   end if;
 
@@ -304,8 +300,12 @@ for each row execute function public.sync_club_reservation();
 
 -- Create the first event in draft state. An administrator opens registration after setup.
 insert into public.tournaments (name, status, max_players)
-select 'Reevyexe Arena — Season 1', 'draft', 16
+select 'Reevyexe Arena — Season 1', 'registration_open', 32
 where not exists (select 1 from public.tournaments);
+
+update public.tournaments
+set max_players = 32, status = 'registration_open'
+where id = (select id from public.tournaments order by created_at asc limit 1);
 
 
 -- Atomic per-user rate limiting for privileged Edge Function actions.
