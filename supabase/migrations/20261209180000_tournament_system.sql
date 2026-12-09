@@ -111,6 +111,17 @@ create table if not exists public.admin_audit_log (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.notification_log (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  event_type text not null,
+  reference_id uuid,
+  status text not null check (status in ('sent','failed','skipped')),
+  provider_id text,
+  created_at timestamptz not null default now(),
+  sent_at timestamptz
+);
+
 -- Serialize registrations per tournament so concurrent requests cannot exceed max_players.
 create or replace function public.enforce_tournament_capacity()
 returns trigger
@@ -264,6 +275,7 @@ alter table public.matches enable row level security;
 alter table public.match_reports enable row level security;
 alter table public.tournament_admins enable row level security;
 alter table public.admin_audit_log enable row level security;
+alter table public.notification_log enable row level security;
 
 -- Public read access is intentionally limited to tournament presentation data.
 create policy "public can read tournaments" on public.tournaments
@@ -301,7 +313,7 @@ for select to authenticated using (submitted_by = (select auth.uid()));
 -- Edge Functions use the server-side service role only after explicit authorization checks.
 
 revoke all on public.tournaments, public.clubs, public.groups, public.players,
-  public.matches, public.match_reports, public.tournament_admins, public.admin_audit_log
+  public.matches, public.match_reports, public.tournament_admins, public.admin_audit_log, public.notification_log
   from anon, authenticated;
 
 grant select on public.tournaments, public.clubs, public.groups, public.matches to anon, authenticated;
@@ -324,5 +336,6 @@ grant select, update on public.matches to service_role;
 grant select, insert, update on public.match_reports to service_role;
 grant select on public.tournament_admins to service_role;
 grant insert on public.admin_audit_log to service_role;
+grant insert, update on public.notification_log to service_role;
 
 -- Admin membership and private player email are not readable through the public Data API.
