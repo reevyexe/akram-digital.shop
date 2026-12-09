@@ -16,7 +16,7 @@
 <label>Email address<input id="email" type="email" autocomplete="email" required maxlength="254"></label>
 <label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" required></label>
 <label>Player display name<input id="display-name" type="text" maxlength="40" minlength="2" autocomplete="nickname" required></label>
-<div class="app-actions"><button class="btn" type="submit">Create account</button><button class="btn secondary" type="button" id="signin-button">I already have an account</button></div>
+<div class="app-actions"><button class="btn" type="submit">Create account</button><button class="btn secondary" type="button" id="signin-button">I already have an account</button><button class="btn secondary" type="button" id="resend-button">Resend verification email</button></div>
 </form>
 <p id="register-status" class="app-status" role="status" aria-live="polite"></p>
 <p class="muted">Registration is limited to 32 players. Email verification is required before your place is registered.</p>
@@ -45,6 +45,16 @@
   localStorage.setItem('rxy_pending_name',displayName);say('Creating your account…');
   try{const {data,error}=await client.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:'https://reevyexe.store/tournament/register.html'}});if(error)throw error;if(data.session)await finish();else say('Account created. Check your inbox and verify your email. Then return to this page and sign in to complete registration.')}
   catch(error){say(error.message||'Could not create account.',true)}
+ });
+ document.getElementById('resend-button').addEventListener('click',async()=>{
+  const email=document.getElementById('email').value.trim();
+  if(!email){say('Enter your email address first.',true);return}
+  say('Sending a new verification email…');
+  try{
+   const {error}=await client.auth.resend({type:'signup',email,options:{emailRedirectTo:'https://reevyexe.store/tournament/register.html'}});
+   if(error)throw error;
+   say('A new verification email has been sent. Use the newest email and ignore the older localhost link.');
+  }catch(error){say(error.message||'Could not resend verification email.',true)}
  });
  document.getElementById('signin-button').addEventListener('click',async()=>{
   say('Signing in…');try{const {error}=await client.auth.signInWithPassword({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});if(error)throw error;await finish()}catch(error){say(error.message||'Sign-in failed.',true)}
