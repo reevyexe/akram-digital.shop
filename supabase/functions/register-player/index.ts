@@ -9,14 +9,10 @@ Deno.serve(async (req: Request) => {
   try {
     const user = await requireVerifiedUser(req);
     await enforceRateLimit(user.id, "register-player", 3, 600);
-    const body = await req.json();
-    const clubId = typeof body.club_id === "string" ? body.club_id : "";
+    const body = await req.json().catch(() => ({}));
     const requestedName = typeof body.display_name === "string" ? body.display_name.trim() : "";
-    const displayName = (requestedName || user.user_metadata?.display_name || "Arena Player").toString().slice(0, 40);
-
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clubId)) {
-      return jsonResponse({ error: "Choose a valid club." }, 400, origin);
-    }
+    const displayName = (requestedName || user.user_metadata?.display_name || "Arena Player").trim().slice(0, 40);
+    if (displayName.length < 2) return jsonResponse({ error: "Display name must be at least 2 characters." }, 400, origin);
     if (!user.email) return jsonResponse({ error: "Account email is unavailable." }, 400, origin);
 
     const admin = createAdminClient();
@@ -24,32 +20,19 @@ Deno.serve(async (req: Request) => {
       .from("tournaments")
       .select("id,max_players,status")
       .eq("status", "registration_open")
+      .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
 
     if (tournamentError) throw tournamentError;
     if (!tournament) return jsonResponse({ error: "Registration is not currently open." }, 409, origin);
 
-    const { data: club, error: clubError } = await admin
-      .from("clubs")
-      .select("id,is_reserved")
-      .eq("id", clubId)
-      .maybeSingle();
-
-    if (clubError) throw clubError;
-    if (!club || club.is_reserved) return jsonResponse({ error: "That club is no longer available." }, 409, origin);
-
     const { data: existing, error: existingError } = await admin
-      .from("players")
-      .select("id")
-      .eq("id", user.id)
-      .maybeSingle();
-
+      .from("players").select("id").eq("id", user.id).maybeSingle();
     if (existingError) throw existingError;
-    if (existing) return jsonResponse({ error: "You are already registered." }, 409, origin);
+    if (existing) return jsonResponse({ error: "This account is already registered. Sign in to your dashboard." }, 409, origin);
 
-    // Database trigger serializes registration per tournament and enforces max_players.
-    // Unique partial index on players.club_id independently prevents duplicate club ownership.
+    // The database trigger locks the tournament row and enforces its capacity.
     const { data: player, error: insertError } = await admin
       .from("players")
       .insert({
@@ -57,15 +40,14 @@ Deno.serve(async (req: Request) => {
         tournament_id: tournament.id,
         email: user.email,
         email_verified: true,
-        display_name: displayName || "Arena Player",
-        club_id: clubId,
+        display_name: displayName,
         status: "registered",
       })
-      .select("id,display_name,club_id,group_id,status")
+      .select("id,display_name,status,tournament_id")
       .single();
 
     if (insertError) {
-      if (insertError.code === "23505") return jsonResponse({ error: "This account or club is already registered." }, 409, origin);
+      if (insertError.code === "23505") return jsonResponse({ error: "This account is already registered." }, 409, origin);
       if (insertError.code === "23514") return jsonResponse({ error: "The tournament is full or registration is closed." }, 409, origin);
       throw insertError;
     }
@@ -81,14 +63,12 @@ Deno.serve(async (req: Request) => {
           body: JSON.stringify({
             from,
             to: [user.email],
-            subject: "Your Reevyexe Arena registration",
-            html: `<p>Hello ${escapeHtml(displayName || "Arena Player")},</p><p>Your Reevyexe Arena registration has been received.</p><p>You can view your tournament dashboard on the Reevyexe website.</p>`,
+            subject: "Welcome to Reevyexe Arena",
+            html: `<p>Hello ${escapeHtml(displayName)},</p><p>Your Reevyexe Arena player registration is confirmed.</p><p>Sign in to your player dashboard to follow the tournament.</p>`,
           }),
         });
         emailSent = mail.ok;
-      } catch {
-        emailSent = false;
-      }
+      } catch { emailSent = false; }
     }
 
     return jsonResponse({ success: true, player, email_sent: emailSent }, 201, origin);
