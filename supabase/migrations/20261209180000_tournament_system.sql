@@ -80,6 +80,50 @@ create table if not exists public.matches (
     check ((score_1 is null and score_2 is null) or (score_1 is not null and score_2 is not null))
 );
 
+
+-- Public standings are calculated only from administrator-confirmed match scores.
+-- SECURITY INVOKER ensures the underlying players/matches RLS policies still apply.
+create or replace view public.tournament_leaderboard
+with (security_invoker = true)
+as
+select
+  p.tournament_id,
+  p.id as player_id,
+  p.display_name,
+  c.name as club_name,
+  count(m.id)::integer as played,
+  count(m.id) filter (
+    where (m.player_1 = p.id and m.score_1 > m.score_2)
+       or (m.player_2 = p.id and m.score_2 > m.score_1)
+  )::integer as wins,
+  count(m.id) filter (where m.score_1 = m.score_2)::integer as draws,
+  count(m.id) filter (
+    where (m.player_1 = p.id and m.score_1 < m.score_2)
+       or (m.player_2 = p.id and m.score_2 < m.score_1)
+  )::integer as losses,
+  coalesce(sum(case when m.player_1 = p.id then m.score_1
+                    when m.player_2 = p.id then m.score_2 end), 0)::integer as goals_for,
+  coalesce(sum(case when m.player_1 = p.id then m.score_2
+                    when m.player_2 = p.id then m.score_1 end), 0)::integer as goals_against,
+  (coalesce(sum(case when m.player_1 = p.id then m.score_1
+                     when m.player_2 = p.id then m.score_2 end), 0)
+   - coalesce(sum(case when m.player_1 = p.id then m.score_2
+                       when m.player_2 = p.id then m.score_1 end), 0))::integer as goal_difference,
+  (count(m.id) filter (
+    where (m.player_1 = p.id and m.score_1 > m.score_2)
+       or (m.player_2 = p.id and m.score_2 > m.score_1)
+  ) * 3 + count(m.id) filter (where m.score_1 = m.score_2))::integer as points
+from public.players p
+left join public.clubs c on c.id = p.club_id
+left join public.matches m
+  on m.tournament_id = p.tournament_id
+ and m.status = 'confirmed'
+ and (m.player_1 = p.id or m.player_2 = p.id)
+where p.status = 'active'
+group by p.tournament_id, p.id, p.display_name, c.name;
+
+grant select on public.tournament_leaderboard to anon, authenticated;
+
 create table if not exists public.match_reports (
   id uuid primary key default gen_random_uuid(),
   match_id uuid not null references public.matches(id) on delete cascade,
