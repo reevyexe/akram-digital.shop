@@ -8,7 +8,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const user = await requireVerifiedUser(req);
-    await requireAdmin(user.id, ["owner", "admin", "referee"]);
+    await requireAdmin(user.id, ["owner", "admin"]);
     await enforceRateLimit(user.id, "resolve-result", 20, 600);
 
     const body = await req.json();
