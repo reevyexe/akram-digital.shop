@@ -193,6 +193,52 @@ textarea { min-height: 64px; resize: vertical; }
 .order-launch{inset-inline-start:20px}
 @media(max-width:480px){.order-launch{inset-inline-start:14px;bottom:14px}.order-panel{inset-inline:10px;bottom:72px;width:auto;max-height:calc(100dvh - 90px)}}
 
+
+/* Mobile storefront refinements: compact catalogue, thumb-friendly controls and safe-area spacing. */
+@media (max-width: 600px) {
+  html { scroll-padding-top: 112px; }
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .top .wrap { flex-wrap: wrap; gap: 7px; padding-block: 8px; }
+  .brand { flex: 1 0 100%; font-size: 17px; }
+  .top .wrap > .btn-ghost,
+  .top .wrap > a.btn-ghost { min-height: 42px; padding: 8px 10px; font-size: 12px; }
+  .hero { margin-block: 16px 18px; padding: 26px 19px; border-radius: 18px; }
+  .brand-showcase { margin-block: 18px; }
+  .catalog-tools { gap: 10px; }
+  .searchbox input { min-height: 48px; font-size: 16px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; padding: 10px 1px 14px; scrollbar-width: thin; }
+  .tab { flex: 0 0 auto; min-height: 42px; padding-inline: 14px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card { border-radius: 13px; }
+  .tile { height: clamp(82px, 25vw, 112px); }
+  .body { padding: 11px 10px 12px; gap: 7px; }
+  .body h3 { font-size: 14px; line-height: 1.3; }
+  .body p { font-size: 12px; line-height: 1.45; }
+  .price { font-size: 17px; }
+  .price small { font-size: 10px; }
+  .btn { min-height: 44px; padding: 9px 10px; font-size: 13px; width: 100%; }
+  .badge { inset-block-start: 7px; inset-inline-start: 7px; font-size: 10px; }
+  .info { grid-template-columns: 1fr; gap: 12px; margin-block-start: 24px; }
+  .panel { padding: 15px; }
+  .foot { gap: 12px; }
+  .drawer { width: 100%; border-inline-start: 0; }
+  .drawer header, .drawer .scroll, .drawer footer { padding-inline: 16px; }
+  .drawer footer { max-height: 55%; }
+  .qty button { width: 42px; height: 42px; }
+  .bot-launch, .order-launch { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .bot-panel, .order-panel { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 100px); }
+}
+@media (max-width: 360px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .tile { height: 118px; }
+  .body { padding: 14px; }
+  .body h3 { font-size: 16px; }
+  .body p { font-size: 13px; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .btn-ghost, .tab, .btn, .x, .qty button { min-height: 44px; }
+}
+
 </style>
 </head><body>
 <a class="skip" href="#main" id="skip">Skip to content</a>
