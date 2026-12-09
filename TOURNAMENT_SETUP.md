@@ -108,6 +108,7 @@ The CDN dependency is pinned to Supabase JS v2.49.1. The frontend contains only 
 - Player email is not granted to public browser roles.
 - CORS allowlists the production domain, GitHub Pages domain and local development origins. Update the allowlist if the site origin changes.
 - CORS is not authentication. All privileged functions independently validate the JWT and authorization.
+- Registration, email verification, result submission and result resolution use atomic per-user rate-limit counters in PostgreSQL (3, 10, 5 and 20 calls per 10 minutes respectively); Supabase Auth's own signup/OTP limits provide an additional layer.
 - The code currently sends registration confirmation emails directly with Resend. Auth verification email delivery is handled by Supabase Auth's SMTP configuration.
 - Match result notifications, scheduled reminders, automated retries and a full admin UI are not included in this first backend increment.
 - Before production use, test concurrent registrations, duplicate club attempts, unverified accounts, non-participant report attempts, player attempts to update scores, and non-admin calls to `resolve-result`.
