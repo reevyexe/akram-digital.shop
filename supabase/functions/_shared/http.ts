@@ -59,7 +59,7 @@ export async function requireVerifiedUser(req: Request) {
   const token = getBearerToken(req);
   if (!token) throw new Error("Authentication required");
   const client = createUserClient(token);
-  const { data, error } = await client.auth.getUser();
+  const { data, error } = await client.auth.getUser(token);
   if (error || !data.user) throw new Error("Invalid or expired session");
   if (!data.user.email_confirmed_at) throw new Error("Verify your email before continuing");
   return data.user;
