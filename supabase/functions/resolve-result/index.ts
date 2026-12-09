@@ -1,4 +1,4 @@
-import { createAdminClient, handleOptions, jsonResponse, requireAdmin, requireVerifiedUser, safeError } from "../_shared/http.ts";
+import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireAdmin, requireVerifiedUser, safeError } from "../_shared/http.ts";
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
@@ -9,11 +9,14 @@ Deno.serve(async (req: Request) => {
   try {
     const user = await requireVerifiedUser(req);
     await requireAdmin(user.id, ["owner", "admin", "referee"]);
+    await enforceRateLimit(user.id, "resolve-result", 20, 600);
+
     const body = await req.json();
     const reportId = typeof body.report_id === "string" ? body.report_id : "";
     const decision = body.decision === "approve" ? "approve" : body.decision === "reject" ? "reject" : "";
-
-    if (!reportId || !decision) return jsonResponse({ error: "A report_id and approve/reject decision are required." }, 400, origin);
+    if (!reportId || !decision) {
+      return jsonResponse({ error: "A report_id and approve/reject decision are required." }, 400, origin);
+    }
 
     const admin = createAdminClient();
     const { data: report, error: reportError } = await admin
@@ -23,10 +26,26 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (reportError) throw reportError;
-    if (!report || report.status !== "pending") return jsonResponse({ error: "Pending report not found." }, 404, origin);
+    if (!report || report.status !== "pending") {
+      return jsonResponse({ error: "Pending report not found." }, 404, origin);
+    }
+
+    // Claim the pending report first. The conditional update ensures two admins cannot
+    // approve/reject the same report concurrently.
+    const finalReportStatus = decision === "approve" ? "approved" : "rejected";
+    const { data: claimed, error: claimError } = await admin
+      .from("match_reports")
+      .update({ status: finalReportStatus, reviewed_by: user.id, reviewed_at: new Date().toISOString() })
+      .eq("id", reportId)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+
+    if (claimError) throw claimError;
+    if (!claimed) return jsonResponse({ error: "This report has already been reviewed." }, 409, origin);
 
     if (decision === "approve") {
-      const { error: matchUpdateError } = await admin
+      const { data: updatedMatch, error: matchUpdateError } = await admin
         .from("matches")
         .update({
           score_1: report.proposed_score_1,
@@ -36,32 +55,36 @@ Deno.serve(async (req: Request) => {
           confirmed_at: new Date().toISOString(),
         })
         .eq("id", report.match_id)
-        .neq("status", "confirmed");
-      if (matchUpdateError) throw matchUpdateError;
+        .neq("status", "confirmed")
+        .neq("status", "cancelled")
+        .select("id")
+        .maybeSingle();
+
+      if (matchUpdateError || !updatedMatch) {
+        // Restore the report to pending if this fixture was already finalized elsewhere.
+        await admin.from("match_reports")
+          .update({ status: "pending", reviewed_by: null, reviewed_at: null })
+          .eq("id", reportId)
+          .eq("status", "approved")
+          .eq("reviewed_by", user.id);
+        if (matchUpdateError) throw matchUpdateError;
+        return jsonResponse({ error: "This match has already been finalized or cancelled." }, 409, origin);
+      }
     }
 
-    const { error: reportUpdateError } = await admin
-      .from("match_reports")
-      .update({
-        status: decision === "approve" ? "approved" : "rejected",
-        reviewed_by: user.id,
-        reviewed_at: new Date().toISOString(),
-      })
-      .eq("id", reportId)
-      .eq("status", "pending");
-    if (reportUpdateError) throw reportUpdateError;
-
-    await admin.from("admin_audit_log").insert({
+    const { error: auditError } = await admin.from("admin_audit_log").insert({
       admin_user_id: user.id,
       action: decision === "approve" ? "match_result_approved" : "match_result_rejected",
       entity_type: "match_report",
       entity_id: reportId,
       details: { match_id: report.match_id },
     });
+    if (auditError) throw auditError;
 
     return jsonResponse({ success: true, decision }, 200, origin);
   } catch (error) {
     const message = safeError(error);
-    return jsonResponse({ error: message }, message.includes("permission") ? 403 : 400, origin);
+    const status = message.includes("Rate limit") ? 429 : message.includes("permission") ? 403 : 400;
+    return jsonResponse({ error: message }, status, origin);
   }
 });
