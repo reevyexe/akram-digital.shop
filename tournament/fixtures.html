@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fixtures | Reevyexe Arena</title><link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css"></head>
+<body>
+<header class="topbar"><div class="wrap nav"><a class="brand" href="index.html"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="register.html">Register</a><a href="dashboard.html">Dashboard</a><a class="back" href="../">Back to Shop</a></nav></div></header>
+<main class="wrap app-main"><section class="app-panel" style="max-width:920px">
+<span class="eyebrow">LIVE COMPETITION</span><h1>Fixtures & results</h1><p class="muted">Published match schedule and confirmed results.</p>
+<p id="fixtures-status" class="app-status" role="status" aria-live="polite">Loading fixtures…</p>
+<div class="app-table-wrap"><table class="app-table"><thead><tr><th>Match</th><th>Schedule</th><th>Score</th><th>Status</th></tr></thead><tbody id="fixtures-body"></tbody></table></div>
+</section></main>
+<footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="rules.html">Tournament rules</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script>
+<script>
+(async()=>{
+ const client=window.arenaSupabase,status=document.getElementById('fixtures-status'),body=document.getElementById('fixtures-body');
+ try{
+  const {data:matches,error}=await client.from('matches').select('id,player_1,player_2,score_1,score_2,status,scheduled_at').neq('status','cancelled').order('scheduled_at',{ascending:true});
+  if(error)throw error;
+  if(!matches?.length){status.textContent='No fixtures have been published yet.';return}
+  const ids=[...new Set(matches.flatMap(m=>[m.player_1,m.player_2]))];
+  const {data:players, error:playerError}=await client.from('players').select('id,display_name').in('id',ids);
+  if(playerError)throw playerError;
+  const names=new Map((players||[]).map(p=>[p.id,p.display_name]));
+  matches.forEach(m=>{
+   const tr=document.createElement('tr');
+   const match=document.createElement('td');match.textContent=(names.get(m.player_1)||'Player 1')+' vs '+(names.get(m.player_2)||'Player 2');
+   const date=document.createElement('td');date.textContent=m.scheduled_at?new Date(m.scheduled_at).toLocaleString():'TBA';
+   const score=document.createElement('td');score.textContent=m.score_1===null?'—':m.score_1+' – '+m.score_2;
+   const state=document.createElement('td');state.textContent=m.status;
+   tr.append(match,date,score,state);body.append(tr);
+  });
+  status.textContent=matches.length+' fixture(s) loaded.';
+ }catch(error){status.textContent=error.message||'Could not load fixtures.';status.classList.add('error')}
+})();
+</script></body></html>
