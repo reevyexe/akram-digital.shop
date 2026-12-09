@@ -47,7 +47,7 @@ The capacity trigger serializes registration attempts against the tournament row
 1. Verify a sending domain in Resend.
 2. Configure its DNS records (SPF and DKIM; publish a DMARC policy).
 3. In Supabase Dashboard, open **Authentication → SMTP Settings** and enable custom SMTP.
-4. Enter the Resend SMTP host, port, username, password/API credential and verified sender address using the values shown in your Resend account.
+4. Enter Resend's SMTP host `smtp.resend.com`, port `465` (or `587` with STARTTLS), username `resend`, password your Resend API key, and a sender address on your verified domain.
 5. In Supabase **Authentication → URL Configuration**, set the Site URL to `https://reevyexe.store` and add `https://reevyexe.store/tournament/register.html` to the allowed redirect URLs.
 6. Keep email confirmation enabled. Supabase Auth sends verification links through the configured SMTP provider.
 
@@ -110,8 +110,8 @@ The CDN dependency is pinned to Supabase JS v2.49.1. The frontend contains only 
 - CORS allowlists the production domain, GitHub Pages domain and local development origins. Update the allowlist if the site origin changes.
 - CORS is not authentication. All privileged functions independently validate the JWT and authorization.
 - Registration, email verification, result submission and result resolution use atomic per-user rate-limit counters in PostgreSQL (3, 10, 5 and 20 calls per 10 minutes respectively); Supabase Auth's own signup/OTP limits provide an additional layer.
-- The code currently sends registration confirmation emails directly with Resend. Auth verification email delivery is handled by Supabase Auth's SMTP configuration.
-- Match result notifications, scheduled reminders, automated retries and a full admin UI are not included in this first backend increment.
+- Registration confirmations and approved match-result notifications are sent directly through Resend. Match-result delivery attempts are recorded in the private `notification_log` table. Auth verification email delivery is handled by Supabase Auth's SMTP configuration.
+- Scheduled reminders, automated email retries and a full admin UI are not included in this first backend increment.
 - Before production use, test concurrent registrations, duplicate club attempts, unverified accounts, non-participant report attempts, player attempts to update scores, and non-admin calls to `resolve-result`.
 
 ## 6. Current deployment status
