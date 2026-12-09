@@ -74,17 +74,21 @@ Deno.serve(async (req: Request) => {
     const resendKey = Deno.env.get("RESEND_API_KEY");
     const from = Deno.env.get("RESEND_FROM_EMAIL");
     if (resendKey && from) {
-      const mail = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          from,
-          to: [user.email],
-          subject: "Your Reevyexe Arena registration",
-          html: `<p>Hello ${escapeHtml(displayName || "Arena Player")},</p><p>Your Reevyexe Arena registration has been received.</p><p>You can view your tournament dashboard on the Reevyexe website.</p>`,
-        }),
-      });
-      emailSent = mail.ok;
+      try {
+        const mail = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from,
+            to: [user.email],
+            subject: "Your Reevyexe Arena registration",
+            html: `<p>Hello ${escapeHtml(displayName || "Arena Player")},</p><p>Your Reevyexe Arena registration has been received.</p><p>You can view your tournament dashboard on the Reevyexe website.</p>`,
+          }),
+        });
+        emailSent = mail.ok;
+      } catch {
+        emailSent = false;
+      }
     }
 
     return jsonResponse({ success: true, player, email_sent: emailSent }, 201, origin);
