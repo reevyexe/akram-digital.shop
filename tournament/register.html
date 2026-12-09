@@ -10,7 +10,7 @@
 <main class="wrap app-main">
 <section class="app-panel">
 <span class="eyebrow">JOIN THE COMPETITION</span><h1>Player registration</h1>
-<p>Create an account or sign in to register. Email verification is required before a club can be reserved. Registration is limited to 16 players.</p>
+<p>Create an account or sign in to register. Email verification is required before a club can be reserved. Choose from 32 European and Latin American clubs. Each club can be reserved by one player. Registration is limited to 16 players.</p>
 <form id="register-form" class="app-form">
 <label>Email address<input id="email" type="email" autocomplete="email" required maxlength="254"></label>
 <label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" required></label>
@@ -39,10 +39,20 @@
     return data;
   };
   async function loadClubs() {
-    const {data,error} = await client.from('clubs').select('id,name,is_reserved').eq('is_reserved',false).order('name');
+    const {data,error} = await client.from('clubs').select('id,name,region,country,sort_order,is_reserved').eq('is_reserved',false).order('sort_order');
     if(error) { clubSelect.innerHTML='<option value="">Club list unavailable</option>'; say('Could not load clubs. Please try again later.',true); return; }
     clubSelect.replaceChildren(new Option('Select a club',''));
-    (data||[]).forEach(club => clubSelect.add(new Option(club.name,club.id)));
+    const grouped = new Map();
+    (data||[]).forEach(club => {
+      const groupLabel = club.region + ' — ' + club.country;
+      if(!grouped.has(groupLabel)) {
+        const group = document.createElement('optgroup');
+        group.label = groupLabel;
+        grouped.set(groupLabel,group);
+        clubSelect.append(group);
+      }
+      grouped.get(groupLabel).append(new Option(club.name,club.id));
+    });
     if(!data?.length) clubSelect.replaceChildren(new Option('No clubs currently available',''));
   }
   async function completeRegistration() {
