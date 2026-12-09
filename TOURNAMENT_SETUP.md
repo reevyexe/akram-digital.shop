@@ -114,6 +114,17 @@ The CDN dependency is pinned to Supabase JS v2.49.1. The frontend contains only 
 - Scheduled reminders, automated email retries and a full admin UI are not included in this first backend increment.
 - Before production use, test concurrent registrations, duplicate club attempts, unverified accounts, non-participant report attempts, player attempts to update scores, and non-admin calls to `resolve-result`.
 
-## 6. Current deployment status
+## 6. Arena community features
+
+The community feature migration is `supabase/migrations/20261209190000_arena_community.sql`. Apply it only after the base tournament migration has been reviewed and applied successfully.
+
+- **Matchday Centre:** `/tournament/matchday.html` shows the next scheduled fixtures and latest confirmed results.
+- **Golden Boot:** `/tournament/golden-boot.html` calculates each active player's goals from confirmed matches only.
+- **Community Polls:** `/tournament/polls.html` displays open polls. Only signed-in active tournament players can vote, with one vote per poll. Results are returned as aggregate counts; individual votes are not exposed.
+- **Arena News:** `/tournament/news.html` displays published announcements and match reports.
+
+Polls and news are managed through the Supabase SQL Editor / Table Editor by the trusted owner. There is intentionally no public browser publishing interface. To create a poll, insert one row into `arena_polls` with `is_open=false`, then add at least two `arena_poll_options` rows. Set `is_open=true` only after checking the question and options. To publish news, insert into `arena_news` with a unique slug, title, summary, body, and `is_published=false`; set `published_at=now()` and `is_published=true` when ready. Close polls by setting `is_open=false`. Do not grant public insert/update access to these tables.
+
+## 7. Current deployment status
 
 This branch contains source files only. The SQL migration has not been run, Edge Functions have not been deployed, Resend secrets have not been configured, and the live GitHub Pages site has not been changed. Those steps require a separate reviewed deployment.
