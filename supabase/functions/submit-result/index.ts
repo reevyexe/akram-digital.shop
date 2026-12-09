@@ -55,9 +55,11 @@ Deno.serve(async (req: Request) => {
     }
 
     // This marks the fixture as reported; official scores remain unchanged until an admin resolves it.
-    await admin.from("matches").update({ status: "reported", reported_by: user.id }).eq("id", matchId);
+    const { error: markError } = await admin.from("matches").update({ status: "reported", reported_by: user.id }).eq("id", matchId);
+    if (markError) throw markError;
     return jsonResponse({ success: true, report }, 201, origin);
   } catch (error) {
-    return jsonResponse({ error: safeError(error) }, 400, origin);
+    const message = safeError(error);
+    return jsonResponse({ error: message }, message.includes("Rate limit") ? 429 : 400, origin);
   }
 });
