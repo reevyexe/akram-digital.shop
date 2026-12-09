@@ -60,12 +60,14 @@
     const params = new URLSearchParams(location.search);
     const tokenHash = params.get('token_hash');
     const type = params.get('type');
-    if(!tokenHash || !type) return;
     try {
-      const {error} = await client.auth.verifyOtp({token_hash:tokenHash,type});
-      if(error) throw error;
-      history.replaceState({},document.title,location.pathname);
-      await completeRegistration();
+      if(tokenHash && type) {
+        const {error} = await client.auth.verifyOtp({token_hash:tokenHash,type});
+        if(error) throw error;
+        history.replaceState({},document.title,location.pathname);
+      }
+      const {data:{session}} = await client.auth.getSession();
+      if(session && localStorage.getItem('rxy_pending_club')) await completeRegistration();
     } catch(error) { say(error.message || 'Email verification failed.',true); }
   }
   form.addEventListener('submit',async event => {
