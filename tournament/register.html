@@ -46,7 +46,7 @@
     if(!data?.length) clubSelect.replaceChildren(new Option('No clubs currently available',''));
   }
   async function completeRegistration() {
-    const clubId = localStorage.getItem('rxy_pending_club') || clubSelect.value;
+    const clubId = clubSelect.value || localStorage.getItem('rxy_pending_club');
     if(!clubId) { say('Choose a club first.',true); return; }
     const {data:{session}} = await client.auth.getSession();
     if(!session) { say('Sign in after verifying your email to finish registration.',true); return; }
