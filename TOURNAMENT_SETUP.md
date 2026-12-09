@@ -7,7 +7,7 @@ This branch contains the tournament implementation. It is not deployed automatic
 - Frontend: GitHub Pages at `https://reevyexe.store/tournament/`
 - Supabase project ref: `pwghpvhuyxjfwvudvbwp`
 - Supabase URL: `https://pwghpvhuyxjfwvudvbwp.supabase.co`
-- Browser key: the public legacy `anon` key in `tournament/assets/tournament-supabase.js`, as explicitly requested. This key is intended for browser use; RLS is the security boundary. Supabase is transitioning legacy `anon`/`service_role` keys off by the end of 2026; before deploying after that transition, migrate the browser key to the project's publishable key and the Edge Function admin client to the modern secret-key model.
+- Browser key: the public legacy `anon` key in `tournament/assets/tournament-supabase.js`, as explicitly requested. This key is intended for browser use; RLS is the security boundary. Supabase is deprecating legacy `anon`/`service_role` keys in early 2027; before that transition, migrate the browser key to the project's publishable key and the Edge Function admin client to the modern secret-key model.
 - Never put `SUPABASE_SERVICE_ROLE_KEY` or `RESEND_API_KEY` in frontend files or commit them to Git.
 
 ## 1. Apply the SQL migration
