@@ -77,6 +77,7 @@ supabase functions deploy register-player
 supabase functions deploy verify-email
 supabase functions deploy submit-result
 supabase functions deploy resolve-result
+supabase functions deploy resolve-result
 ```
 
 JWT verification should remain enabled for all four functions. The function code additionally validates the caller using Supabase Auth and checks the tournament role where required.
@@ -101,6 +102,7 @@ The CDN dependency is pinned to Supabase JS v2.49.1. The frontend contains only 
 - The 16-player limit is enforced in PostgreSQL under a row lock, not merely by a browser-side count.
 - Unique club ownership is enforced by a partial unique index on active/registered entries.
 - `submit-result` creates a pending report; it never writes official scores.
+- `resolve-result` is an additional admin-only function that approves/rejects reports and writes the official score after checking the caller's role.
 - `resolve-result` is the only Edge Function that confirms official scores and checks `tournament_admins`.
 - Player profile updates are restricted to the player's own row, and only `display_name` is writable through the Data API.
 - Player email is not granted to public browser roles.
