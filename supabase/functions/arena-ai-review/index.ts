@@ -137,6 +137,7 @@ Deno.serve(async (req: Request) => {
         `Submitted score, Player 1–Player 2: ${proposed1}–${proposed2}.`,
         "If text or logos are unclear, set screenshot_clear false and mark confidence low. Compare score orientation carefully."
       ].join("\n");
+
       const {data:claimed,error:claimError}=await admin.rpc("claim_arena_ai_review",{p_report_id:reportId});
       if(claimError)throw claimError;
       if(claimed!==true){
@@ -148,9 +149,9 @@ Deno.serve(async (req: Request) => {
       let result:any;
       try {
         result=await askAI([{role:"user",content:[
-          {type:"input_text",text:prompt},
-          {type:"input_image",image_url:signed.signedUrl,detail:"high"}
-        ]}],"arena_match_evidence",{
+        {type:"input_text",text:prompt},
+        {type:"input_image",image_url:signed.signedUrl,detail:"high"}
+      ]}],"arena_match_evidence",{
         type:"object",additionalProperties:false,
         properties:{
           screenshot_clear:{type:"boolean"},
@@ -167,7 +168,7 @@ Deno.serve(async (req: Request) => {
           summary:{type:"string"}
         },
         required:["screenshot_clear","is_efootball_result","visible_score_1","visible_score_2","visible_team_1","visible_team_2","team_1_matches_base","team_2_matches_base","visible_match_statistics","confidence","issues","summary"]
-        });
+      });
       } catch(aiError) {
         const failureNotes="AI visual review could not be completed. Administrator approval is still required.";
         const {error:failureUpdateError}=await admin.from("match_reports").update({ai_review_status:"uncertain",ai_review_started_at:null,ai_review_notes:failureNotes}).eq("id",reportId);
