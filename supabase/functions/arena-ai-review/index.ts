@@ -1,0 +1,225 @@
+import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser, safeError, escapeHtml } from "../_shared/http.ts";
+
+const MODEL = Deno.env.get("ARENA_AI_MODEL") || "gpt-6.2-astra";
+
+function outputText(data: any): string {
+  if (typeof data?.output_text === "string") return data.output_text;
+  const parts: string[] = [];
+  for (const item of data?.output || []) {
+    for (const content of item?.content || []) {
+      if (content?.type === "output_text" && typeof content.text === "string") parts.push(content.text);
+    }
+  }
+  return parts.join("\n");
+}
+
+async function askAI(input: any[], schemaName: string, schema: Record<string, unknown>) {
+  const key = Deno.env.get("OPENAI_API_KEY");
+  if (!key) throw new Error("AI_NOT_CONFIGURED");
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL,
+      input,
+      max_output_tokens: 700,
+      text: { format: { type: "json_schema", name: schemaName, strict: true, schema } }
+    })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("AI review service returned an error.");
+  const text = outputText(data);
+  if (!text) throw new Error("AI review did not return a structured result.");
+  return JSON.parse(text);
+}
+
+async function sendAdminEmail(admin: any, subject: string, body: string) {
+  const key = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("RESEND_FROM_EMAIL");
+  if (!key || !from) return false;
+  let to = Deno.env.get("ARENA_ADMIN_EMAIL") || "";
+  if (!to) {
+    const { data: owner } = await admin.from("tournament_admins").select("user_id").eq("role","owner").limit(1).maybeSingle();
+    if (owner?.user_id) {
+      const { data } = await admin.auth.admin.getUserById(owner.user_id);
+      to = data?.user?.email || "";
+    }
+  }
+  if (!to) return false;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from, to: [to], subject,
+      html: `<div style="font-family:Arial,sans-serif;line-height:1.6"><h2>Reevyexe Arena review</h2><p>${escapeHtml(body).replace(/\n/g,"<br>")}</p><p><a href="https://reevyexe.store/tournament/admin.html">Open the Arena administration inbox</a></p></div>`
+    })
+  });
+  return response.ok;
+}
+
+async function createAdminReview(admin: any, category: string, title: string, body: string, referenceId: string) {
+  const { data: existing } = await admin.from("admin_inbox").select("id")
+    .eq("category",category).eq("reference_id",referenceId).in("status",["open","in_review"]).limit(1).maybeSingle();
+  if (existing?.id) {
+    await admin.from("admin_inbox").update({ title, body }).eq("id",existing.id);
+  } else {
+    await admin.from("admin_inbox").insert({ category,title,body,reference_id:referenceId });
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  const options = handleOptions(req);
+  if (options) return options;
+  if (req.method !== "POST") return jsonResponse({ error:"Method not allowed." },405,origin);
+
+  try {
+    const user = await requireVerifiedUser(req);
+    await enforceRateLimit(user.id,"arena-ai-review",20,60);
+    const body = await req.json().catch(()=>({}));
+    const action = String(body.action||"");
+    const admin = createAdminClient();
+    const { data: adminRole } = await admin.from("tournament_admins").select("role").eq("user_id",user.id).maybeSingle();
+    const isAdmin = !!adminRole && ["owner","admin"].includes(adminRole.role);
+
+    if (action === "review_screenshot") {
+      const reportId=String(body.report_id||"");
+      const {data:report,error:reportError}=await admin.from("match_reports").select("*").eq("id",reportId).maybeSingle();
+      if(reportError)throw reportError;if(!report)return jsonResponse({error:"Screenshot report not found."},404,origin);
+      const {data:match,error:matchError}=await admin.from("matches").select("*").eq("id",report.match_id).maybeSingle();
+      if(matchError)throw matchError;if(!match)return jsonResponse({error:"Fixture not found."},404,origin);
+      if(!isAdmin && report.submitted_by!==user.id && match.player_1!==user.id && match.player_2!==user.id)
+        return jsonResponse({error:"You cannot review this fixture."},403,origin);
+      const key=Deno.env.get("OPENAI_API_KEY");
+      if(!key){
+        await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
+        return jsonResponse({success:true,status:"not_configured",message:"AI review is not configured; the administrator can still review the screenshot."},200,origin);
+      }
+      const {data:signed,error:signedError}=await admin.storage.from("arena-match-evidence").createSignedUrl(report.screenshot_path,600);
+      if(signedError||!signed?.signedUrl)throw new Error("Screenshot could not be opened for AI review.");
+      const playerIds=[match.player_1||match.player_1_archived_id,match.player_2||match.player_2_archived_id].filter(Boolean);
+      const {data:teams,error:teamsError}=await admin.from("arena_player_directory").select("id,display_name,base_team_name").in("id",playerIds);
+      if(teamsError)throw teamsError;
+      const byId=Object.fromEntries((teams||[]).map((p:any)=>[p.id,p]));
+      const p1=byId[match.player_1||match.player_1_archived_id],p2=byId[match.player_2||match.player_2_archived_id];
+      const proposed1=Number(report.proposed_score_1),proposed2=Number(report.proposed_score_2);
+      const prompt=[
+        "Review this eFootball match screenshot as an evidence assistant for a small community tournament.",
+        "Read only what is visibly supported. Do not guess missing logos, scores, team names or statistics.",
+        "Identify the two displayed base teams, the visible final score, and any visible match statistics if present.",
+        "Compare the displayed teams to the declared base teams below. Player choices and formations are unrestricted; only each base team identity must match.",
+        "A screenshot can be edited or fabricated. You cannot authenticate its origin. Never declare it genuine or approve a result; only report visual consistency and uncertainty.",
+        `Fixture: ${p1?.display_name||"Player 1"} (base team: ${p1?.base_team_name||"unknown"}) vs ${p2?.display_name||"Player 2"} (base team: ${p2?.base_team_name||"unknown"}).`,
+        `Submitted score, Player 1–Player 2: ${proposed1}–${proposed2}.`,
+        "If text or logos are unclear, set screenshot_clear false and mark confidence low. Compare score orientation carefully."
+      ].join("\n");
+      const result=await askAI([{role:"user",content:[
+        {type:"input_text",text:prompt},
+        {type:"input_image",image_url:signed.signedUrl,detail:"high"}
+      ]}],"arena_match_evidence",{
+        type:"object",additionalProperties:false,
+        properties:{
+          screenshot_clear:{type:"boolean"},
+          is_efootball_result:{type:"boolean"},
+          visible_score_1:{type:["integer","null"]},
+          visible_score_2:{type:["integer","null"]},
+          visible_team_1:{type:"string"},
+          visible_team_2:{type:"string"},
+          team_1_matches_base:{type:"boolean"},
+          team_2_matches_base:{type:"boolean"},
+          visible_match_statistics:{type:"string"},
+          confidence:{type:"number"},
+          issues:{type:"array",items:{type:"string"}},
+          summary:{type:"string"}
+        },
+        required:["screenshot_clear","is_efootball_result","visible_score_1","visible_score_2","visible_team_1","visible_team_2","team_1_matches_base","team_2_matches_base","visible_match_statistics","confidence","issues","summary"]
+      });
+      const scoreMatches=result.visible_score_1===proposed1&&result.visible_score_2===proposed2;
+      const clear=result.screenshot_clear&&result.is_efootball_result&&scoreMatches&&result.team_1_matches_base&&result.team_2_matches_base&&result.confidence>=0.8;
+      const status=clear?"clear":(result.confidence>=0.8&&(!result.team_1_matches_base||!result.team_2_matches_base||!scoreMatches)?"flagged":"uncertain");
+      const notes=[
+        "AI visual review only — administrator approval is still required.",
+        "Visible teams: "+(result.visible_team_1||"unclear")+" / "+(result.visible_team_2||"unclear"),
+        "Visible score: "+String(result.visible_score_1??"?")+"–"+String(result.visible_score_2??"?"),
+        "Submitted score: "+proposed1+"–"+proposed2,
+        "Visible match statistics: "+(result.visible_match_statistics||"not readable"),
+        "Confidence: "+result.confidence,
+        "Summary: "+result.summary,
+        "Issues: "+(result.issues||[]).join("; ")
+      ].join("\n");
+      await admin.from("match_reports").update({ai_review_status:status,ai_review_notes:notes}).eq("id",reportId);
+      if(status!=="clear"){
+        const reviewBody=notes+"\nFixture: "+(p1?.display_name||"Player 1")+" vs "+(p2?.display_name||"Player 2")+".";
+        await createAdminReview(admin,"screenshot_review","Screenshot needs manual review",reviewBody,match.id);
+        await sendAdminEmail(admin,"Reevyexe Arena: screenshot needs review",reviewBody);
+      }
+      return jsonResponse({success:true,status,summary:result.summary,administrator_approval_required:true},200,origin);
+    }
+
+    if (action === "review_community_content") {
+      const contentType=String(body.content_type||""),contentId=String(body.content_id||"");
+      if(!["post","reply","poll"].includes(contentType)||!contentId)return jsonResponse({error:"Invalid community content reference."},400,origin);
+      const table=contentType==="post"?"community_posts":contentType==="reply"?"community_replies":"community_polls";
+      const authorField=contentType==="poll"?"created_by":"author_id";
+      const {data:content,error:contentError}=await admin.from(table).select("*").eq("id",contentId).maybeSingle();
+      if(contentError)throw contentError;if(!content)return jsonResponse({error:"Community content not found."},404,origin);
+      const authorId=content[authorField];
+      if(!isAdmin&&authorId!==user.id)return jsonResponse({error:"You can only request review of your own content."},403,origin);
+      const textContent=contentType==="poll"?String(content.question||""):String(content.body||"");
+      if(!textContent.trim())return jsonResponse({success:true,status:"empty"},200,origin);
+      if(!Deno.env.get("OPENAI_API_KEY"))return jsonResponse({success:true,status:"not_configured"},200,origin);
+      const result=await askAI([{role:"user",content:[
+        {type:"input_text",text:[
+          "Moderate this short text for a youth-friendly football community.",
+          "Flag only clear violations: targeted harassment, threats, hateful abuse, sexual content, sharing personal/private information, impersonation or spam.",
+          "Do not flag ordinary disagreement, criticism of football tactics, competitive banter, or a harmless opinion.",
+          "If context is missing or the wording is ambiguous, choose uncertain, not violation.",
+          "Do not infer a violation from identity, nationality, religion, politics or personal traits.",
+          "Text to review: "+textContent.slice(0,2000)
+        ].join("\n")}
+      ]}],"arena_community_moderation",{
+        type:"object",additionalProperties:false,
+        properties:{
+          classification:{type:"string",enum:["safe","violation","uncertain"]},
+          severity:{type:"string",enum:["low","medium","high"]},
+          confidence:{type:"number"},
+          reason:{type:"string"},
+          summary:{type:"string"}
+        },
+        required:["classification","severity","confidence","reason","summary"]
+      });
+      if(result.classification==="safe"||result.confidence<0.8&&result.classification!=="violation")
+        return jsonResponse({success:true,status:"safe_or_uncertain",summary:result.summary},200,origin);
+      const {data:player,error:playerError}=await admin.from("players").select("warning_count,display_name").eq("id",authorId).maybeSingle();
+      if(playerError)throw playerError;
+      const autoFirst=result.classification==="violation"&&result.confidence>=0.92&&(player?.warning_count||0)===0;
+      const {data:report,error:reportError}=await admin.from("moderation_reports").insert({
+        content_type:contentType,content_id:contentId,reported_by:user.id,
+        reason:result.reason||"AI moderation review",ai_status:autoFirst?"actioned":"pending",
+        ai_summary:result.summary,admin_decision:autoFirst?"automatic_first_warning":null
+      }).select("id").single();
+      if(reportError)throw reportError;
+      const adminMessage=(player?.display_name||"A player")+" · "+contentType+" · "+result.severity+"\n"+result.summary+"\nReason: "+result.reason;
+      if(autoFirst){
+        await admin.from("players").update({warning_count:1}).eq("id",authorId);
+        await admin.from("arena_notifications").insert({
+          user_id:authorId,event_type:"automatic_first_warning",title:"First Arena community warning",
+          body:"A post or reply was flagged as a clear violation of the Arena community rules. Please review the rules before posting again.",
+          href:"/tournament/rules.html",reference_id:contentId
+        });
+        await createAdminReview(admin,"moderation","Automatic first warning issued",adminMessage,contentId);
+        await sendAdminEmail(admin,"Reevyexe Arena: automatic first warning issued",adminMessage);
+        return jsonResponse({success:true,status:"automatic_first_warning",report_id:report.id},200,origin);
+      }
+      await createAdminReview(admin,"moderation","Community content needs administrator review",adminMessage,contentId);
+      await sendAdminEmail(admin,"Reevyexe Arena: community content needs review",adminMessage);
+      return jsonResponse({success:true,status:"administrator_review",report_id:report.id},200,origin);
+    }
+
+    return jsonResponse({error:"Unknown AI review action."},400,origin);
+  } catch(error) {
+    const message=safeError(error);
+    if(message==="AI_NOT_CONFIGURED")return jsonResponse({success:true,status:"not_configured"},200,origin);
+    return jsonResponse({error:message},400,origin);
+  }
+});
