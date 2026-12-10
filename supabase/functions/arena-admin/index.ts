@@ -23,16 +23,22 @@ async function notifyPlayers(admin: any, ids: string[], eventType: string, title
 
 async function advanceBracket(admin: any, tournamentId: string) {
   const { data: matches, error } = await admin.from("matches")
-    .select("id,stage,match_number,status,winner_player_id,player_1,player_2,group_id")
+    .select("id,stage,match_number,status,winner_player_id,winner_player_id_archived,player_1,player_2,player_1_archived_id,player_2_archived_id,group_id")
     .eq("tournament_id", tournamentId);
   if (error) throw error;
   const all = matches || [];
   const hasStage = (stage: string) => all.filter((m: any) => m.stage === stage);
   const addMatches = async (stage: string, pairs: Array<[string,string]>) => {
     if (!pairs.length) return;
-    const rows = pairs.map(([player_1,player_2],i) => ({
-      tournament_id: tournamentId, player_1, player_2, stage,
-      match_number: i + 1, status: "scheduled"
+    const ids=[...new Set(pairs.flat())];
+    const {data:activePlayers,error:activeError}=await admin.from("players").select("id").in("id",ids);
+    if(activeError)throw activeError;
+    const activeSet=new Set((activePlayers||[]).map((p:any)=>p.id));
+    const rows = pairs.map(([p1,p2],i) => ({
+      tournament_id: tournamentId,
+      player_1: activeSet.has(p1)?p1:null, player_2: activeSet.has(p2)?p2:null,
+      player_1_archived_id: activeSet.has(p1)?null:p1, player_2_archived_id: activeSet.has(p2)?null:p2,
+      stage, match_number: i + 1, status: "scheduled"
     }));
     const { error: insertError } = await admin.from("matches").insert(rows);
     if (insertError) throw insertError;
@@ -87,8 +93,8 @@ async function advanceBracket(admin: any, tournamentId: string) {
   if (qf.length === 4 && qf.every((m: any) => m.status === "confirmed" && m.winner_player_id) && hasStage("semi_final").length === 0) {
     const ordered = [...qf].sort((a:any,b:any)=>(a.match_number||0)-(b.match_number||0));
     await addMatches("semi_final",[
-      [ordered[0].winner_player_id,ordered[1].winner_player_id],
-      [ordered[2].winner_player_id,ordered[3].winner_player_id]
+      [ordered[0].winner_player_id||ordered[0].winner_player_id_archived,ordered[1].winner_player_id||ordered[1].winner_player_id_archived],
+      [ordered[2].winner_player_id||ordered[2].winner_player_id_archived,ordered[3].winner_player_id||ordered[3].winner_player_id_archived]
     ]);
     return;
   }
@@ -96,7 +102,7 @@ async function advanceBracket(admin: any, tournamentId: string) {
   const semis = hasStage("semi_final");
   if (semis.length === 2 && semis.every((m: any) => m.status === "confirmed" && m.winner_player_id) && hasStage("final").length === 0) {
     const ordered = [...semis].sort((a:any,b:any)=>(a.match_number||0)-(b.match_number||0));
-    await addMatches("final",[[ordered[0].winner_player_id,ordered[1].winner_player_id]]);
+    await addMatches("final",[[ordered[0].winner_player_id||ordered[0].winner_player_id_archived,ordered[1].winner_player_id||ordered[1].winner_player_id_archived]]);
   }
 }
 
@@ -183,14 +189,16 @@ Deno.serve(async (req: Request) => {
       if(!["approve","edit"].includes(decision))return corsError("Choose approve, edit or reject.",400,origin);
       const score1=decision==="edit"?Number(body.score_1):Number(report.proposed_score_1);
       const score2=decision==="edit"?Number(body.score_2):Number(report.proposed_score_2);
+      const effectivePlayer1=match.player_1||match.player_1_archived_id;
+      const effectivePlayer2=match.player_2||match.player_2_archived_id;
       if(!Number.isInteger(score1)||!Number.isInteger(score2)||score1<0||score2<0||score1>99||score2>99)return corsError("Enter valid non-negative scores.",400,origin);
-      let winnerId:string|null=null;
-      if(score1>score2)winnerId=match.player_1;
-      else if(score2>score1)winnerId=match.player_2;
+      let winnerId:string|null=null,winnerArchivedId:string|null=null;
+      if(score1>score2){if(match.player_1)winnerId=match.player_1;else winnerArchivedId=match.player_1_archived_id;}
+      else if(score2>score1){if(match.player_2)winnerId=match.player_2;else winnerArchivedId=match.player_2_archived_id;}
       else if(match.stage!=="group"){
         const supplied=String(body.winner_player_id||"");
-        if(supplied!==match.player_1&&supplied!==match.player_2)return corsError("A knockout draw requires the player who won after penalties.",400,origin);
-        winnerId=supplied;
+        if(supplied!==effectivePlayer1&&supplied!==effectivePlayer2)return corsError("A knockout draw requires the player who won after penalties.",400,origin);
+        if(supplied===match.player_1||supplied===match.player_2)winnerId=supplied;else winnerArchivedId=supplied;
       }
       if(decision==="edit"||match.score_1!==score1||match.score_2!==score2){
         const {error:ae}=await admin.from("match_result_audit").insert({
@@ -201,7 +209,7 @@ Deno.serve(async (req: Request) => {
       }
       const {error:me}=await admin.from("matches").update({
         score_1:score1,score_2:score2,status:"confirmed",confirmed_at:new Date().toISOString(),
-        winner_player_id:winnerId,is_surrender:body.is_surrender===true
+        winner_player_id:winnerId,winner_player_id_archived:winnerArchivedId,is_surrender:body.is_surrender===true
       }).eq("id",match.id);
       if(me)throw me;
       const {error:re}=await admin.from("match_reports").update({status:"approved",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",reportId);
@@ -218,12 +226,14 @@ Deno.serve(async (req: Request) => {
       if(matchError)throw matchError;if(!match)return corsError("Fixture not found.",404,origin);
       const score1=Number(body.score_1),score2=Number(body.score_2);
       if(!Number.isInteger(score1)||!Number.isInteger(score2)||score1<0||score2<0||score1>99||score2>99)return corsError("Enter valid non-negative scores.",400,origin);
-      let winnerId:string|null=null;
-      if(score1>score2)winnerId=match.player_1;else if(score2>score1)winnerId=match.player_2;
+      const effectivePlayer1=match.player_1||match.player_1_archived_id,effectivePlayer2=match.player_2||match.player_2_archived_id;
+      let winnerId:string|null=null,winnerArchivedId:string|null=null;
+      if(score1>score2){if(match.player_1)winnerId=match.player_1;else winnerArchivedId=match.player_1_archived_id;}
+      else if(score2>score1){if(match.player_2)winnerId=match.player_2;else winnerArchivedId=match.player_2_archived_id;}
       else if(match.stage!=="group"){
         const supplied=String(body.winner_player_id||"");
-        if(supplied!==match.player_1&&supplied!==match.player_2)return corsError("A tied knockout fixture requires the player who won after penalties.",400,origin);
-        winnerId=supplied;
+        if(supplied!==effectivePlayer1&&supplied!==effectivePlayer2)return corsError("A tied knockout fixture requires the player who won after penalties.",400,origin);
+        if(supplied===match.player_1||supplied===match.player_2)winnerId=supplied;else winnerArchivedId=supplied;
       }
       const reason=String(body.reason||"Administrator fixture decision").slice(0,1000);
       const {error:ae}=await admin.from("match_result_audit").insert({
@@ -232,7 +242,7 @@ Deno.serve(async (req: Request) => {
       });if(ae)throw ae;
       const {error:me}=await admin.from("matches").update({
         score_1:score1,score_2:score2,status:body.cancelled===true?"cancelled":"confirmed",
-        confirmed_at:new Date().toISOString(),winner_player_id:winnerId,
+        confirmed_at:new Date().toISOString(),winner_player_id:winnerId,winner_player_id_archived:winnerArchivedId,
         is_surrender:body.is_surrender===true,
         no_show_resolution:body.no_show_resolution||"admin_decision",
         next_fixture_due_at:new Date(Date.now()+12*3600000).toISOString()
@@ -316,6 +326,7 @@ Deno.serve(async (req: Request) => {
       if(!targetId||!["warn","ban","delete"].includes(decision))return corsError("Choose a player and a valid action.",400,origin);
       const {data:target,error:targetError}=await admin.from("players").select("id,display_name,warning_count").eq("id",targetId).maybeSingle();
       if(targetError)throw targetError;if(!target)return corsError("Player not found.",404,origin);
+      if(decision==="delete"&&roleRow.role!=="owner")return corsError("Only the Arena owner can delete player accounts.",403,origin);
       if(decision==="delete"&&String(body.confirm_display_name||"")!==target.display_name)return corsError("Type the exact player name to confirm account deletion.",400,origin);
       const {data:targetAdmin,error:targetAdminError}=await admin.from("tournament_admins").select("role").eq("user_id",targetId).maybeSingle();
       if(targetAdminError)throw targetAdminError;if(targetAdmin)return corsError("Administrator accounts are protected from player actions.",403,origin);
