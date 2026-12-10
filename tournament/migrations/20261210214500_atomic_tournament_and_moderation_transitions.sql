@@ -9,10 +9,13 @@ BEGIN
   RAISE EXCEPTION 'Owner access required' USING ERRCODE='42501';
  END IF;
  IF p_action='review_result' THEN
-  SELECT * INTO r FROM public.match_reports WHERE id=nullif(p_payload->>'report_id','')::uuid FOR UPDATE;
-  IF NOT FOUND OR r.status<>'pending' THEN RETURN jsonb_build_object('success',false,'status',409,'message','This screenshot is no longer awaiting review.'); END IF;
+  SELECT * INTO r FROM public.match_reports WHERE id=nullif(p_payload->>'report_id','')::uuid;
+  IF NOT FOUND THEN RETURN jsonb_build_object('success',false,'status',409,'message','This screenshot is no longer awaiting review.'); END IF;
   SELECT * INTO m FROM public.matches WHERE id=r.match_id FOR UPDATE;
   IF NOT FOUND OR m.status<>'reported' THEN RETURN jsonb_build_object('success',false,'status',409,'message','This fixture is no longer awaiting result review.'); END IF;
+  -- Lock in match-then-report order, matching fixture resolution to avoid deadlocks.
+  SELECT * INTO r FROM public.match_reports WHERE id=r.id FOR UPDATE;
+  IF NOT FOUND OR r.status<>'pending' THEN RETURN jsonb_build_object('success',false,'status',409,'message','This screenshot is no longer awaiting review.'); END IF;
   d:=p_payload->>'decision'; reason_text:=left(coalesce(p_payload->>'reason','Administrator result review'),1000);
   IF d='reject' THEN
    UPDATE public.match_reports SET status='rejected',reviewed_by=p_admin_id,reviewed_at=t WHERE id=r.id AND status='pending';
