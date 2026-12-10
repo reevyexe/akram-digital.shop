@@ -5,7 +5,7 @@ function normalizeInstagramProfile(value: string): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || !["instagram.com", "www.instagram.com"].includes(url.hostname.toLowerCase())) return null;
+    if (url.protocol !== "https:" || url.username || url.password || url.port || !["instagram.com", "www.instagram.com"].includes(url.hostname.toLowerCase())) return null;
     const parts = url.pathname.split("/").filter(Boolean);
     if (parts.length !== 1 || !/^[A-Za-z0-9._]{1,30}$/.test(parts[0])) return null;
     return `https://www.instagram.com/${parts[0]}/`;
