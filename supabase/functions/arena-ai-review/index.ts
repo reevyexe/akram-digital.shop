@@ -58,12 +58,15 @@ async function sendAdminEmail(admin: any, subject: string, body: string) {
 }
 
 async function createAdminReview(admin: any, category: string, title: string, body: string, referenceId: string) {
-  const { data: existing } = await admin.from("admin_inbox").select("id")
+  const { data: existing, error: lookupError } = await admin.from("admin_inbox").select("id")
     .eq("category",category).eq("reference_id",referenceId).in("status",["open","in_review"]).limit(1).maybeSingle();
+  if (lookupError) throw lookupError;
   if (existing?.id) {
-    await admin.from("admin_inbox").update({ title, body }).eq("id",existing.id);
+    const { error } = await admin.from("admin_inbox").update({ title, body }).eq("id",existing.id);
+    if (error) throw error;
   } else {
-    await admin.from("admin_inbox").insert({ category,title,body,reference_id:referenceId });
+    const { error } = await admin.from("admin_inbox").insert({ category,title,body,reference_id:referenceId });
+    if (error) throw error;
   }
 }
 
@@ -79,9 +82,11 @@ Deno.serve(async (req: Request) => {
     const user = await requireVerifiedUser(req);
     await enforceRateLimit(user.id,"arena-ai-review",20,60);
     const body = await req.json().catch(()=>({}));
-    const action = String(body.action||"");
+    action = String(body.action||"");
+    callerId = user.id;
     const admin = createAdminClient();
-    const { data: adminRole } = await admin.from("tournament_admins").select("role").eq("user_id",user.id).maybeSingle();
+    const { data: adminRole, error: adminRoleError } = await admin.from("tournament_admins").select("role").eq("user_id",user.id).maybeSingle();
+    if (adminRoleError) throw adminRoleError;
     const isAdmin = adminRole?.role === "owner";
 
     if (action === "review_screenshot") {
@@ -90,11 +95,13 @@ Deno.serve(async (req: Request) => {
       if(reportError)throw reportError;if(!report)return jsonResponse({error:"Screenshot report not found."},404,origin);
       const {data:match,error:matchError}=await admin.from("matches").select("*").eq("id",report.match_id).maybeSingle();
       if(matchError)throw matchError;if(!match)return jsonResponse({error:"Fixture not found."},404,origin);
+      if(report.status!=="pending"||match.status!=="reported")return jsonResponse({error:"This screenshot is no longer awaiting review."},409,origin);
       if(!isAdmin && report.submitted_by!==user.id && match.player_1!==user.id && match.player_2!==user.id)
         return jsonResponse({error:"You cannot review this fixture."},403,origin);
       const key=Deno.env.get("OPENAI_API_KEY");
       if(!key){
-        await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
+        const {error:unconfiguredUpdateError}=await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
+        if(unconfiguredUpdateError)throw unconfiguredUpdateError;
         return jsonResponse({success:true,status:"not_configured",message:"AI review is not configured; the administrator can still review the screenshot."},200,origin);
       }
       const {data:signed,error:signedError}=await admin.storage.from("arena-match-evidence").createSignedUrl(report.screenshot_path,600);
@@ -149,11 +156,13 @@ Deno.serve(async (req: Request) => {
         "Summary: "+result.summary,
         "Issues: "+(result.issues||[]).join("; ")
       ].join("\n");
-      await admin.from("match_reports").update({ai_review_status:status,ai_review_notes:notes}).eq("id",reportId);
+      const {error:reviewUpdateError}=await admin.from("match_reports").update({ai_review_status:status,ai_review_notes:notes}).eq("id",reportId);
+      if(reviewUpdateError)throw reviewUpdateError;
       if(status!=="clear"){
         const reviewBody=notes+"\nFixture: "+(p1?.display_name||"Player 1")+" vs "+(p2?.display_name||"Player 2")+".";
         await createAdminReview(admin,"screenshot_review","Screenshot needs manual review",reviewBody,match.id);
-        await sendAdminEmail(admin,"Reevyexe Arena: screenshot needs review",reviewBody);
+        try { const sent=await sendAdminEmail(admin,"Reevyexe Arena: screenshot needs review",reviewBody); if(!sent)console.warn("Screenshot review email was not sent."); }
+        catch(emailError) { console.error("Screenshot review email failed",safeError(emailError)); }
       }
       return jsonResponse({success:true,status,summary:result.summary,administrator_approval_required:true},200,origin);
     }
@@ -167,6 +176,11 @@ Deno.serve(async (req: Request) => {
       if(contentError)throw contentError;if(!content)return jsonResponse({error:"Community content not found."},404,origin);
       const authorId=content[authorField];
       if(!isAdmin&&authorId!==user.id)return jsonResponse({error:"You can only request review of your own content."},403,origin);
+      const {data:existingReport,error:existingReportError}=await admin.from("moderation_reports").select("id,ai_status,admin_decision")
+        .eq("content_type",contentType).eq("content_id",contentId).in("ai_status",["pending","actioned"])
+        .order("created_at",{ascending:false}).limit(1).maybeSingle();
+      if(existingReportError)throw existingReportError;
+      if(existingReport)return jsonResponse({success:true,status:existingReport.admin_decision==="automatic_first_warning"?"automatic_first_warning":"administrator_review",report_id:existingReport.id},200,origin);
       const textContent=contentType==="poll"?String(content.question||""):String(content.body||"");
       if(!textContent.trim())return jsonResponse({success:true,status:"empty"},200,origin);
       if(!Deno.env.get("OPENAI_API_KEY"))return jsonResponse({success:true,status:"not_configured"},200,origin);
@@ -197,24 +211,32 @@ Deno.serve(async (req: Request) => {
       const autoFirst=result.classification==="violation"&&result.confidence>=0.92&&(player?.warning_count||0)===0;
       const {data:report,error:reportError}=await admin.from("moderation_reports").insert({
         content_type:contentType,content_id:contentId,reported_by:user.id,
-        reason:result.reason||"AI moderation review",ai_status:autoFirst?"actioned":"pending",
-        ai_summary:result.summary,admin_decision:autoFirst?"automatic_first_warning":null
+        reason:result.reason||"AI moderation review",ai_status:"pending",
+        ai_summary:result.summary,admin_decision:null
       }).select("id").single();
       if(reportError)throw reportError;
       const adminMessage=(player?.display_name||"A player")+" · "+contentType+" · "+result.severity+"\n"+result.summary+"\nReason: "+result.reason;
       if(autoFirst){
-        await admin.from("players").update({warning_count:1}).eq("id",authorId);
-        await admin.from("arena_notifications").insert({
+        const {error:warningUpdateError}=await admin.from("players").update({warning_count:1}).eq("id",authorId);
+        if(warningUpdateError)throw warningUpdateError;
+        await createAdminReview(admin,"moderation","Automatic first warning issued",adminMessage,contentId);
+        const {error:actionedReportError}=await admin.from("moderation_reports").update({
+          ai_status:"actioned",admin_decision:"automatic_first_warning",reviewed_at:new Date().toISOString()
+        }).eq("id",report.id);
+        if(actionedReportError)throw actionedReportError;
+        const {error:notificationError}=await admin.from("arena_notifications").insert({
           user_id:authorId,event_type:"automatic_first_warning",title:"First Arena community warning",
           body:"A post or reply was flagged as a clear violation of the Arena community rules. Please review the rules before posting again.",
           href:"/tournament/rules.html",reference_id:contentId
         });
-        await createAdminReview(admin,"moderation","Automatic first warning issued",adminMessage,contentId);
-        await sendAdminEmail(admin,"Reevyexe Arena: automatic first warning issued",adminMessage);
+        if(notificationError)console.error("Automatic warning notification failed",safeError(notificationError));
+        try { const sent=await sendAdminEmail(admin,"Reevyexe Arena: automatic first warning issued",adminMessage); if(!sent)console.warn("Automatic warning email was not sent."); }
+        catch(emailError) { console.error("Automatic warning email failed",safeError(emailError)); }
         return jsonResponse({success:true,status:"automatic_first_warning",report_id:report.id},200,origin);
       }
       await createAdminReview(admin,"moderation","Community content needs administrator review",adminMessage,contentId);
-      await sendAdminEmail(admin,"Reevyexe Arena: community content needs review",adminMessage);
+      try { const sent=await sendAdminEmail(admin,"Reevyexe Arena: community content needs review",adminMessage); if(!sent)console.warn("Community review email was not sent."); }
+      catch(emailError) { console.error("Community review email failed",safeError(emailError)); }
       return jsonResponse({success:true,status:"administrator_review",report_id:report.id},200,origin);
     }
 
