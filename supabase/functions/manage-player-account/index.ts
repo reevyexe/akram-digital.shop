@@ -57,14 +57,6 @@ Deno.serve(async (req: Request) => {
     if (!caller.email_confirmed_at) {
       return respond({ error: "Verify your email before managing an account." }, 403, origin);
     }
-    // getUser(token) above validates this token with Supabase Auth and returns
-    // the authoritative user record. last_sign_in_at is not refreshed by routine
-    // access-token refreshes, so it can enforce a recent interactive sign-in.
-    const lastSignInAt = caller.last_sign_in_at ? Date.parse(caller.last_sign_in_at) : Number.NaN;
-    const signInAgeMs = Date.now() - lastSignInAt;
-    if (!Number.isFinite(lastSignInAt) || signInAgeMs < -60_000 || signInAgeMs > 10 * 60_000) {
-      return respond({ error: "For security, sign in again before deleting an account." }, 403, origin);
-    }
 
     stage = "parse_request";
     const body = await req.json().catch(() => ({}));
@@ -90,6 +82,37 @@ Deno.serve(async (req: Request) => {
     });
     if (rateError) throw rateError;
     if (rateAllowed !== true) return respond({ error: "Too many account-management attempts. Please try again later." }, 429, origin);
+
+    stage = "verify_recent_identity";
+    // getUser(token) above validates the JWT signature and user with Supabase Auth.
+    // Extract only its session_id claim, then check that exact Auth session's
+    // created_at in Postgres. Account-wide last_sign_in_at can be changed by a
+    // different device and is not suitable for this authorization decision.
+    const tokenParts = token.split(".");
+    if (tokenParts.length !== 3 || !tokenParts[1]) {
+      return respond({ error: "For security, sign in again before deleting an account." }, 403, origin);
+    }
+    let sessionId: string | null = null;
+    try {
+      const encodedPayload = tokenParts[1].replace(/-/g, "+").replace(/_/g, "/");
+      const paddedPayload = encodedPayload.padEnd(Math.ceil(encodedPayload.length / 4) * 4, "=");
+      const claims = JSON.parse(atob(paddedPayload));
+      sessionId = typeof claims.session_id === "string" ? claims.session_id : null;
+    } catch {
+      sessionId = null;
+    }
+    if (!sessionId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) {
+      return respond({ error: "For security, sign in again before deleting an account." }, 403, origin);
+    }
+    const { data: recentSession, error: recentSessionError } = await admin.rpc("is_recent_auth_session", {
+      p_session_id: sessionId,
+      p_user_id: caller.id,
+      p_max_age_seconds: 600,
+    });
+    if (recentSessionError) throw recentSessionError;
+    if (recentSession !== true) {
+      return respond({ error: "For security, sign in again before deleting an account." }, 403, origin);
+    }
 
     stage = "load_target_player";
     const { data: target, error: targetError } = await admin
