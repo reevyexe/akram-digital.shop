@@ -132,8 +132,9 @@ if(viewer&&viewer.id===id){
    const paused=document.createElement('p');paused.className='profile-sub';paused.textContent='Screenshot submitted · countdown paused while the administrator reviews the result.';box.append(paused);
   }else if(fixture.preparation_started_at){
    const timer=document.createElement('p');timer.className='fixture-countdown';const output=document.createElement('strong');timer.append('Preparation time remaining: ',output);box.append(timer);
-   const end=new Date(fixture.preparation_started_at).getTime()+12*3600000;
-   const update=()=>{const remaining=end-Date.now();if(remaining<=0){output.textContent='00:00:00';timer.firstChild.textContent='Preparation period complete · ';}else{const h=Math.floor(remaining/3600000),m=Math.floor(remaining%3600000/60000),sec=Math.floor(remaining%60000/1000);output.textContent=[h,m,sec].map(v=>String(v).padStart(2,'0')).join(':')}};
+   const prepEnd=new Date(fixture.preparation_started_at).getTime()+12*3600000;
+   const matchEnd=fixture.result_deadline_at?new Date(fixture.result_deadline_at).getTime():prepEnd+24*3600000;
+   const update=()=>{const now=Date.now();let remaining,label;if(now<prepEnd){remaining=prepEnd-now;label='Preparation time remaining: '}else if(now<matchEnd){remaining=matchEnd-now;label='Match deadline remaining: '}else{remaining=0;label='Deadline expired · awaiting administrator review: '}timer.firstChild.textContent=label;const h=Math.floor(remaining/3600000),m=Math.floor(remaining%3600000/60000),sec=Math.floor(remaining%60000/1000);output.textContent=[h,m,sec].map(v=>String(v).padStart(2,'0')).join(':')};
    update();const interval=window.setInterval(()=>{update();if(Date.now()>=end)window.clearInterval(interval)},1000);
   }else{
    const waiting=document.createElement('p');waiting.className='profile-sub';waiting.textContent='Fixture assigned · preparation countdown has not started yet.';box.append(waiting);
