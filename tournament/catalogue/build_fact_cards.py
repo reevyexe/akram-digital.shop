@@ -17,9 +17,9 @@ from datetime import datetime, timezone
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-ENDPOINT = "https://query.wikidata.org/sparql"
+ENDPOINTS = ["https://qlever.dev/api/wikidata", "https://query.wikidata.org/sparql"]
 USER_AGENT = "ReevyexeFactCatalogue/1.0 (open-data build; contact via repository)"
-PAGE_SIZE = 250
+PAGE_SIZE = 100
 TARGETS = {"active": 6500, "retired": 3500}
 LANG = "en"
 
@@ -70,21 +70,26 @@ def query_for(status, limit, offset):
 
 def fetch_page(query):
     body = urlencode({"query": query, "format": "json"}).encode()
-    req = Request(ENDPOINT, data=body, headers={
-        "User-Agent": USER_AGENT,
-        "Accept": "application/sparql-results+json",
-        "Content-Type": "application/x-www-form-urlencoded",
-    })
-    for attempt in range(5):
-        try:
-            with urlopen(req, timeout=90) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            return payload["results"]["bindings"]
-        except Exception:
-            if attempt == 4:
-                raise
-            time.sleep(3 * (attempt + 1))
-    return []
+    last_error = None
+    for endpoint in ENDPOINTS:
+        req = Request(endpoint, data=body, headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/sparql-results+json",
+            "Content-Type": "application/x-www-form-urlencoded",
+        })
+        for attempt in range(6):
+            try:
+                with urlopen(req, timeout=180) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                return payload["results"]["bindings"]
+            except Exception as exc:
+                last_error = exc
+                code = getattr(exc, "code", None)
+                if code in (400, 404):
+                    break
+                if attempt < 5:
+                    time.sleep(min(45, 4 * (2 ** attempt)))
+    raise RuntimeError(f"All Wikidata SPARQL endpoints failed: {last_error}")
 
 def val(row, key):
     return row.get(key, {}).get("value")
