@@ -1,6 +1,6 @@
 import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser, safeError, escapeHtml } from "../_shared/http.ts";
 
-const MODEL = Deno.env.get("ARENA_AI_MODEL") || "gpt-6.2-astra";
+const MODEL = Deno.env.get("ARENA_AI_MODEL") || "gpt-4.1-mini";
 
 function outputText(data: any): string {
   if (typeof data?.output_text === "string") return data.output_text;
