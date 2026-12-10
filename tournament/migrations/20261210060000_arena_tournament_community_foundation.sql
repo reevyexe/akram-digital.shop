@@ -129,14 +129,14 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.players p
     where p.id = (select auth.uid())
       and p.status in ('registered','active','waitlisted')
       and not p.is_banned
   );
-$;
+$$;
 
 revoke all on function private.is_arena_admin() from public;
 revoke all on function private.is_arena_staff() from public;
@@ -728,7 +728,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   insert into public.match_attendance(match_id,player_id)
   values (new.match_id,new.submitted_by)
@@ -762,7 +762,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.on_match_report_submitted() from public;
 drop trigger if exists match_reports_after_submit on public.match_reports;
@@ -920,7 +920,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   new_count integer;
   player_label text;
@@ -950,7 +950,7 @@ begin
       p_match_id);
   end if;
 end;
-$;
+$$;
 revoke all on function private.record_player_inactivity(uuid,uuid) from public;
 
 create or replace function private.process_arena_schedule()
@@ -958,7 +958,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   fixture record;
   present_count integer;
@@ -1104,7 +1104,7 @@ begin
     end if;
   end loop;
 end;
-$;
+$$;
 revoke all on function private.process_arena_schedule() from public;
 
 create extension if not exists pg_cron with schema pg_catalog;
@@ -1117,7 +1117,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   team_name text;
 begin
@@ -1137,7 +1137,7 @@ begin
   where player_1=old.id or player_2=old.id or winner_player_id=old.id;
   return old;
 end;
-$;
+$$;
 revoke all on function private.archive_player_before_delete() from public;
 drop trigger if exists players_archive_before_delete on public.players;
 create trigger players_archive_before_delete
