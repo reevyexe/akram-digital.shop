@@ -925,13 +925,14 @@ begin
 
       select count(*) into tie_count
       from (
-        select rank() over(order by points desc,goal_difference desc,goals_for desc) as qualification_rank
+        select rank() over(order by points desc,goal_difference desc,goals_for desc) as qualification_rank,
+               count(*) over(partition by points,goal_difference,goals_for) as tied_count
         from public.arena_group_standings
         where tournament_id=p_tournament_id and group_name=group_names[group_index] and status in ('registered','active','waitlisted')
       ) ranked
-      where qualification_rank <= 2;
+      where qualification_rank <= 2 and tied_count > 1;
 
-      if group_size<2 or tie_count>2 then
+      if group_size<2 or tie_count>0 then
         if not exists(select 1 from public.admin_inbox where category='system' and status='open' and reference_id=p_tournament_id and title='Group qualification needs review') then
           insert into public.admin_inbox(category,title,body,reference_id)
           values('system','Group qualification needs review',
@@ -967,13 +968,13 @@ begin
       (p_tournament_id,(qualifiers->'Group D'->>'first')::uuid,(qualifiers->'Group C'->>'second')::uuid,'quarter_final',4,'scheduled');
   end if;
 
-  select count(*),coalesce(bool_and(status='confirmed' and coalesce(winner_player_id,winner_player_id_archived) is not null),false)
+  select count(*),coalesce(bool_and(status='confirmed' and winner_player_id is not null),false)
     into stage_count,all_confirmed
   from public.matches
   where tournament_id=p_tournament_id and stage='quarter_final';
   if stage_count=4 and all_confirmed
      and not exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='semi_final') then
-    select array_agg(coalesce(winner_player_id,winner_player_id_archived) order by match_number) into qf_ids
+    select array_agg(winner_player_id order by match_number) into qf_ids
     from public.matches where tournament_id=p_tournament_id and stage='quarter_final';
     insert into public.matches(tournament_id,player_1,player_2,stage,match_number,status)
     values(p_tournament_id,qf_ids[1],qf_ids[2],'semi_final',1,'scheduled'),
@@ -986,21 +987,20 @@ begin
   where tournament_id=p_tournament_id and stage='semi_final';
   if stage_count=2 and all_confirmed
      and not exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='final') then
-    select array_agg(coalesce(winner_player_id,winner_player_id_archived) order by match_number) into semi_ids
+    select array_agg(winner_player_id order by match_number) into semi_ids
     from public.matches where tournament_id=p_tournament_id and stage='semi_final';
     insert into public.matches(tournament_id,player_1,player_2,stage,match_number,status)
     values(p_tournament_id,semi_ids[1],semi_ids[2],'final',1,'scheduled');
   end if;
 
   if exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='final'
-            and status='confirmed' and coalesce(winner_player_id,winner_player_id_archived) is not null) then
+            and status='confirmed' and winner_player_id is not null) then
     update public.tournaments t
     set status='completed',champion_player_id=m.winner_player_id,
-        champion_player_id_archived=m.winner_player_id_archived,
         completed_at=coalesce(t.completed_at,now())
     from public.matches m
     where t.id=p_tournament_id and m.tournament_id=t.id and m.stage='final'
-      and m.status='confirmed' and coalesce(m.winner_player_id,m.winner_player_id_archived) is not null;
+      and m.status='confirmed' and m.winner_player_id is not null;
   end if;
 end;
 $$;
