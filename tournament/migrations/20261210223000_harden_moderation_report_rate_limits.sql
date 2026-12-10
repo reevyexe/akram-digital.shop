@@ -16,7 +16,7 @@ BEGIN
  WHERE reported_by=NEW.reported_by
    AND created_at >= clock_timestamp()-interval '10 minutes';
  IF v_count >= 5 THEN
-  RAISE EXCEPTION 'Moderation report rate limit exceeded. Try again later.' USING ERRCODE='P0001';
+  RAISE EXCEPTION 'Rate limit exceeded for moderation reports. Try again later.' USING ERRCODE='P0001';
  END IF;
  RETURN NEW;
 END;
