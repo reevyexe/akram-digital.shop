@@ -54,6 +54,13 @@ alter table public.matches
   add column if not exists reminder_sent_at timestamptz,
   add column if not exists no_show_checked_at timestamptz,
   add column if not exists winner_player_id uuid references public.players(id) on delete set null,
+  add column if not exists player_1_archived_id uuid,
+  add column if not exists player_2_archived_id uuid,
+  add column if not exists winner_player_id_archived uuid,
+  add column if not exists player_1_name_snapshot text,
+  add column if not exists player_2_name_snapshot text,
+  add column if not exists player_1_base_team_snapshot text,
+  add column if not exists player_2_base_team_snapshot text,
   add column if not exists is_surrender boolean not null default false,
   add column if not exists no_show_resolution text;
 
@@ -271,6 +278,19 @@ create table if not exists public.admin_inbox (
   resolved_by uuid references auth.users(id)
 );
 create index if not exists admin_inbox_open_idx on public.admin_inbox(status,created_at desc);
+
+create table if not exists public.archived_players (
+  id uuid primary key,
+  tournament_id uuid,
+  group_id uuid,
+  display_name text not null,
+  base_team_name text,
+  status text not null default 'withdrawn',
+  created_at timestamptz,
+  archived_at timestamptz not null default now(),
+  archive_reason text not null default 'account_deleted'
+);
+alter table public.archived_players enable row level security;
 
 alter table public.match_result_audit enable row level security;
 alter table public.arena_notifications enable row level security;
@@ -523,26 +543,42 @@ grant select,update on public.arena_notifications to authenticated;
 
 -- Derive career totals from confirmed matches; no manually maintained duplicate counters.
 create or replace view public.player_tournament_stats
-with (security_invoker = true)
+with (security_invoker = false)
 as
 with appearances as (
-  select m.player_1 as player_id, m.tournament_id, m.score_1 as gf, m.score_2 as ga
-  from public.matches m where m.status = 'confirmed' and m.player_1 is not null and m.player_2 is not null
+  select coalesce(m.player_1,m.player_1_archived_id) as player_id,m.tournament_id,m.score_1 as gf,m.score_2 as ga
+  from public.matches m where m.status='confirmed' and coalesce(m.player_1,m.player_1_archived_id) is not null
   union all
-  select m.player_2 as player_id, m.tournament_id, m.score_2 as gf, m.score_1 as ga
-  from public.matches m where m.status = 'confirmed' and m.player_1 is not null and m.player_2 is not null
+  select coalesce(m.player_2,m.player_2_archived_id) as player_id,m.tournament_id,m.score_2 as gf,m.score_1 as ga
+  from public.matches m where m.status='confirmed' and coalesce(m.player_2,m.player_2_archived_id) is not null
+),
+participants as (
+  select p.id,p.display_name from public.players p
+  union all
+  select a.id,a.display_name from public.archived_players a
 )
-select p.id as player_id, p.display_name,
+select p.id as player_id,p.display_name,
        count(a.player_id)::integer as matches_played,
-       count(*) filter (where a.gf > a.ga)::integer as wins,
-       count(*) filter (where a.gf = a.ga)::integer as draws,
-       count(*) filter (where a.gf < a.ga)::integer as losses,
+       count(*) filter (where a.gf>a.ga)::integer as wins,
+       count(*) filter (where a.gf=a.ga)::integer as draws,
+       count(*) filter (where a.gf<a.ga)::integer as losses,
        coalesce(sum(a.gf),0)::integer as goals_scored,
        coalesce(sum(a.ga),0)::integer as goals_conceded,
        (coalesce(sum(a.gf),0)-coalesce(sum(a.ga),0))::integer as goal_difference
-from public.players p
-left join appearances a on a.player_id = p.id
+from participants p
+left join appearances a on a.player_id=p.id
 group by p.id,p.display_name;
+
+create or replace view public.arena_player_directory
+with (security_invoker = false)
+as
+select p.id,p.display_name,p.club_id,c.name as base_team_name,p.instagram_url,p.availability_status,false as is_archived
+from public.players p
+left join public.clubs c on c.id=p.club_id
+union all
+select a.id,a.display_name,null::uuid,a.base_team_name,null::text,'unavailable'::text,true
+from public.archived_players a;
+grant select on public.arena_player_directory to anon,authenticated;
 
 grant select on public.player_tournament_stats to anon,authenticated;
 
@@ -736,30 +772,33 @@ for each row execute function private.on_match_report_submitted();
 
 -- Group standings are derived only from confirmed group-stage results.
 create or replace view public.arena_group_standings
-with (security_invoker = true)
+with (security_invoker = false)
 as
 with sides as (
-  select m.group_id,m.player_1 as player_id,m.score_1 as gf,m.score_2 as ga
-  from public.matches m
-  where m.stage = 'group' and m.status = 'confirmed' and m.group_id is not null
+  select m.group_id,coalesce(m.player_1,m.player_1_archived_id) as player_id,m.score_1 as gf,m.score_2 as ga
+  from public.matches m where m.stage='group' and m.status='confirmed' and m.group_id is not null
   union all
-  select m.group_id,m.player_2 as player_id,m.score_2 as gf,m.score_1 as ga
-  from public.matches m
-  where m.stage = 'group' and m.status = 'confirmed' and m.group_id is not null
+  select m.group_id,coalesce(m.player_2,m.player_2_archived_id) as player_id,m.score_2 as gf,m.score_1 as ga
+  from public.matches m where m.stage='group' and m.status='confirmed' and m.group_id is not null
+),
+participants as (
+  select p.tournament_id,p.group_id,p.id,p.display_name,p.status from public.players p
+  union all
+  select a.tournament_id,a.group_id,a.id,a.display_name,a.status from public.archived_players a
 )
-select p.tournament_id,p.group_id,g.name as group_name,p.id as player_id,p.display_name,
+select p.tournament_id,p.group_id,g.name as group_name,p.id as player_id,p.display_name,p.status,
        count(s.player_id)::integer as played,
-       count(*) filter (where s.gf > s.ga)::integer as wins,
-       count(*) filter (where s.gf = s.ga)::integer as draws,
-       count(*) filter (where s.gf < s.ga)::integer as losses,
+       count(*) filter (where s.gf>s.ga)::integer as wins,
+       count(*) filter (where s.gf=s.ga)::integer as draws,
+       count(*) filter (where s.gf<s.ga)::integer as losses,
        coalesce(sum(s.gf),0)::integer as goals_for,
        coalesce(sum(s.ga),0)::integer as goals_against,
        (coalesce(sum(s.gf),0)-coalesce(sum(s.ga),0))::integer as goal_difference,
-       coalesce(sum(case when s.gf > s.ga then 3 when s.gf = s.ga then 1 else 0 end),0)::integer as points
-from public.players p
-join public.groups g on g.id = p.group_id
-left join sides s on s.player_id = p.id and s.group_id = p.group_id
-group by p.tournament_id,p.group_id,g.name,p.id,p.display_name;
+       coalesce(sum(case when s.gf>s.ga then 3 when s.gf=s.ga then 1 else 0 end),0)::integer as points
+from participants p
+join public.groups g on g.id=p.group_id
+left join sides s on s.player_id=p.id and s.group_id=p.group_id
+group by p.tournament_id,p.group_id,g.name,p.id,p.display_name,p.status;
 
 grant select on public.arena_group_standings to anon,authenticated;
 
@@ -1071,5 +1110,38 @@ revoke all on function private.process_arena_schedule() from public;
 create extension if not exists pg_cron with schema pg_catalog;
 select cron.unschedule(jobid) from cron.job where jobname = 'reevyexe-arena-scheduler';
 select cron.schedule('reevyexe-arena-scheduler','* * * * *','select private.process_arena_schedule();');
+
+-- Preserve player identity and historical match attribution when an auth account is deleted.
+create or replace function private.archive_player_before_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  team_name text;
+begin
+  select c.name into team_name from public.clubs c where c.id=old.club_id;
+  insert into public.archived_players(id,tournament_id,group_id,display_name,base_team_name,status,created_at,archive_reason)
+  values(old.id,old.tournament_id,old.group_id,old.display_name,team_name,'withdrawn',old.created_at,'account_deleted')
+  on conflict(id) do nothing;
+
+  update public.matches
+  set player_1_archived_id=case when player_1=old.id then old.id else player_1_archived_id end,
+      player_2_archived_id=case when player_2=old.id then old.id else player_2_archived_id end,
+      winner_player_id_archived=case when winner_player_id=old.id then old.id else winner_player_id_archived end,
+      player_1_name_snapshot=case when player_1=old.id then old.display_name else player_1_name_snapshot end,
+      player_2_name_snapshot=case when player_2=old.id then old.display_name else player_2_name_snapshot end,
+      player_1_base_team_snapshot=case when player_1=old.id then team_name else player_1_base_team_snapshot end,
+      player_2_base_team_snapshot=case when player_2=old.id then team_name else player_2_base_team_snapshot end
+  where player_1=old.id or player_2=old.id or winner_player_id=old.id;
+  return old;
+end;
+$;
+revoke all on function private.archive_player_before_delete() from public;
+drop trigger if exists players_archive_before_delete on public.players;
+create trigger players_archive_before_delete
+before delete on public.players
+for each row execute function private.archive_player_before_delete();
 
 commit;
