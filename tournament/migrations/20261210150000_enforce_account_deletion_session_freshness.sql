@@ -26,3 +26,114 @@ $function$;
 
 revoke all on function public.is_recent_auth_session(uuid, uuid, integer) from public, anon, authenticated;
 grant execute on function public.is_recent_auth_session(uuid, uuid, integer) to service_role;
+
+-- A single restrictive policy on every RLS-enabled public table closes the
+-- direct-auth.uid() gap without rewriting each table's existing ownership rules.
+-- Anonymous/public reads remain unchanged; service_role is not targeted.
+create or replace function private.has_active_session()
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select exists (
+    select 1
+    from auth.sessions s
+    where s.id = nullif((select auth.jwt())->>'session_id', '')::uuid
+      and s.user_id = (select auth.uid())
+      and (s.not_after is null or s.not_after > statement_timestamp())
+  );
+$function$;
+
+revoke all on function private.has_active_session() from public, anon;
+grant execute on function private.has_active_session() to authenticated, service_role;
+
+do $policy$
+declare
+  t record;
+begin
+  for t in
+    select n.nspname, c.relname
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relkind in ('r','p')
+      and c.relrowsecurity
+  loop
+    if not exists (
+      select 1 from pg_policy p
+      where p.polrelid = format('%I.%I', t.nspname, t.relname)::regclass
+        and p.polname = 'require_active_auth_session'
+    ) then
+      execute format(
+        'create policy require_active_auth_session on %I.%I as restrictive for all to authenticated using ((select private.has_active_session())) with check ((select private.has_active_session()))',
+        t.nspname, t.relname
+      );
+    end if;
+  end loop;
+end;
+$policy$;
+
+-- These SECURITY DEFINER helpers bypass table RLS internally, so they must
+-- explicitly honor the same session check themselves.
+create or replace function private.can_post()
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select private.has_active_session() and exists (
+    select 1 from public.players p
+    where p.id = (select auth.uid())
+      and p.status in ('registered', 'active', 'waitlisted')
+      and not p.is_banned
+  );
+$function$;
+
+create or replace function private.is_arena_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select private.has_active_session() and exists (
+    select 1 from public.tournament_admins a
+    where a.user_id = (select auth.uid()) and a.role = 'owner'
+  );
+$function$;
+
+create or replace function private.is_arena_staff()
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select private.has_active_session() and exists (
+    select 1 from public.tournament_admins a
+    where a.user_id = (select auth.uid()) and a.role = 'owner'
+  );
+$function$;
+
+create or replace function private.visible_instagram_url(p_user_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select target.instagram_url
+  from public.players as target
+  where target.id = p_user_id
+    and private.has_active_session()
+    and exists (
+      select 1
+      from public.players as viewer
+      where viewer.id = (select auth.uid())
+        and viewer.status = 'active'
+        and viewer.is_banned is false
+    );
+$function$;
