@@ -26,6 +26,7 @@ async function askAI(input: any[], schemaName: string, schema: Record<string, un
   const key = Deno.env.get("OPENAI_API_KEY");
   if (!key) throw new Error("AI_NOT_CONFIGURED");
   const response = await fetch("https://api.openai.com/v1/responses", {
+    signal: AbortSignal.timeout(180_000),
     method: "POST",
     headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -110,9 +111,11 @@ Deno.serve(async (req: Request) => {
       const submittedAt=Date.parse(report.submitted_at||"");
       if(!Number.isFinite(consentAt)||!Number.isFinite(submittedAt)||consentAt>Date.now()+60_000||Math.abs(consentAt-submittedAt)>15*60_000)
         return jsonResponse({error:"The AI screenshot-review consent record is invalid or expired."},403,origin);
+      if(["clear","flagged","uncertain"].includes(report.ai_review_status))
+        return jsonResponse({success:true,status:report.ai_review_status,administrator_approval_required:true,already_reviewed:true},200,origin);
       const key=Deno.env.get("OPENAI_API_KEY");
       if(!key){
-        const {error:unconfiguredUpdateError}=await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
+        const {error:unconfiguredUpdateError}=await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_started_at:null,ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
         if(unconfiguredUpdateError)throw unconfiguredUpdateError;
         return jsonResponse({success:true,status:"not_configured",message:"AI review is not configured; the administrator can still review the screenshot."},200,origin);
       }
@@ -134,7 +137,18 @@ Deno.serve(async (req: Request) => {
         `Submitted score, Player 1–Player 2: ${proposed1}–${proposed2}.`,
         "If text or logos are unclear, set screenshot_clear false and mark confidence low. Compare score orientation carefully."
       ].join("\n");
-      const result=await askAI([{role:"user",content:[
+
+      const {data:claimed,error:claimError}=await admin.rpc("claim_arena_ai_review",{p_report_id:reportId});
+      if(claimError)throw claimError;
+      if(claimed!==true){
+        const {data:latest,error:latestError}=await admin.from("match_reports").select("ai_review_status,ai_review_started_at").eq("id",reportId).maybeSingle();
+        if(latestError)throw latestError;
+        if(!latest)return jsonResponse({error:"Screenshot report not found."},404,origin);
+        return jsonResponse({success:true,status:latest.ai_review_status||"pending",administrator_approval_required:true,already_reviewed:true,in_progress:latest.ai_review_status==="pending"},200,origin);
+      }
+      let result:any;
+      try {
+        result=await askAI([{role:"user",content:[
         {type:"input_text",text:prompt},
         {type:"input_image",image_url:signed.signedUrl,detail:"high"}
       ]}],"arena_match_evidence",{
@@ -155,6 +169,13 @@ Deno.serve(async (req: Request) => {
         },
         required:["screenshot_clear","is_efootball_result","visible_score_1","visible_score_2","visible_team_1","visible_team_2","team_1_matches_base","team_2_matches_base","visible_match_statistics","confidence","issues","summary"]
       });
+      } catch(aiError) {
+        const failureNotes="AI visual review could not be completed. Administrator approval is still required.";
+        const {error:failureUpdateError}=await admin.from("match_reports").update({ai_review_status:"uncertain",ai_review_started_at:null,ai_review_notes:failureNotes}).eq("id",reportId);
+        if(failureUpdateError)throw failureUpdateError;
+        await createAdminReview(admin,"screenshot_review","Screenshot needs manual review",failureNotes,match.id);
+        return jsonResponse({success:true,status:"uncertain",administrator_approval_required:true},200,origin);
+      }
       const scoreMatches=result.visible_score_1===proposed1&&result.visible_score_2===proposed2;
       const clear=result.screenshot_clear&&result.is_efootball_result&&scoreMatches&&result.team_1_matches_base&&result.team_2_matches_base&&result.confidence>=0.8;
       const status=clear?"clear":(result.confidence>=0.8&&(!result.team_1_matches_base||!result.team_2_matches_base||!scoreMatches)?"flagged":"uncertain");
@@ -168,7 +189,7 @@ Deno.serve(async (req: Request) => {
         "Summary: "+result.summary,
         "Issues: "+(result.issues||[]).join("; ")
       ].join("\n");
-      const {error:reviewUpdateError}=await admin.from("match_reports").update({ai_review_status:status,ai_review_notes:notes}).eq("id",reportId);
+      const {error:reviewUpdateError}=await admin.from("match_reports").update({ai_review_status:status,ai_review_started_at:null,ai_review_notes:notes}).eq("id",reportId);
       if(reviewUpdateError)throw reviewUpdateError;
       if(status!=="clear"){
         const reviewBody=notes+"\nFixture: "+(p1?.display_name||"Player 1")+" vs "+(p2?.display_name||"Player 2")+".";
