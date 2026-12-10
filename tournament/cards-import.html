@@ -17,8 +17,8 @@
 <section class="import-panel" id="import-panel" hidden>
 <h2>Choose a JSON file</h2>
 <label>Card catalogue JSON<input id="file" type="file" accept=".json,application/json"></label>
-<p class="import-help">Use a JSON array or an object with a <code>cards</code> array. Required per card: <code>player_name</code>, <code>edition</code>, <code>source_url</code>, <code>rights_note</code>, and at least two <code>boosters</code>. Optional: <code>overall</code>, <code>position</code>, <code>nationality</code>, <code>club_name</code>, <code>playstyle</code>, <code>attributes</code> (object), and <code>skills</code> (array), and <code>is_old_legendary</code> (boolean).</p>
-<p class="import-help">Standard, Trending, and Featured editions are automatically skipped. Eligible cards must be 99+ OVR or explicitly marked as old Legendary. Boosters are optional; there is no minimum. Artwork and source links must use HTTPS. Maximum 500 records per file; records are inserted as pending submissions, not published automatically.</p>
+<p class="import-help">Use a JSON array or an object with a <code>cards</code> array. Required per card: <code>player_name</code>, <code>edition</code>, <code>source_url</code>, <code>rights_note</code>, Optional: <code>overall</code>, <code>position</code>, <code>nationality</code>, <code>club_name</code>, <code>playstyle</code>, <code>attributes</code> (object), <code>skills</code> (array), <code>boosters</code> (array), and <code>is_old_legendary</code> (boolean).</p>
+<p class="import-help">Standard, Trending, and Featured editions are automatically skipped. Eligible cards must be 99+ OVR or explicitly marked as old Legendary. Boosters are optional; there is no minimum. Source links must use HTTPS; artwork links must use HTTPS if supplied. Maximum 500 records per file; records are inserted as pending submissions, not published automatically.</p>
 <label class="import-check"><input id="rights" type="checkbox"><span>I confirm that I have permission to reuse every card's original artwork and data on Reevyexe Arena, and that the source information supports that permission.</span></label>
 <div class="actions"><button id="preview" class="btn secondary" type="button">Preview import</button><button id="run" class="btn" type="button" disabled>Import pending cards</button></div>
 <div id="preview-box" class="import-preview" hidden></div>
@@ -57,7 +57,7 @@ function normalize(raw){
  if(!attributes||Array.isArray(attributes)||typeof attributes!=='object')throw new Error('attributes must be a JSON object.');
  const skills=Array.isArray(raw.skills)?raw.skills:(typeof raw.skills==='string'?raw.skills.split(','):[]);
  if(overall!==null&&(!Number.isInteger(overall)||overall<40||overall>120))throw new Error('Overall rating must be an integer from 40 to 120.');
- return {player_name:player,edition,overall,boosters,is_old_legendary:isOldLegendary,position:raw.position?String(raw.position).slice(0,30):null,nationality:raw.nationality?String(raw.nationality).slice(0,60):null,club_name:raw.club_name?String(raw.club_name).slice(0,80):null,playstyle:raw.playstyle?String(raw.playstyle).slice(0,80):null,attributes,skills:skills.map(x=>String(x).trim()).filter(Boolean).slice(0,40),artwork_url:art,source_url:source,rights_note:rights,created_by:user.id,published:false};
+ return {player_name:player,edition,overall,boosters,is_old_legendary:isOldLegendary,position:raw.position?String(raw.position).slice(0,30):null,nationality:raw.nationality?String(raw.nationality).slice(0,60):null,club_name:raw.club_name?String(raw.club_name).slice(0,80):null,playstyle:raw.playstyle?String(raw.playstyle).slice(0,80):null,attributes,skills:skills.map(x=>String(x).trim()).filter(Boolean).slice(0,40),artwork_url:art||null,source_url:source,rights_note:rights,created_by:user.id,published:false};
 }
 $('preview').addEventListener('click',async()=>{
  try{
@@ -68,7 +68,7 @@ $('preview').addEventListener('click',async()=>{
   if(list.length>500)throw new Error('Maximum 500 records per import.');
   validRows=[];skipped=0;const skipReasons={};
   for(let i=0;i<list.length;i++){const row=normalize(list[i]);if(row.skip){skipped++;skipReasons[row.reason]=(skipReasons[row.reason]||0)+1;continue}validRows.push(row)}
-  if(!validRows.length)throw new Error('No eligible cards remain after excluding Standard and Trending.');
+  if(!validRows.length)throw new Error('No eligible cards remain after excluding Standard, Trending, and Featured.');
   const preview=$('preview-box');preview.hidden=false;
   const shown=validRows.slice(0,20);
   preview.innerHTML='<table><thead><tr><th>Player</th><th>Edition</th><th>OVR</th><th>Artwork</th></tr></thead><tbody>'+shown.map(r=>'<tr><td>'+escapeHtml(r.player_name)+'</td><td>'+escapeHtml(r.edition)+'</td><td>'+(r.overall??'—')+'</td><td>HTTPS URL</td></tr>').join('')+'</tbody></table>';
