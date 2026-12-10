@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arena Hub | Reevyexe</title>
+<meta name="description" content="Community discussions and polls from Reevyexe Arena.">
+<link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css">
+<style>
+.hub-shell{max-width:920px;margin:auto}.hub-panel{padding:18px;background:#111a2d;border:1px solid var(--line);border-radius:15px;margin:15px 0}
+.hub-form{display:grid;gap:10px}.hub-form textarea,.hub-form input{width:100%;padding:12px;border:1px solid var(--line);border-radius:9px;background:#0b1424;color:var(--text);font:inherit}
+.hub-entry{padding:17px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,#121e32,#101827);margin:12px 0}
+.hub-entry h3{margin:0 0 5px}.hub-meta{font-size:11px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}.hub-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin:12px 0}
+.hub-replies{margin:12px 0 0 12px;padding-left:12px;border-left:2px solid #2b4663}.hub-reply{padding:9px 0;border-bottom:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.hub-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.hub-actions button{cursor:pointer}.poll-option{display:flex;align-items:center;gap:9px;padding:9px 0}.poll-option label{display:flex;gap:8px;align-items:center;cursor:pointer}.poll-bar{height:6px;background:#263b56;border-radius:99px;overflow:hidden;margin-top:5px}.poll-bar span{display:block;height:100%;background:var(--cyan)}
+.pinned{color:#ffd98b;font-size:11px;font-weight:800}.hub-empty{color:var(--muted);padding:15px 0}
+@media(max-width:600px){.hub-panel{padding:14px}.hub-entry{padding:14px}.hub-replies{margin-left:5px;padding-left:9px}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap nav">
+<a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a>
+<nav class="nav-links" aria-label="Main navigation"><a href="index.html">Tournament</a><a href="fixtures.html">Fixtures</a><a href="community.html">Players</a><a href="friends.html">Friends</a><a href="official.html">Official</a><a href="profile.html">My profile</a><a class="back" href="../">Back to Shop</a></nav>
+</div></header>
+<main class="wrap app-main"><div class="hub-shell">
+<span class="eyebrow">THE ARENA COMMUNITY</span><h1>Arena Hub</h1><p class="lead">One shared feed for player discussions, tactical ideas and community polls.</p>
+<section class="hub-panel" id="create-panel">
+<h2>Create a post</h2><form id="post-form" class="hub-form"><textarea id="post-body" rows="4" maxlength="2000" placeholder="Share a thought with the Arena community…" required></textarea><div class="hub-actions"><button class="btn" type="submit">Publish post</button></div></form>
+<p class="muted" id="create-help">Sign in with a registered Arena account to post or vote.</p>
+</section>
+<section class="hub-panel">
+<h2>Create a poll</h2><form id="poll-form" class="hub-form">
+<input id="poll-question" maxlength="240" placeholder="Ask the community a question…" required>
+<div id="poll-options"><input class="poll-choice" maxlength="120" placeholder="Option 1" required><input class="poll-choice" maxlength="120" placeholder="Option 2" required></div>
+<div class="hub-actions"><button class="btn secondary" id="add-option" type="button">Add option</button><button class="btn" type="submit">Publish poll</button></div>
+</form>
+</section>
+<p id="hub-status" class="app-status" role="status" aria-live="polite"></p>
+<section><div class="section-head"><div><span class="eyebrow">COMMUNITY FEED</span><h2>Latest discussions</h2></div></div><div id="feed"><p class="hub-empty">Loading the Arena Hub…</p></div></section>
+</div></main>
+<footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="official.html">Official announcements & newsletter</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script><script src="assets/tournament-auth-nav.js"></script>
+<script>
+(async()=>{
+const db=window.arenaSupabase,$=id=>document.getElementById(id);let user=null,player=null;
+const say=(m,e=false)=>{$('hub-status').textContent=m;$('hub-status').classList.toggle('error',e)};
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+const btn=(label,fn)=>{const b=el('button',label,'btn secondary');b.type='button';b.addEventListener('click',()=>Promise.resolve(fn()).catch(e=>say(e.message||'Action failed.',true)));return b};
+const escDate=value=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+const load=async()=>{
+ const [postsRes,pollsRes]=await Promise.all([
+  db.from('community_posts').select('id,author_id,body,is_pinned,created_at').order('created_at',{ascending:false}).limit(40),
+  db.from('community_polls').select('id,created_by,question,is_closed,closes_at,created_at').eq('is_official',false).order('created_at',{ascending:false}).limit(20)
+ ]);
+ if(postsRes.error)throw postsRes.error;if(pollsRes.error)throw pollsRes.error;
+ const posts=postsRes.data||[],polls=pollsRes.data||[],postIds=posts.map(x=>x.id),pollIds=polls.map(x=>x.id);
+ const authorIds=[...new Set([...posts.map(x=>x.author_id),...polls.map(x=>x.created_by)])];
+ const [replyRes,optionRes,voteRes,resultRes,peopleRes]=await Promise.all([
+  postIds.length?db.from('community_replies').select('id,post_id,author_id,body,created_at').in('post_id',postIds).order('created_at'):Promise.resolve({data:[],error:null}),
+  pollIds.length?db.from('community_poll_options').select('id,poll_id,option_text,sort_order').in('poll_id',pollIds).order('sort_order'):Promise.resolve({data:[],error:null}),
+  user&&pollIds.length?db.from('community_poll_votes').select('poll_id,option_id').eq('voter_id',user.id).in('poll_id',pollIds):Promise.resolve({data:[],error:null}),
+  pollIds.length?db.from('community_poll_results').select('poll_id,option_id,vote_count').in('poll_id',pollIds):Promise.resolve({data:[],error:null}),
+  authorIds.length?db.from('players').select('id,display_name').in('id',authorIds):Promise.resolve({data:[],error:null})
+ ]);
+ for(const r of [replyRes,optionRes,voteRes,resultRes,peopleRes])if(r.error)throw r.error;
+ const people=Object.fromEntries((peopleRes.data||[]).map(p=>[p.id,p.display_name]));
+ const entries=[...posts.map(x=>({...x,type:'post'})),...polls.map(x=>({...x,type:'poll'}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+ const host=$('feed');host.replaceChildren();
+ if(!entries.length){host.append(el('p','No posts yet. Start the first Arena discussion.','hub-empty'));return}
+ for(const item of entries){
+  const card=el('article',undefined,'hub-entry');
+  const title=el('h3',item.type==='poll'?'Community poll':(people[item.author_id]||'Arena player'));
+  card.append(title);
+  const meta=el('div',undefined,'hub-meta');meta.append(el('span',escDate(item.created_at)));
+  if(item.is_pinned)meta.append(el('span','PINNED','pinned'));
+  card.append(meta);
+  if(item.type==='post'){
+   card.append(el('p',item.body,'hub-body'));
+   const own=user&&item.author_id===user.id;
+   const actions=el('div',undefined,'hub-actions');
+   if(own)actions.append(btn('Delete post',async()=>{if(!confirm('Delete this post and its replies?'))return;const {error}=await db.from('community_posts').delete().eq('id',item.id);if(error)throw error;await load();say('Post deleted.')}));
+   if(user&& !own)actions.append(btn('Report post',async()=>{const reason=prompt('Why are you reporting this post?');if(!reason)return;const {error}=await db.from('moderation_reports').insert({content_type:'post',content_id:item.id,reported_by:user.id,reason:reason.slice(0,500)});if(error)throw error;say('Report sent to the Arena administrators.')}));
+   const replyForm=el('form',undefined,'hub-form');const replyInput=el('textarea');replyInput.rows=2;replyInput.maxLength=1200;replyInput.placeholder='Write a reply…';replyInput.required=true;const replyBtn=el('button','Reply','btn secondary');replyBtn.type='submit';replyForm.append(replyInput,replyBtn);replyForm.addEventListener('submit',async e=>{e.preventDefault();if(!user){say('Sign in to reply.',true);return}replyBtn.disabled=true;try{const {error}=await db.from('community_replies').insert({post_id:item.id,author_id:user.id,body:replyInput.value.trim()});if(error)throw error;await load();say('Reply published.')}finally{replyBtn.disabled=false}});
+   const replies=(replyRes.data||[]).filter(r=>r.post_id===item.id);const replyWrap=el('div',undefined,'hub-replies');
+   if(replies.length){for(const r of replies){const line=el('div',undefined,'hub-reply');line.append(el('strong',(people[r.author_id]||'Arena player')+': '),el('span',r.body));replyWrap.append(line)}}else replyWrap.append(el('p','No replies yet.','hub-empty'));
+   card.append(actions,replyForm,replyWrap);
+  }else{
+   card.append(el('p',item.question,'hub-body'));
+   const options=(optionRes.data||[]).filter(o=>o.poll_id===item.id),results=(resultRes.data||[]).filter(v=>v.poll_id===item.id),myVote=(voteRes.data||[]).find(v=>v.poll_id===item.id);
+   const total=results.reduce((sum,v)=>sum+Number(v.vote_count||0),0);
+   const group=el('div');for(const option of options){const row=el('div',undefined,'poll-option');const count=results.find(v=>v.option_id===option.id)?.vote_count||0;const label=el('label');const input=el('input');input.type='radio';input.name='poll-'+item.id;input.value=option.id;input.checked=myVote?.option_id===option.id;input.disabled=!!myVote||item.is_closed||!user;label.append(input,el('span',option.option_text));row.append(label);if(myVote||item.is_closed){row.append(el('span',count+' votes · '+(total?Math.round(count/total*100):0)+'%'));const bar=el('div',undefined,'poll-bar');const fill=el('span');fill.style.width=(total?count/total*100:0)+'%';bar.append(fill);row.append(bar)}group.append(row)}
+   const vote=btn(myVote?'Vote recorded':item.is_closed?'Poll closed':'Vote',async()=>{if(!user){say('Sign in to vote.',true);return}const chosen=group.querySelector('input:checked');if(!chosen){say('Choose an option first.',true);return}const {error}=await db.from('community_poll_votes').insert({poll_id:item.id,option_id:chosen.value,voter_id:user.id});if(error)throw error;await load();say('Your vote has been recorded.')});
+   vote.disabled=!!myVote||item.is_closed||!user;
+   card.append(group,vote);
+   if(item.closes_at)card.append(el('p','Closes '+escDate(item.closes_at),'hub-meta'));
+   if(user&&item.created_by===user.id)card.append(btn('Delete poll',async()=>{if(!confirm('Delete this poll and its votes?'))return;const {error}=await db.from('community_polls').delete().eq('id',item.id);if(error)throw error;await load()}));
+  }
+  host.append(card);
+ }
+};
+try{
+ const auth=await db.auth.getUser();user=auth.data.user||null;
+ if(user){const {data,error}=await db.from('players').select('id,display_name').eq('id',user.id).maybeSingle();if(error)throw error;player=data}
+ $('post-form').addEventListener('submit',async e=>{e.preventDefault();if(!user||!player){say('Sign in with a registered Arena player account to post.',true);return}const body=$('post-body').value.trim();if(!body)return;const b=$('post-form').querySelector('button');b.disabled=true;try{const {error}=await db.from('community_posts').insert({author_id:user.id,body});if(error)throw error;$('post-body').value='';await load();say('Your post is live.')}catch(e){say(e.message||'Could not publish post.',true)}finally{b.disabled=false}});
+ $('add-option').addEventListener('click',()=>{const choices=$('poll-options');if(choices.querySelectorAll('.poll-choice').length>=5)return;const input=el('input');input.className='poll-choice';input.maxLength=120;input.placeholder='Option '+(choices.querySelectorAll('.poll-choice').length+1);input.required=true;choices.append(input)});
+ $('poll-form').addEventListener('submit',async e=>{e.preventDefault();if(!user||!player){say('Sign in with a registered Arena player account to create polls.',true);return}const question=$('poll-question').value.trim(),options=[...document.querySelectorAll('.poll-choice')].map(x=>x.value.trim()).filter(Boolean);if(options.length<2||options.length>5){say('A poll needs between 2 and 5 options.',true);return}const b=$('poll-form').querySelector('button[type=submit]');b.disabled=true;try{const {data:poll,error}=await db.from('community_polls').insert({created_by:user.id,question,is_official:false}).select('id').single();if(error)throw error;const {error:oe}=await db.from('community_poll_options').insert(options.map((option_text,sort_order)=>({poll_id:poll.id,option_text,sort_order})));if(oe){await db.from('community_polls').delete().eq('id',poll.id);throw oe}$('poll-question').value='';$('poll-options').innerHTML='<input class="poll-choice" maxlength="120" placeholder="Option 1" required><input class="poll-choice" maxlength="120" placeholder="Option 2" required>';await load();say('Your poll is live.')}catch(e){say(e.message||'Could not publish poll.',true)}finally{b.disabled=false}});
+ if(!user){$('create-help').textContent='Sign in to post, reply and vote. You can still read the public feed.';$('post-form').querySelector('button').disabled=true;$('poll-form').querySelector('button[type=submit]').disabled=true}
+ if(user&&!player){$('create-help').textContent='Only registered Arena players can publish posts, replies or votes.';$('post-form').querySelector('button').disabled=true;$('poll-form').querySelector('button[type=submit]').disabled=true}
+ await load();
+}catch(e){say(e.message||'Could not load the Arena Hub.',true);$('feed').textContent='The Hub is temporarily unavailable.'}
+})();
+</script></body></html>
