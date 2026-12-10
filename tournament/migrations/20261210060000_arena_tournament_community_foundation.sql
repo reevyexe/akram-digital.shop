@@ -923,14 +923,13 @@ begin
 
       select count(*) into tie_count
       from (
-        select rank() over(order by points desc,goal_difference desc,goals_for desc) as qualification_rank,
-               count(*) over(partition by points,goal_difference,goals_for) as tied_count
+        select rank() over(order by points desc,goal_difference desc,goals_for desc) as qualification_rank
         from public.arena_group_standings
         where tournament_id=p_tournament_id and group_name=group_names[group_index] and status in ('registered','active','waitlisted')
       ) ranked
-      where qualification_rank <= 2 and tied_count > 1;
+      where qualification_rank <= 2;
 
-      if group_size<>4 or tie_count>0 then
+      if group_size<2 or tie_count>2 then
         if not exists(select 1 from public.admin_inbox where category='system' and status='open' and reference_id=p_tournament_id and title='Group qualification needs review') then
           insert into public.admin_inbox(category,title,body,reference_id)
           values('system','Group qualification needs review',
