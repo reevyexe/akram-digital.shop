@@ -24,13 +24,22 @@
     status.textContent = message;
     status.classList.toggle("error", isError);
   };
-  const pending = () => {
-    try { return JSON.parse(localStorage.getItem("rxy_pending_profile") || "null"); }
-    catch { return null; }
+  const pending = (accountEmail) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("rxy_pending_profile") || "null");
+      if (!saved || typeof saved !== "object" || typeof saved.email !== "string" || !saved.details) return null;
+      return saved.email.trim().toLowerCase() === String(accountEmail || "").trim().toLowerCase()
+        ? saved.details
+        : null;
+    } catch { return null; }
   };
-  const savePending = (details) => {
-    try { localStorage.setItem("rxy_pending_profile", JSON.stringify(details)); }
-    catch { /* The player can re-enter details after signing in if storage is unavailable. */ }
+  const savePending = (accountEmail, details) => {
+    try {
+      localStorage.setItem("rxy_pending_profile", JSON.stringify({
+        email: String(accountEmail || "").trim().toLowerCase(),
+        details
+      }));
+    } catch { /* The player can re-enter details after signing in if storage is unavailable. */ }
   };
   const clearPending = () => {
     try { localStorage.removeItem("rxy_pending_profile"); } catch {}
@@ -70,7 +79,7 @@
       return;
     }
 
-    const details = detailsOverride || pending();
+    const details = detailsOverride || pending(session.user.email);
     if (!details) {
       say("You are signed in. Complete the player details below and submit to finish registration.");
       return;
@@ -112,7 +121,7 @@
 
       if (session) {
         if (!session.user.email_confirmed_at) throw new Error("Verify your email before completing registration.");
-        savePending(details);
+        savePending(email, details);
         await finish(details);
         return;
       }
