@@ -127,7 +127,7 @@ Deno.serve(async (req: Request) => {
 
     if (!deletingSomeoneElse) {
       stage = "revoke_self_sessions";
-      const { error: revokeError } = await verifier.auth.signOut();
+      const { error: revokeError } = await admin.auth.admin.signOut(token, "global");
       if (revokeError) {
         console.error("manage-player-account session revocation failed", {
           stage, code: revokeError.code ?? "unknown",
