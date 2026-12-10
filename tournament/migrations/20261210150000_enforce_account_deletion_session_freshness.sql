@@ -201,3 +201,17 @@ begin
   end loop;
 end;
 $function$;
+
+-- Match evidence uses its own RLS policies; add the same session boundary there.
+-- Other storage buckets, if added later, retain their existing access rules.
+create policy require_active_auth_session_for_match_evidence
+  on storage.objects as restrictive
+  for all to authenticated
+  using (
+    bucket_id <> 'arena-match-evidence'
+    or (select private.has_active_session())
+  )
+  with check (
+    bucket_id <> 'arena-match-evidence'
+    or (select private.has_active_session())
+  );
