@@ -8,7 +8,10 @@
   const primaryLinks = [
     ["fixtures.html", "Fixtures"],
     ["hub.html", "Arena Hub"],
-    ["official.html", "Official"]
+    ["official.html", "Official"],
+    ["stats.html", "Statistics"],
+    ["notifications.html", "Notifications"],
+    ["archive.html", "Archive"]
   ];
   const backLink = nav.querySelector("a.back");
   for (const [href, label] of primaryLinks) {
