@@ -11,7 +11,7 @@
 <label>Base team<select id="club-id" required><option value="">Loading clubs…</option></select></label>
 <label class="rules-acceptance" style="display:flex;align-items:flex-start;gap:10px;line-height:1.6"><input id="rules-accepted" type="checkbox" required style="margin-top:5px"> <span>I have read and agree to the <a href="rules.html" target="_blank" rel="noopener" style="color:var(--cyan)">Reevyexe Arena tournament rules</a>.</span></label>
 <div class="app-actions"><button class="btn" type="submit">Create account & profile</button><button class="btn secondary" type="button" id="resend-button">Resend verification email</button></div></form>
-<p id="register-status" class="app-status" role="status" aria-live="polite"></p><div id="verification-notice" hidden role="alertdialog" aria-modal="true" style="position:fixed;inset:0;z-index:9999;background:#07101eeF;display:grid;place-items:center;padding:20px"><section style="max-width:420px;background:#142238;border:1px solid #5de0ef;border-radius:18px;padding:26px;color:white"><h2>Check your email</h2><p>A verification email was sent to <strong id="verification-email"></strong>.</p><p>Open the link in that email to verify your address and continue registration. Check your spam or junk folder if it is not in your inbox.</p><button class="btn" type="button" onclick="document.getElementById('verification-notice').hidden=true">Got it</button></section></div><p class="muted">Season 1 is limited to 16 players. Email verification and acceptance of the tournament rules are required.</p><p><a href="profile.html" style="color:var(--cyan)">Already registered? Open your profile.</a></p></section></main>
+<p id="register-status" class="app-status" role="status" aria-live="polite"></p><div id="verification-notice" hidden role="alertdialog" aria-modal="true" style="position:fixed;inset:0;z-index:9999;background:#07101eeF;display:grid;place-items:center;padding:20px"><section style="max-width:420px;background:#142238;border:1px solid #5de0ef;border-radius:18px;padding:26px;color:white"><h2>Check your email</h2><p>A verification email was sent to <strong id="verification-email"></strong>.</p><p>Open the link in that email to verify your address and continue registration. Check your spam or junk folder if it is not in your inbox.</p><button class="btn" type="button" id="verification-dismiss">Got it</button></section></div><p class="muted">Season 1 is limited to 16 players. Email verification and acceptance of the tournament rules are required.</p><p><a href="profile.html" style="color:var(--cyan)">Already registered? Open your profile.</a></p></section></main>
 <footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="./">Arena homepage</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script>
 <script src="assets/tournament-auth-nav.js"></script>
@@ -174,6 +174,10 @@
     } catch (error) {
       say(error.message || "Could not complete registration.", true);
     }
+  });
+
+  document.getElementById("verification-dismiss").addEventListener("click", () => {
+    document.getElementById("verification-notice").hidden = true;
   });
 
   document.getElementById("resend-button").addEventListener("click", async () => {
