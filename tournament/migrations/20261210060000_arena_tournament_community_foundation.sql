@@ -770,11 +770,13 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   stage_count integer;
   all_confirmed boolean;
-  standings_row record;
+  group_size integer;
+  tie_count integer;
+  group_index integer;
   group_names text[] := array['Group A','Group B','Group C','Group D'];
   qualifiers jsonb := '{}'::jsonb;
   first_id uuid;
@@ -789,54 +791,45 @@ begin
 
   if stage_count=24 and all_confirmed
      and not exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='quarter_final') then
-    foreach standings_row in array array[]::record[] loop
-      null;
-    end loop;
-    for i in 1..4 loop
-      select player_id,points,goal_difference,goals_for
-      into first_id,stage_count,all_confirmed,semi_ids
+    for group_index in 1..4 loop
+      select count(*) into group_size
       from public.arena_group_standings
-      where tournament_id=p_tournament_id and group_name=group_names[i]
-      order by points desc,goal_difference desc,goals_for desc
-      limit 1;
-      -- Fetch the first two positions separately to keep tie handling explicit.
+      where tournament_id=p_tournament_id and group_name=group_names[group_index];
+
+      select count(*) into tie_count
+      from (
+        select rank() over(order by points desc,goal_difference desc,goals_for desc) as qualification_rank
+        from public.arena_group_standings
+        where tournament_id=p_tournament_id and group_name=group_names[group_index]
+      ) ranked
+      where qualification_rank <= 2;
+
+      if group_size<>4 or tie_count>2 then
+        if not exists(select 1 from public.admin_inbox where category='system' and status='open' and reference_id=p_tournament_id and title='Group qualification needs review') then
+          insert into public.admin_inbox(category,title,body,reference_id)
+          values('system','Group qualification needs review',
+            group_names[group_index]||' has an incomplete group or a tie affecting the top-two qualification places. Review the standings and decide the qualifiers.',
+            p_tournament_id);
+        end if;
+        return;
+      end if;
+
       select player_id into first_id
       from public.arena_group_standings
-      where tournament_id=p_tournament_id and group_name=group_names[i]
-      order by points desc,goal_difference desc,goals_for desc
-      offset 0 limit 1;
+      where tournament_id=p_tournament_id and group_name=group_names[group_index]
+      order by points desc,goal_difference desc,goals_for desc,player_id
+      limit 1;
+
       select player_id into second_id
       from public.arena_group_standings
-      where tournament_id=p_tournament_id and group_name=group_names[i]
-      order by points desc,goal_difference desc,goals_for desc
+      where tournament_id=p_tournament_id and group_name=group_names[group_index]
+      order by points desc,goal_difference desc,goals_for desc,player_id
       offset 1 limit 1;
-      if first_id is null or second_id is null then
-        if not exists(select 1 from public.admin_inbox where category='system' and status='open' and reference_id=p_tournament_id and title='Group standings need review') then
-          insert into public.admin_inbox(category,title,body,reference_id)
-          values('system','Group standings need review',group_names[i]||' does not have two eligible qualifiers.',p_tournament_id);
-        end if;
-        return;
-      end if;
-      if exists(
-        select 1 from public.arena_group_standings a
-        join public.arena_group_standings b on b.tournament_id=a.tournament_id and b.group_id=a.group_id
-        where a.tournament_id=p_tournament_id and a.group_name=group_names[i]
-          and a.player_id=first_id and b.player_id=second_id
-          and a.points=b.points and a.goal_difference=b.goal_difference and a.goals_for=b.goals_for
-      ) or exists(
-        select 1 from public.arena_group_standings a
-        join public.arena_group_standings b on b.tournament_id=a.tournament_id and b.group_id=a.group_id
-        where a.tournament_id=p_tournament_id and a.group_name=group_names[i]
-          and a.player_id=second_id and b.points=a.points and b.goal_difference=a.goal_difference and b.goals_for=a.goals_for
-          and b.player_id<>a.player_id
-      ) then
-        if not exists(select 1 from public.admin_inbox where category='system' and status='open' and reference_id=p_tournament_id and title='Group qualification tie needs review') then
-          insert into public.admin_inbox(category,title,body,reference_id)
-          values('system','Group qualification tie needs review',group_names[i]||' has an unresolved qualification tie. Decide the qualifiers before the knockout bracket is created.',p_tournament_id);
-        end if;
-        return;
-      end if;
-      qualifiers := qualifiers || jsonb_build_object(group_names[i],jsonb_build_object('first',first_id,'second',second_id));
+
+      qualifiers := qualifiers || jsonb_build_object(
+        group_names[group_index],
+        jsonb_build_object('first',first_id,'second',second_id)
+      );
     end loop;
 
     insert into public.matches(tournament_id,player_1,player_2,stage,match_number,status)
@@ -880,7 +873,8 @@ begin
       and m.status='confirmed' and m.winner_player_id is not null;
   end if;
 end;
-$;
+$$;
+
 revoke all on function private.advance_arena_bracket(uuid) from public;
 
 -- Process reminders, match deadlines and the 12-hour next-fixture queue.
