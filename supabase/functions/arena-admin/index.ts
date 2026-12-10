@@ -63,7 +63,8 @@ async function advanceBracket(admin: any, tournamentId: string) {
         });
         return;
       }
-      if (list[0].points===list[1].points && list[0].goal_difference===list[1].goal_difference && list[0].goals_for===list[1].goals_for) {
+      if ((list[0].points===list[1].points && list[0].goal_difference===list[1].goal_difference && list[0].goals_for===list[1].goals_for) ||
+          (list[1].points===list[2].points && list[1].goal_difference===list[2].goal_difference && list[1].goals_for===list[2].goals_for)) {
         await admin.from("admin_inbox").insert({
           category:"system",title:"Group qualification tie needs review",
           body:name+" has a tie for qualification after points, goal difference and goals scored. An administrator must resolve it before the quarter-final bracket is created.",
@@ -139,7 +140,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "overview") {
-      const [tournaments,players,groups,matches,reports,inbox,moderation,announcements,newsletters,polls] = await Promise.all([
+      const [tournaments,players,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit] = await Promise.all([
         admin.from("tournaments").select("id,name,status,max_players,starts_on,scheduled_start_at,registration_closed_at,draw_at,timezone").order("created_at",{ascending:false}),
         admin.from("players").select("id,display_name,status,tournament_id,group_id,club_id,instagram_url,availability_status,warning_count,inactive_match_count,is_banned,created_at").order("created_at"),
         admin.from("groups").select("id,tournament_id,name").order("name"),
@@ -149,15 +150,17 @@ Deno.serve(async (req: Request) => {
         admin.from("moderation_reports").select("*").in("ai_status",["pending","reviewed"]).order("created_at",{ascending:false}).limit(100),
         admin.from("official_announcements").select("*").order("created_at",{ascending:false}).limit(50),
         admin.from("arena_newsletters").select("*").order("created_at",{ascending:false}).limit(50),
-        admin.from("community_polls").select("*").eq("is_official",true).order("created_at",{ascending:false}).limit(50)
+        admin.from("community_polls").select("*").eq("is_official",true).order("created_at",{ascending:false}).limit(50),
+        admin.from("community_posts").select("id,author_id,body,is_pinned,created_at").order("created_at",{ascending:false}).limit(100),
+        admin.from("admin_audit_log").select("*").order("created_at",{ascending:false}).limit(100)
       ]);
-      for (const r of [tournaments,players,groups,matches,reports,inbox,moderation,announcements,newsletters,polls]) if (r.error) throw r.error;
+      for (const r of [tournaments,players,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit]) if (r.error) throw r.error;
       const evidence = await Promise.all((reports.data||[]).map(async (r:any)=>{
         if(!r.screenshot_path) return {...r,screenshot_url:null};
         const {data,error}=await admin.storage.from("arena-match-evidence").createSignedUrl(r.screenshot_path,600);
         return {...r,screenshot_url:error?null:data?.signedUrl||null};
       }));
-      return jsonResponse({success:true,role:roleRow.role,tournaments:tournaments.data,players:players.data,groups:groups.data,matches:matches.data,reports:evidence,inbox:inbox.data,moderation:moderation.data,announcements:announcements.data,newsletters:newsletters.data,polls:polls.data},200,origin);
+      return jsonResponse({success:true,role:roleRow.role,tournaments:tournaments.data,players:players.data,groups:groups.data,matches:matches.data,reports:evidence,inbox:inbox.data,moderation:moderation.data,announcements:announcements.data,newsletters:newsletters.data,polls:polls.data,posts:posts.data,audit:audit.data},200,origin);
     }
 
     if (action === "review_result") {
@@ -206,6 +209,37 @@ Deno.serve(async (req: Request) => {
       await notifyPlayers(admin,[match.player_1,match.player_2],"match_result_confirmed","Match result confirmed",`The verified result is ${score1}–${score2}. Your tournament statistics and group table have been updated.`,"/tournament/fixtures.html",match.id);
       await advanceBracket(admin,match.tournament_id);
       return jsonResponse({success:true,score_1:score1,score_2:score2,winner_player_id:winnerId},200,origin);
+    }
+
+    if (action === "resolve_fixture") {
+      const matchId=String(body.match_id||"");
+      const {data:match,error:matchError}=await admin.from("matches").select("*").eq("id",matchId).maybeSingle();
+      if(matchError)throw matchError;if(!match)return corsError("Fixture not found.",404,origin);
+      const score1=Number(body.score_1),score2=Number(body.score_2);
+      if(!Number.isInteger(score1)||!Number.isInteger(score2)||score1<0||score2<0||score1>99||score2>99)return corsError("Enter valid non-negative scores.",400,origin);
+      let winnerId:string|null=null;
+      if(score1>score2)winnerId=match.player_1;else if(score2>score1)winnerId=match.player_2;
+      else if(match.stage!=="group"){
+        const supplied=String(body.winner_player_id||"");
+        if(supplied!==match.player_1&&supplied!==match.player_2)return corsError("A tied knockout fixture requires the player who won after penalties.",400,origin);
+        winnerId=supplied;
+      }
+      const reason=String(body.reason||"Administrator fixture decision").slice(0,1000);
+      const {error:ae}=await admin.from("match_result_audit").insert({
+        match_id:match.id,admin_user_id:user.id,old_score_1:match.score_1,old_score_2:match.score_2,
+        new_score_1:score1,new_score_2:score2,reason
+      });if(ae)throw ae;
+      const {error:me}=await admin.from("matches").update({
+        score_1:score1,score_2:score2,status:body.cancelled===true?"cancelled":"confirmed",
+        confirmed_at:new Date().toISOString(),winner_player_id:winnerId,
+        is_surrender:body.is_surrender===true,
+        no_show_resolution:body.no_show_resolution||"admin_decision"
+      }).eq("id",match.id);if(me)throw me;
+      await admin.from("match_reports").update({status:"rejected",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("match_id",match.id).eq("status","pending");
+      await writeAudit(admin,user.id,"resolve_fixture","match",match.id,{score_1:score1,score_2:score2,reason,no_show_resolution:body.no_show_resolution||null});
+      await notifyPlayers(admin,[match.player_1,match.player_2],"fixture_resolved","Fixture decision recorded",`The administrator recorded the fixture decision: ${score1}–${score2}.`,"/tournament/fixtures.html",match.id);
+      if(body.cancelled!==true)await advanceBracket(admin,match.tournament_id);
+      return jsonResponse({success:true},200,origin);
     }
 
     if (action === "publish_next_fixture") {
@@ -265,8 +299,27 @@ Deno.serve(async (req: Request) => {
         const {error}=await admin.from("moderation_reports").update({ai_status:"actioned",admin_decision:decision,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",reportId);
         if(error)throw error;
       }else return corsError("Choose dismiss, warn, ban or delete_content.",400,origin);
-      await writeAudit(admin,"moderation_"+decision,"moderation_report",reportId,{content_type:report.content_type,content_id:report.content_id});
+      await writeAudit(admin,user.id,"moderation_"+decision,"moderation_report",reportId,{content_type:report.content_type,content_id:report.content_id});
       return jsonResponse({success:true},200,origin);
+    }
+
+    if (action === "player_action") {
+      const targetId=String(body.player_id||""),decision=String(body.decision||"");
+      if(!targetId||!["warn","ban","delete"].includes(decision))return corsError("Choose a player and a valid action.",400,origin);
+      const {data:target,error:targetError}=await admin.from("players").select("id,display_name,warning_count").eq("id",targetId).maybeSingle();
+      if(targetError)throw targetError;if(!target)return corsError("Player not found.",404,origin);
+      const {data:targetAdmin,error:targetAdminError}=await admin.from("tournament_admins").select("role").eq("user_id",targetId).maybeSingle();
+      if(targetAdminError)throw targetAdminError;if(targetAdmin)return corsError("Administrator accounts are protected from player actions.",403,origin);
+      if(decision==="warn"){
+        const {error}=await admin.from("players").update({warning_count:(target.warning_count||0)+1}).eq("id",targetId);if(error)throw error;
+        await notifyPlayers(admin,[targetId],"arena_warning","Reevyexe Arena warning",String(body.reason||"Please review the Arena rules."),"/tournament/rules.html",targetId);
+      }else if(decision==="ban"){
+        const {error}=await admin.from("players").update({is_banned:true,banned_at:new Date().toISOString(),ban_reason:String(body.reason||"Administrator decision").slice(0,500),status:"disqualified"}).eq("id",targetId);if(error)throw error;
+      }else{
+        const {error}=await admin.auth.admin.deleteUser(targetId);if(error)throw error;
+      }
+      await writeAudit(admin,user.id,"player_"+decision,"player",targetId,{reason:String(body.reason||"")});
+      return jsonResponse({success:true,decision},200,origin);
     }
 
     if (action === "publish_announcement" || action === "publish_newsletter") {
