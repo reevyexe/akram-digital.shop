@@ -103,13 +103,13 @@ Deno.serve(async (req: Request) => {
       const {data:match,error:matchError}=await admin.from("matches").select("*").eq("id",report.match_id).maybeSingle();
       if(matchError)throw matchError;if(!match)return jsonResponse({error:"Fixture not found."},404,origin);
       if(report.status!=="pending"||match.status!=="reported")return jsonResponse({error:"This screenshot is no longer awaiting review."},409,origin);
+      if(!isAdmin && report.submitted_by!==user.id && match.player_1!==user.id && match.player_2!==user.id)
+        return jsonResponse({error:"You cannot review this fixture."},403,origin);
       if(report.ai_processing_consent_version!=="2026-12-10-v1")return jsonResponse({error:"Recorded consent for AI screenshot review is required."},403,origin);
       const consentAt=Date.parse(report.ai_processing_consent_at||"");
       const submittedAt=Date.parse(report.submitted_at||"");
       if(!Number.isFinite(consentAt)||!Number.isFinite(submittedAt)||consentAt>Date.now()+60_000||Math.abs(consentAt-submittedAt)>15*60_000)
         return jsonResponse({error:"The AI screenshot-review consent record is invalid or expired."},403,origin);
-      if(!isAdmin && report.submitted_by!==user.id && match.player_1!==user.id && match.player_2!==user.id)
-        return jsonResponse({error:"You cannot review this fixture."},403,origin);
       const key=Deno.env.get("OPENAI_API_KEY");
       if(!key){
         const {error:unconfiguredUpdateError}=await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
