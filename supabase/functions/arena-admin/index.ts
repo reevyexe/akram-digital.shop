@@ -70,8 +70,7 @@ async function advanceBracket(admin: any, tournamentId: string) {
         });
         return;
       }
-      if ((list[0].points===list[1].points && list[0].goal_difference===list[1].goal_difference && list[0].goals_for===list[1].goals_for) ||
-          (list[1].points===list[2].points && list[1].goal_difference===list[2].goal_difference && list[1].goals_for===list[2].goals_for)) {
+      if (list[2] && list[1].points===list[2].points && list[1].goal_difference===list[2].goal_difference && list[1].goals_for===list[2].goals_for) {
         await admin.from("admin_inbox").insert({
           category:"system",title:"Group qualification tie needs review",
           body:name+" has a tie for qualification after points, goal difference and goals scored. An administrator must resolve it before the quarter-final bracket is created.",
