@@ -61,12 +61,20 @@ Deno.serve(async (req: Request) => {
       throw insertError;
     }
 
-    // The legacy favourite-card columns are nullable after the foundation migration.
+    // Player registration is the primary operation. This legacy profile row is optional;
+    // do not leave a successfully registered player seeing a failed-registration response.
+    let profileSynced = true;
     const { error: profileError } = await admin.from("player_profiles").upsert({
       user_id: user.id,
       preferred_club_id: clubId
     }, { onConflict: "user_id" });
-    if (profileError) throw profileError;
+    if (profileError) {
+      profileSynced = false;
+      console.error("register-player optional profile sync failed", {
+        user_id: user.id,
+        message: safeError(profileError).slice(0, 500)
+      });
+    }
 
     let emailSent = false;
     const resendKey = Deno.env.get("RESEND_API_KEY");
@@ -93,6 +101,7 @@ Deno.serve(async (req: Request) => {
       success: true,
       player,
       email_sent: emailSent,
+      profile_synced: profileSynced,
       registration_limit: tournament.max_players,
       profile_url: "/tournament/profile.html?id=" + encodeURIComponent(user.id)
     }, 201, origin);
