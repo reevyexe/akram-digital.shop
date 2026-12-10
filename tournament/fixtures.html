@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fixtures | Reevyexe Arena</title><meta name="description" content="Reevyexe Arena tournament fixtures and match results."><link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css">
+<style>
+.fixture-shell{max-width:1050px;margin:auto}.fixture-card{padding:18px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#121e32,#101827);margin:14px 0}
+.fixture-head,.fixture-players,.fixture-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.fixture-meta{display:flex;gap:9px;flex-wrap:wrap;color:var(--muted);font-size:11px}.fixture-player{flex:1;min-width:160px}.fixture-player:last-child{text-align:right}.fixture-player a{color:var(--cyan);font-weight:700}.fixture-player small{display:block;color:var(--muted);margin-top:4px}.fixture-score{font:800 25px var(--display);white-space:nowrap}.fixture-status{display:inline-flex;padding:6px 10px;border-radius:999px;border:1px solid var(--line);font-size:11px;color:var(--muted)}
+.fixture-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.fixture-form label{display:grid;gap:5px;color:var(--muted);font-size:12px}.fixture-form input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#0b1424;color:var(--text)}.fixture-form .wide{grid-column:1/-1}.fixture-countdown{color:var(--cyan);font-weight:700;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.fixture-card{padding:14px}.fixture-player{min-width:0}.fixture-score{font-size:21px}.fixture-form{grid-template-columns:1fr}}
+</style></head>
+<body><header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="index.html">Tournament</a><a href="community.html">Players</a><a href="hub.html">Arena Hub</a><a href="official.html">Official</a><a href="profile.html">My profile</a><a class="back" href="../">Back to Shop</a></nav></div></header>
+<main class="wrap app-main"><div class="fixture-shell"><span class="eyebrow">SEASON 1 · MATCH CENTRE</span><h1>Tournament fixtures</h1><p class="lead">View group fixtures, deadlines and confirmed results. Submit your screenshot after winning a match.</p><p id="fixture-status" class="app-status" role="status" aria-live="polite"></p><div id="fixtures"><p class="muted">Loading fixtures…</p></div></div></main>
+<footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="rules.html">Tournament rules</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script><script src="assets/tournament-auth-nav.js"></script>
+<script>
+(async()=>{
+const db=window.arenaSupabase,$=id=>document.getElementById(id);let user=null;
+const say=(m,e=false)=>{$('fixture-status').textContent=m;$('fixture-status').classList.toggle('error',e)};
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+const timeLeft=ms=>{if(ms<=0)return '00:00:00';const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);return [h,m,s].map(x=>String(x).padStart(2,'0')).join(':')};
+try{
+ const auth=await db.auth.getUser();user=auth.data.user||null;
+ const {data:t,error:te}=await db.from('tournaments').select('id,name,status,max_players').neq('status','draft').order('created_at',{ascending:true}).limit(1).maybeSingle();if(te)throw te;
+ if(!t){$('fixtures').textContent='No tournament has been published yet.';return}
+ const {data:matches,error:me}=await db.from('matches').select('id,group_id,player_1,player_2,score_1,score_2,status,scheduled_at,confirmed_at,stage,match_number,preparation_started_at,result_deadline_at,screenshot_submitted_at,next_fixture_due_at').eq('tournament_id',t.id).order('created_at');if(me)throw me;
+ if(!matches?.length){$('fixtures').textContent='The group draw has not been published yet.';return}
+ const ids=[...new Set(matches.flatMap(m=>[m.player_1,m.player_2]).filter(Boolean))],groupIds=[...new Set(matches.map(m=>m.group_id).filter(Boolean))],matchIds=matches.map(m=>m.id);
+ const [pr,gr,cr,rr]=await Promise.all([
+  ids.length?db.from('players').select('id,display_name,club_id,instagram_url').in('id',ids):Promise.resolve({data:[],error:null}),
+  groupIds.length?db.from('groups').select('id,name').in('id',groupIds):Promise.resolve({data:[],error:null}),
+  db.from('clubs').select('id,name'),
+  user?db.from('match_reports').select('id,match_id,submitted_by,proposed_score_1,proposed_score_2,status,submitted_at,screenshot_path').in('match_id',matchIds):Promise.resolve({data:[],error:null})
+ ]);
+ for(const r of [pr,gr,cr,rr])if(r.error)throw r.error;
+ const players=Object.fromEntries((pr.data||[]).map(p=>[p.id,p])),groups=Object.fromEntries((gr.data||[]).map(g=>[g.id,g.name])),clubs=Object.fromEntries((cr.data||[]).map(c=>[c.id,c.name])),reports=rr.data||[];
+ const host=$('fixtures');host.replaceChildren();
+ for(const match of matches){
+  const p1=players[match.player_1],p2=players[match.player_2],report=reports.find(r=>r.match_id===match.id&&r.status==='pending');
+  const card=el('article',undefined,'fixture-card'),head=el('div',undefined,'fixture-head'),meta=el('div',undefined,'fixture-meta');
+  meta.append(el('span',groups[match.group_id]||match.stage.replace('_',' ').toUpperCase()),el('span',match.stage==='group'?'Group stage':match.stage.replace('_',' ')));
+  head.append(meta,el('span',match.status==='confirmed'?'Result confirmed':match.status==='reported'?'Screenshot submitted · review pending':match.status==='cancelled'?'Cancelled':'Scheduled','fixture-status'));card.append(head);
+  const row=el('div',undefined,'fixture-players');
+  const side=(p,align)=>{const box=el('div',undefined,'fixture-player');if(align)box.style.textAlign='right';if(p){const a=el('a',p.display_name);a.href='profile.html?id='+encodeURIComponent(p.id);box.append(a,el('small',clubs[p.club_id]||'Base team not set'));if(p.instagram_url){const ig=el('a','Instagram ↗');ig.href=p.instagram_url;ig.target='_blank';ig.rel='noopener noreferrer';ig.style.display='inline-block';ig.style.marginTop='5px';box.append(ig)}}else box.append(el('span','TBD'));return box};
+  row.append(side(p1,false),el('div',match.status==='confirmed'?String(match.score_1)+' – '+String(match.score_2):'VS','fixture-score'),side(p2,true));card.append(row);
+  if(match.preparation_started_at&&!match.screenshot_submitted_at&&match.status==='scheduled'){const countdown=el('p','Preparation countdown: ','fixture-countdown');const out=el('strong','');countdown.append(out);card.append(countdown);const end=new Date(match.preparation_started_at).getTime()+12*3600000;const update=()=>{out.textContent=timeLeft(end-Date.now());if(end<=Date.now())countdown.textContent='Preparation period ended · match deadline applies.'};update();const timer=setInterval(()=>{update();if(end<=Date.now())clearInterval(timer)},1000)}
+  if(match.result_deadline_at&&match.status==='scheduled')card.append(el('p','Match deadline: '+new Date(match.result_deadline_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Algiers'})+' · Algeria time','fixture-meta'));
+  if(report)card.append(el('p','Your screenshot was submitted '+new Date(report.submitted_at).toLocaleString()+' and is awaiting administrator review.','fixture-meta'));
+  if(user&&match.status==='scheduled'&&p1&&p2&&(match.player_1===user.id||match.player_2===user.id)){
+   const form=el('form',undefined,'fixture-form'),s1=el('input'),s2=el('input'),file=el('input');s1.type=s2.type='number';s1.min=s2.min='0';s1.max=s2.max='99';s1.required=s2.required=true;s1.placeholder='Player 1 score';s2.placeholder='Player 2 score';file.type='file';file.accept='image/png,image/jpeg,image/webp';file.required=true;
+   const l1=el('label','Score · '+p1.display_name),l2=el('label','Score · '+p2.display_name),lf=el('label','Match screenshot');l1.append(s1);l2.append(s2);lf.className='wide';lf.append(file);const submit=el('button','Submit screenshot and score','btn');submit.type='submit';const actions=el('div',undefined,'wide');actions.append(submit);form.append(l1,l2,lf,actions);
+   form.addEventListener('submit',async e=>{e.preventDefault();const a=Number(s1.value),b=Number(s2.value),mine=match.player_1===user.id?a:b,theirs=match.player_1===user.id?b:a;if(mine<=theirs){say('Only the winner submits the match result. If there is a problem, contact the administrator.',true);return}const image=file.files?.[0];if(!image||!['image/jpeg','image/png','image/webp'].includes(image.type)||image.size>10*1024*1024){say('Choose a JPG, PNG or WebP screenshot under 10 MB.',true);return}submit.disabled=true;try{const ext=image.type==='image/png'?'png':image.type==='image/webp'?'webp':'jpg';const path=match.id+'/'+user.id+'/'+crypto.randomUUID()+'.'+ext;const {error:uploadError}=await db.storage.from('arena-match-evidence').upload(path,image,{contentType:image.type,upsert:false});if(uploadError)throw uploadError;const {error:reportError}=await db.from('match_reports').insert({match_id:match.id,submitted_by:user.id,proposed_score_1:a,proposed_score_2:b,screenshot_path:path});if(reportError){await db.storage.from('arena-match-evidence').remove([path]);throw reportError}say('Screenshot submitted. The fixture countdown is now paused while the result is reviewed.');location.reload()}catch(err){say(err.message||'Could not submit match evidence.',true);submit.disabled=false}});
+   card.append(form);
+  }
+  host.append(card);
+ }
+}catch(e){say(e.message||'Could not load fixtures.',true);$('fixtures').textContent='Fixtures are temporarily unavailable.'}
+})();
+</script></body></html>
