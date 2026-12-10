@@ -180,8 +180,10 @@ begin
     raise exception using errcode='23514',message='Tournament not found.';
   end if;
 
-  if tg_op='UPDATE' and old.status in ('registered','active') then
-    return new;
+  if tg_op='UPDATE' then
+    if old.status in ('registered','active') then
+      return new;
+    end if;
   end if;
 
   if current_status<>'registration_open' then
@@ -990,12 +992,15 @@ begin
     values(p_tournament_id,semi_ids[1],semi_ids[2],'final',1,'scheduled');
   end if;
 
-  if exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='final' and status='confirmed' and winner_player_id is not null) then
+  if exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='final'
+            and status='confirmed' and coalesce(winner_player_id,winner_player_id_archived) is not null) then
     update public.tournaments t
-    set status='completed',champion_player_id=m.winner_player_id,champion_player_id_archived=m.winner_player_id_archived,completed_at=coalesce(t.completed_at,now())
+    set status='completed',champion_player_id=m.winner_player_id,
+        champion_player_id_archived=m.winner_player_id_archived,
+        completed_at=coalesce(t.completed_at,now())
     from public.matches m
     where t.id=p_tournament_id and m.tournament_id=t.id and m.stage='final'
-      and m.status='confirmed' and m.winner_player_id is not null;
+      and m.status='confirmed' and coalesce(m.winner_player_id,m.winner_player_id_archived) is not null;
   end if;
 end;
 $$;
