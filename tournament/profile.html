@@ -42,6 +42,29 @@
 .tactical-summary-item strong{display:block;margin-top:3px;font-size:13px}
 .tactical-roster:empty{display:none}
 @media(max-width:760px){.tactical-details .tactical-settings{grid-template-columns:1fr}.tactical-readonly-summary{grid-template-columns:1fr}}
+
+/* Profile presentation refinements */
+.profile-hero{box-shadow:0 14px 38px #0003}
+.profile-stat{min-width:0;background:linear-gradient(145deg,#15233b,#10192b)}
+.profile-stat strong{font-size:clamp(23px,3vw,29px);font-variant-numeric:tabular-nums}
+.profile-section{background:linear-gradient(145deg,#121d31,#101827);box-shadow:0 10px 28px #0002}
+.profile-section h2{margin-bottom:13px}
+.profile-actions .btn,.tactical-actions .btn{min-height:44px}
+.friend-row{flex-wrap:wrap}
+@media(max-width:650px){
+ .profile-hero{padding:20px}
+ .profile-grid{gap:9px}
+ .profile-stat{padding:13px}
+ .profile-stat span{font-size:10px;letter-spacing:.02em}
+ .profile-section{padding:15px}
+ .tactical-title{font-size:23px}
+ .tactical-dot{width:34px;height:34px;font-size:9px}
+ .tactical-help{line-height:1.5}
+ .profile-actions{gap:8px}
+ .profile-actions .btn{flex:1 1 auto}
+ .friend-row{align-items:flex-start}
+}
+@media(max-width:390px){.profile-stat strong{font-size:22px}.tactical-pitch-column{width:100%}}
 </style></head><body>
 <header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="community.html">Players</a><a href="friends.html">Friends</a><a href="rules.html">Rules</a><a class="back" href="../">Back to Shop</a></nav></div></header>
 <main class="wrap app-main"><div class="profile-shell"><div class="profile-layout"><div class="profile-main"><section class="profile-hero" id="hero"><span class="eyebrow">ARENA PLAYER PROFILE</span><h1 class="profile-name" id="player-name">Loading player…</h1><span id="owner-badge" class="site-owner-badge" hidden>✓ SITE OWNER</span><p class="profile-sub" id="player-sub"></p><div id="champion"></div><div class="profile-actions" id="social-actions"></div></section><div class="profile-grid" id="stats"></div><section class="profile-section" id="football-identity">
