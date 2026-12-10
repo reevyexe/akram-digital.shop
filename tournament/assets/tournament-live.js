@@ -41,6 +41,7 @@
       ? 'START DATE · ' + new Date(event.scheduled_start_at).toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' }) + ' · ALGERIA TIME'
       : 'START DATE · ANNOUNCED WHEN 16 PLAYERS CONFIRM';
     if (event.scheduled_start_at) { document.documentElement.dataset.eventDate = event.scheduled_start_at; } else { document.documentElement.dataset.eventDate = ''; }
+    window.dispatchEvent(new Event('arena:event-date-updated'));
     window.dispatchEvent(new Event('arena-start-updated'));
     registerLinks.forEach((link) => {
       if (open) {
