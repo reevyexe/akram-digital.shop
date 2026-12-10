@@ -572,11 +572,11 @@ group by p.id,p.display_name;
 create or replace view public.arena_player_directory
 with (security_invoker = false)
 as
-select p.id,p.display_name,p.club_id,c.name as base_team_name,p.instagram_url,p.availability_status,false as is_archived
+select p.id,p.tournament_id,p.group_id,p.display_name,p.status,p.club_id,c.name as base_team_name,p.instagram_url,p.availability_status,false as is_archived
 from public.players p
 left join public.clubs c on c.id=p.club_id
 union all
-select a.id,a.display_name,null::uuid,a.base_team_name,null::text,'unavailable'::text,true
+select a.id,a.tournament_id,a.group_id,a.display_name,a.status,null::uuid,a.base_team_name,null::text,'unavailable'::text,true
 from public.archived_players a;
 grant select on public.arena_player_directory to anon,authenticated;
 
@@ -831,13 +831,13 @@ begin
     for group_index in 1..4 loop
       select count(*) into group_size
       from public.arena_group_standings
-      where tournament_id=p_tournament_id and group_name=group_names[group_index];
+      where tournament_id=p_tournament_id and group_name=group_names[group_index] and status in ('registered','active','waitlisted');
 
       select count(*) into tie_count
       from (
         select rank() over(order by points desc,goal_difference desc,goals_for desc) as qualification_rank
         from public.arena_group_standings
-        where tournament_id=p_tournament_id and group_name=group_names[group_index]
+        where tournament_id=p_tournament_id and group_name=group_names[group_index] and status in ('registered','active','waitlisted')
       ) ranked
       where qualification_rank <= 2;
 
@@ -853,7 +853,7 @@ begin
 
       select player_id into first_id
       from public.arena_group_standings
-      where tournament_id=p_tournament_id and group_name=group_names[group_index]
+      where tournament_id=p_tournament_id and group_name=group_names[group_index] and status in ('registered','active','waitlisted')
       order by points desc,goal_difference desc,goals_for desc,player_id
       limit 1;
 
@@ -883,7 +883,7 @@ begin
   where tournament_id=p_tournament_id and stage='quarter_final';
   if stage_count=4 and all_confirmed
      and not exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='semi_final') then
-    select array_agg(winner_player_id order by match_number) into qf_ids
+    select array_agg(coalesce(winner_player_id,winner_player_id_archived) order by match_number) into qf_ids
     from public.matches where tournament_id=p_tournament_id and stage='quarter_final';
     insert into public.matches(tournament_id,player_1,player_2,stage,match_number,status)
     values(p_tournament_id,qf_ids[1],qf_ids[2],'semi_final',1,'scheduled'),
@@ -896,7 +896,7 @@ begin
   where tournament_id=p_tournament_id and stage='semi_final';
   if stage_count=2 and all_confirmed
      and not exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='final') then
-    select array_agg(winner_player_id order by match_number) into semi_ids
+    select array_agg(coalesce(winner_player_id,winner_player_id_archived) order by match_number) into semi_ids
     from public.matches where tournament_id=p_tournament_id and stage='semi_final';
     insert into public.matches(tournament_id,player_1,player_2,stage,match_number,status)
     values(p_tournament_id,semi_ids[1],semi_ids[2],'final',1,'scheduled');
