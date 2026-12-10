@@ -106,6 +106,11 @@ Deno.serve(async (req: Request) => {
       if(report.status!=="pending"||match.status!=="reported")return jsonResponse({error:"This screenshot is no longer awaiting review."},409,origin);
       if(!isAdmin && report.submitted_by!==user.id && match.player_1!==user.id && match.player_2!==user.id)
         return jsonResponse({error:"You cannot review this fixture."},403,origin);
+      if(report.ai_processing_consent_version!=="2026-12-10-v1")return jsonResponse({error:"Recorded consent for AI screenshot review is required."},403,origin);
+      const consentAt=Date.parse(report.ai_processing_consent_at||"");
+      const submittedAt=Date.parse(report.submitted_at||"");
+      if(!Number.isFinite(consentAt)||!Number.isFinite(submittedAt)||consentAt>Date.now()+60_000||Math.abs(consentAt-submittedAt)>15*60_000)
+        return jsonResponse({error:"The AI screenshot-review consent record is invalid or expired."},403,origin);
       if(["clear","flagged","uncertain"].includes(report.ai_review_status))
         return jsonResponse({success:true,status:report.ai_review_status,administrator_approval_required:true,already_reviewed:true},200,origin);
       const key=Deno.env.get("OPENAI_API_KEY");
