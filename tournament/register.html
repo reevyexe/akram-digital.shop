@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Register | Reevyexe Arena</title><link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css"></head>
 <body><header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a class="back" href="../">Back to Shop</a></nav></div></header>
 <main class="wrap app-main"><section class="app-panel"><span class="eyebrow">JOIN THE COMPETITION</span><h1>Create your player account</h1>
-<p>After email verification, Arena creates your player profile. Your preferred club is a profile choice, not an exclusive team assignment.</p>
-<form id="register-form" class="app-form">
+<p>After email verification, Arena creates your player profile. Your preferred club is a profile choice, not an exclusive team assignment. You can browse the Reevyexe Player Database and set a featured card on your profile.</p>
+<p><a href="cards.html" style="color:var(--cyan)">Browse the Reevyexe Player Database ↗</a></p><form id="register-form" class="app-form">
 <label>Email address<input id="email" type="email" autocomplete="email" required maxlength="254"></label>
 <label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" required></label>
 <label>Player display name<input id="display-name" type="text" maxlength="40" minlength="2" required></label>
@@ -14,7 +14,7 @@
 <label>Card type<select id="card-type" required><option value="">Select card type</option><option>Epic</option><option>Big Time</option><option>Show Time</option><option>Highlight</option><option>Trending</option><option>Legendary</option><option>POTW</option><option>Featured</option><option>Other Special</option></select></label>
 <label>Overall rating (optional)<input id="favorite-overall" type="number" min="40" max="120" placeholder="e.g. 103"></label>
 <label>Card reference URL (optional)<input id="favorite-card-url" type="url" placeholder="https://…"></label>
-<p style="font-size:12px;color:var(--muted)">Check the exact edition and rating in the <a href="https://pesdb.net/efootball/players/" target="_blank" rel="noopener noreferrer" style="color:var(--cyan)">eFootball community player database ↗</a>. This is a community reference, not an official KONAMI integration.</p></div>
+<p style="font-size:12px;color:var(--muted)">You can select a published card from the Reevyexe Player Database after registration. This reference field is optional.</p></div>
 <div class="app-actions"><button class="btn" type="submit">Create account & profile</button><button class="btn secondary" type="button" id="signin-button">I already have an account</button><button class="btn secondary" type="button" id="resend-button">Resend verification email</button></div></form>
 <p id="register-status" class="app-status" role="status" aria-live="polite"></p><p class="muted">Registration is limited to 32 players. Email verification is required.</p><p><a href="profile.html" style="color:var(--cyan)">Already registered? Open your profile.</a></p></section></main>
 <footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="./">Arena homepage</a></footer>
