@@ -12,7 +12,7 @@ AS $$
 DECLARE
  r public.moderation_reports%ROWTYPE;
  target_id uuid;
- warning_count smallint;
+ v_warning_count smallint;
  reason_text text:=left(coalesce(p_reason,'Administrator moderation decision'),500);
  now_at timestamptz:=clock_timestamp();
 BEGIN
@@ -77,7 +77,7 @@ BEGIN
    UPDATE public.players
    SET warning_count=least(warning_count::integer+1,32767)::smallint
    WHERE id=target_id AND status IN ('registered','active','waitlisted') AND NOT is_banned
-   RETURNING warning_count INTO warning_count;
+   RETURNING warning_count INTO v_warning_count;
    IF NOT FOUND THEN
     RETURN jsonb_build_object('success',false,'status',404,'message','The player is no longer eligible for a warning.');
    END IF;
@@ -107,7 +107,7 @@ BEGIN
  VALUES(p_admin_id,'moderation_'||p_decision,'moderation_report',r.id,
   jsonb_build_object('content_type',r.content_type,'content_id',r.content_id,'target_id',target_id,'reason',reason_text));
 
- RETURN jsonb_build_object('success',true,'target_id',target_id,'warning_count',warning_count);
+ RETURN jsonb_build_object('success',true,'target_id',target_id,'warning_count',v_warning_count);
 END;
 $$;
 
