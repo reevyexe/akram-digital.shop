@@ -129,7 +129,7 @@ Deno.serve(async (req: Request) => {
     const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
     if (deleteError) {
       console.error("manage-player-account delete rejected", {
-        stage, code: deleteError.code, message: deleteError.message,
+        stage, code: deleteError.code ?? "unknown",
       });
       return respond({
         error: "The account could not be fully removed. Related records may need review before deletion.",
