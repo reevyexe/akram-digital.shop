@@ -1,5 +1,5 @@
 // Countdown to the scheduled tournament start. The published timestamp is an absolute instant.
-(() => {
+window.refreshArenaCountdown = () => {
   const target = document.documentElement.dataset.eventDate;
   const out = document.getElementById('countdown');
   if (!out) return;
@@ -36,5 +36,8 @@
     }));
   };
   tick();
-  window.setInterval(tick,1000);
-})();
+  if (window.arenaCountdownInterval) window.clearInterval(window.arenaCountdownInterval);
+  window.arenaCountdownInterval = window.setInterval(tick,1000);
+};
+window.refreshArenaCountdown();
+window.addEventListener('arena-start-updated',window.refreshArenaCountdown);
