@@ -150,6 +150,7 @@ Deno.serve(async (req: Request) => {
 
     if (!deletingSomeoneElse) {
       stage = "revoke_self_sessions";
+      // The server verifier has no browser storage; revoke directly with the verified JWT.
       const { error: revokeError } = await admin.auth.admin.signOut(token, "global");
       if (revokeError) {
         console.error("manage-player-account session revocation failed", {
