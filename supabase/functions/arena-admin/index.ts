@@ -2,6 +2,15 @@ import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requi
 
 type Json = Record<string, unknown>;
 
+function errorMeta(error: unknown) {
+  return {
+    error_name: error instanceof Error ? error.name : "UnknownError",
+    error_code: error && typeof error === "object" && "code" in error
+      ? String((error as { code?: unknown }).code ?? "unknown")
+      : "unknown"
+  };
+}
+
 const corsError = (message: string, status: number, origin: string | null) =>
   jsonResponse({ error: message }, status, origin);
 
@@ -53,14 +62,12 @@ async function sendFixtureEmail(admin: any, playerIds: string[], fixture: any) {
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   let action = "unknown";
-  let callerId: string | null = null;
   const options = handleOptions(req);
   if (options) return options;
   if (req.method !== "POST") return corsError("Method not allowed.",405,origin);
 
   try {
     const user = await requireVerifiedUser(req);
-    callerId = user.id;
     await enforceRateLimit(user.id,"arena-admin",60,60);
     const body = await req.json().catch(()=>({}));
     action = typeof body.action === "string" ? body.action : "";
@@ -140,7 +147,7 @@ Deno.serve(async (req: Request) => {
       const fixture=published.fixture;
       let emailSent=false;
       try { emailSent=await sendFixtureEmail(admin,[fixture.player_1,fixture.player_2],fixture); }
-      catch(emailError) { console.error("fixture email delivery failed",{message:safeError(emailError)}); }
+      catch(emailError) { console.error("fixture email delivery failed",errorMeta(emailError)); }
       return jsonResponse({success:true,fixture,email_sent:emailSent},200,origin);
     }
 
@@ -210,7 +217,7 @@ Deno.serve(async (req: Request) => {
         if(authBanApplied&&!priorDbBan&&!priorAuthBanActive&&targetId){
           const {error:rollbackError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"none"});
           if(rollbackError){
-            console.error("moderation auth-ban compensation failed",{report_id:reportId});
+            console.error("moderation auth-ban compensation failed");
             throw new Error("The moderation database transition failed and account-ban rollback needs administrator review.");
           }
         }
@@ -276,7 +283,7 @@ Deno.serve(async (req: Request) => {
         if(authBanApplied&&!priorAuthBanActive){
           const {error:rollbackError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"none"});
           if(rollbackError){
-            console.error("player-action auth-ban compensation failed",{target_id:targetId});
+            console.error("player-action auth-ban compensation failed");
             throw new Error("The player-action database transition failed and account-ban rollback needs administrator review.");
           }
         }
@@ -326,9 +333,8 @@ Deno.serve(async (req: Request) => {
       : 500;
     console.error("arena-admin request failed", {
       action,
-      caller_id: callerId,
       status,
-      message: message.slice(0, 500)
+      ...errorMeta(error)
     });
     return corsError(status === 500 ? "An internal server error occurred. Please try again." : message, status, origin);
   }
