@@ -1,6 +1,10 @@
 name: Build 10k Reevyexe fact cards
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-fact-cards.yml"
+      - "tournament/catalogue/build_fact_cards.py"
 permissions:
   contents: write
 jobs:
