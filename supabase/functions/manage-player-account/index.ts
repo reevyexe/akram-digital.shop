@@ -62,6 +62,10 @@ Deno.serve(async (req: Request) => {
       ? body.confirm_display_name.trim()
       : "";
 
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId)) {
+      return respond({ error: "Choose a valid player account." }, 400, origin);
+    }
+
     stage = "create_admin_client";
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -78,9 +82,6 @@ Deno.serve(async (req: Request) => {
     const { data: target, error: targetError } = await admin
       .from("players").select("id,display_name").eq("id", targetId).maybeSingle();
     if (targetError) throw targetError;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId)) {
-      return respond({ error: "Choose a valid player account." }, 400, origin);
-    }
     if (!target) return respond({ error: "That player profile no longer exists." }, 404, origin);
     if (!confirmation || confirmation !== target.display_name) {
       return respond({ error: "Type the player's exact display name to confirm deletion." }, 400, origin);
