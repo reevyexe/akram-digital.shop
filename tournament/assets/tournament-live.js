@@ -13,7 +13,7 @@
   try {
     const { data: event, error: eventError } = await db
       .from('tournaments')
-      .select('id,name,status,max_players,starts_on')
+      .select('id,name,status,max_players,scheduled_start_at')
       .neq('status', 'draft')
       .order('created_at', { ascending: true })
       .limit(1)
@@ -37,10 +37,10 @@
     const open = event.status === 'registration_open' && !full;
     if (format) format.textContent = capacity + '-player entry';
     setStatus(open ? 'Open · ' + joined + ' / ' + capacity : full ? 'Full · ' + joined + ' / ' + capacity : 'Registration closed');
-    if (notice) notice.textContent = event.starts_on
-      ? 'START DATE · ' + new Date(event.starts_on + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) + ' · TIME TBA'
-      : 'START DATE · TO BE ANNOUNCED';
-    if (event.starts_on) document.documentElement.dataset.eventDate = event.starts_on;
+    if (notice) notice.textContent = event.scheduled_start_at
+      ? 'START DATE · ' + new Date(event.scheduled_start_at).toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' }) + ' · ALGERIA TIME'
+      : 'START DATE · ANNOUNCED WHEN 16 PLAYERS CONFIRM';
+    if (event.scheduled_start_at) { document.documentElement.dataset.eventDate = event.scheduled_start_at; } else { document.documentElement.dataset.eventDate = ''; }
     registerLinks.forEach((link) => {
       if (open) {
         link.removeAttribute('aria-disabled');
