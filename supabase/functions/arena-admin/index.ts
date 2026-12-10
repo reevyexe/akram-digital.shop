@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
         admin.from("matches").select("id,tournament_id,group_id,player_1,player_2,player_1_archived_id,player_2_archived_id,score_1,score_2,status,stage,match_number,scheduled_at,preparation_started_at,result_deadline_at,screenshot_submitted_at,next_fixture_due_at,winner_player_id,winner_player_id_archived,is_surrender,no_show_resolution").order("created_at"),
         admin.from("match_reports").select("id,match_id,submitted_by,proposed_score_1,proposed_score_2,notes,status,reviewed_by,created_at,reviewed_at,submitted_at,screenshot_path,ai_review_status,ai_review_notes").eq("status","pending").order("created_at"),
         admin.from("admin_inbox").select("*").in("status",["open","in_review"]).order("created_at",{ascending:false}).limit(100),
-        admin.from("moderation_reports").select("*").in("ai_status",["pending","reviewed"]).order("created_at",{ascending:false}).limit(100),
+        admin.from("moderation_reports").select("*").in("ai_status",["pending","reviewed","actioned"]).order("created_at",{ascending:false}).limit(100),
         admin.from("official_announcements").select("*").order("created_at",{ascending:false}).limit(50),
         admin.from("arena_newsletters").select("*").order("created_at",{ascending:false}).limit(50),
         admin.from("community_polls").select("*").eq("is_official",true).order("created_at",{ascending:false}).limit(50),
