@@ -859,7 +859,7 @@ begin
 
       select player_id into second_id
       from public.arena_group_standings
-      where tournament_id=p_tournament_id and group_name=group_names[group_index]
+      where tournament_id=p_tournament_id and group_name=group_names[group_index] and status in ('registered','active','waitlisted')
       order by points desc,goal_difference desc,goals_for desc,player_id
       offset 1 limit 1;
 
@@ -877,7 +877,7 @@ begin
       (p_tournament_id,(qualifiers->'Group D'->>'first')::uuid,(qualifiers->'Group C'->>'second')::uuid,'quarter_final',4,'scheduled');
   end if;
 
-  select count(*),coalesce(bool_and(status='confirmed' and winner_player_id is not null),false)
+  select count(*),coalesce(bool_and(status='confirmed' and coalesce(winner_player_id,winner_player_id_archived) is not null),false)
     into stage_count,all_confirmed
   from public.matches
   where tournament_id=p_tournament_id and stage='quarter_final';
@@ -985,9 +985,9 @@ begin
       and m.preparation_started_at + interval '6 hours' <= now()
   loop
     insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
-    values
-      (fixture.player_1,'fixture_reminder','Fixture reminder','Your Arena fixture is waiting. Submit the match screenshot after the match.','/tournament/fixtures.html',fixture.id),
-      (fixture.player_2,'fixture_reminder','Fixture reminder','Your Arena fixture is waiting. Submit the match screenshot after the match.','/tournament/fixtures.html',fixture.id);
+    select participant_id,'fixture_reminder','Fixture reminder','Your Arena fixture is waiting. Submit the match screenshot after the match.','/tournament/fixtures.html',fixture.id
+    from (values(fixture.player_1),(fixture.player_2)) as participants(participant_id)
+    where participant_id is not null;
     update public.matches set reminder_sent_at = now() where id = fixture.id;
   end loop;
 
@@ -1014,13 +1014,13 @@ begin
       absent_player := case when present_player = fixture.player_1 then fixture.player_2 else fixture.player_1 end;
 
       update public.matches
-      set score_1 = case when present_player = player_1 then 3 else 0 end,
-          score_2 = case when present_player = player_2 then 3 else 0 end,
+      set score_1 = case when present_player = coalesce(player_1,player_1_archived_id) then 3 else 0 end,
+          score_2 = case when present_player = coalesce(player_2,player_2_archived_id) then 3 else 0 end,
           status = 'confirmed',
           confirmed_at = now(),
           winner_player_id = present_player,
           is_surrender = true,
-          no_show_resolution = case when absent_player = player_1 then 'player_1_surrender' else 'player_2_surrender' end,
+          no_show_resolution = case when present_player = coalesce(player_1,player_1_archived_id) then 'player_2_surrender' else 'player_1_surrender' end,
           no_show_checked_at = now(),
           next_fixture_due_at = now() + interval '12 hours'
       where id = fixture.id;
@@ -1034,9 +1034,12 @@ begin
       end if;
       perform private.record_player_inactivity(absent_player,fixture.id);
       insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
-      values
-        (present_player,'surrender_win','3–0 surrender win','Your opponent did not check in before the match deadline. The fixture was recorded as a 3–0 win.','/tournament/fixtures.html',fixture.id),
-        (absent_player,'surrender_loss','Fixture recorded as a surrender loss','You did not check in before the match deadline. The fixture was recorded as a 3–0 surrender loss.','/tournament/fixtures.html',fixture.id);
+      select participant_id,event_type,title,body,'/tournament/fixtures.html',fixture.id
+      from (values
+        (present_player,'surrender_win'::text,'3–0 surrender win'::text,'Your opponent did not check in before the match deadline. The fixture was recorded as a 3–0 win.'::text),
+        (absent_player,'surrender_loss'::text,'Fixture recorded as a surrender loss'::text,'You did not check in before the match deadline. The fixture was recorded as a 3–0 surrender loss.'::text)
+      ) as notifications(participant_id,event_type,title,body)
+      where participant_id is not null;
     elsif present_count = 0 then
       update public.matches
       set status = 'cancelled',no_show_resolution = 'both_absent',no_show_checked_at = now()
@@ -1086,6 +1089,7 @@ begin
     from public.matches m
     where m.tournament_id=tournament.id and m.status='scheduled'
       and m.preparation_started_at is null
+      and m.player_1 is not null and m.player_2 is not null
     order by case m.stage when 'group' then 1 when 'quarter_final' then 2 when 'semi_final' then 3 else 4 end,
              m.match_number nulls last,m.created_at
     limit 1
@@ -1098,9 +1102,9 @@ begin
       where id=next_fixture.id;
       update public.tournaments set status='in_progress' where id=tournament.id;
       insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
-      values
-        (next_fixture.player_1,'fixture_published','Your next Arena fixture is ready','Your 12-hour preparation period has started. Contact your opponent through the Instagram link on the fixture page.','/tournament/fixtures.html',next_fixture.id),
-        (next_fixture.player_2,'fixture_published','Your next Arena fixture is ready','Your 12-hour preparation period has started. Contact your opponent through the Instagram link on the fixture page.','/tournament/fixtures.html',next_fixture.id);
+      select participant_id,'fixture_published','Your next Arena fixture is ready','Your 12-hour preparation period has started. Contact your opponent through the Instagram link on the fixture page.','/tournament/fixtures.html',next_fixture.id
+      from (values(next_fixture.player_1),(next_fixture.player_2)) as participants(participant_id)
+      where participant_id is not null;
     end if;
   end loop;
 end;
