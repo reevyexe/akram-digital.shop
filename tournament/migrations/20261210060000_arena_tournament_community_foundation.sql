@@ -1,0 +1,509 @@
+-- Reevyexe Arena: additive tournament, player, notification and community foundation.
+-- Safe to apply alongside the existing Season 1 data; no historical rows are deleted.
+
+begin;
+
+alter table public.players
+  add column if not exists instagram_url text,
+  add column if not exists availability_status text not null default 'available',
+  add column if not exists rules_accepted_at timestamptz,
+  add column if not exists rules_version text,
+  add column if not exists warning_count smallint not null default 0,
+  add column if not exists inactive_match_count smallint not null default 0,
+  add column if not exists is_banned boolean not null default false,
+  add column if not exists banned_at timestamptz,
+  add column if not exists ban_reason text;
+
+alter table public.players
+  drop constraint if exists players_availability_status_check,
+  add constraint players_availability_status_check
+    check (availability_status in ('available','unavailable','busy')),
+  drop constraint if exists players_warning_count_check,
+  add constraint players_warning_count_check check (warning_count >= 0),
+  drop constraint if exists players_inactive_match_count_check,
+  add constraint players_inactive_match_count_check check (inactive_match_count >= 0),
+  drop constraint if exists players_instagram_url_check,
+  add constraint players_instagram_url_check
+    check (instagram_url is null or instagram_url ~* '^https://(www\.)?instagram\.com/[A-Za-z0-9._]+/?$');
+
+alter table public.tournaments
+  alter column max_players set default 16,
+  add column if not exists registration_closed_at timestamptz,
+  add column if not exists draw_at timestamptz,
+  add column if not exists scheduled_start_at timestamptz,
+  add column if not exists timezone text not null default 'Africa/Algiers',
+  add column if not exists rules_version text not null default 'arena-season-1-v1';
+
+-- Season 1 is the first 16-player tournament. Preserve registrations already made.
+update public.tournaments
+set max_players = 16
+where name = 'Reevyexe Arena — Season 1'
+  and status in ('draft','registration_open','registration_closed')
+  and (select count(*) from public.players p
+       where p.tournament_id = public.tournaments.id
+         and p.status in ('registered','active')) <= 16;
+
+alter table public.matches
+  add column if not exists stage text not null default 'group',
+  add column if not exists match_number integer,
+  add column if not exists preparation_started_at timestamptz,
+  add column if not exists result_deadline_at timestamptz,
+  add column if not exists screenshot_submitted_at timestamptz,
+  add column if not exists next_fixture_due_at timestamptz,
+  add column if not exists winner_player_id uuid references public.players(id) on delete set null,
+  add column if not exists is_surrender boolean not null default false,
+  add column if not exists no_show_resolution text;
+
+alter table public.matches
+  drop constraint if exists matches_stage_check,
+  add constraint matches_stage_check
+    check (stage in ('group','quarter_final','semi_final','final')),
+  drop constraint if exists matches_no_show_resolution_check,
+  add constraint matches_no_show_resolution_check
+    check (no_show_resolution is null or no_show_resolution in
+      ('player_1_surrender','player_2_surrender','both_absent','admin_decision'));
+
+alter table public.match_reports
+  add column if not exists screenshot_path text,
+  add column if not exists submitted_at timestamptz not null default now(),
+  add column if not exists ai_review_status text not null default 'not_configured',
+  add column if not exists ai_review_notes text;
+
+alter table public.match_reports
+  drop constraint if exists match_reports_ai_review_status_check,
+  add constraint match_reports_ai_review_status_check
+    check (ai_review_status in ('not_configured','pending','clear','uncertain','flagged'));
+
+-- Fact-card fields are retained for historical records but are no longer required at registration.
+alter table public.player_profiles
+  alter column favorite_player_name drop not null,
+  alter column favorite_card_type drop not null;
+
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to authenticated;
+
+create or replace function private.is_arena_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.tournament_admins a
+    where a.user_id = (select auth.uid())
+      and a.role in ('owner','admin')
+  );
+$$;
+
+create or replace function private.is_arena_staff()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.tournament_admins a
+    where a.user_id = (select auth.uid())
+      and a.role in ('owner','admin','referee')
+  );
+$$;
+
+revoke all on function private.is_arena_admin() from public;
+revoke all on function private.is_arena_staff() from public;
+grant execute on function private.is_arena_admin() to authenticated;
+grant execute on function private.is_arena_staff() to authenticated;
+
+-- Only public player fields are readable from the browser. Email and verification state remain private.
+revoke select on public.players from anon, authenticated;
+grant select (id,tournament_id,display_name,club_id,group_id,status,created_at,
+              instagram_url,availability_status) on public.players to anon, authenticated;
+revoke update on public.players from authenticated;
+grant update (display_name,club_id,instagram_url,availability_status)
+  on public.players to authenticated;
+
+create table if not exists public.match_result_audit (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid not null references public.matches(id) on delete cascade,
+  admin_user_id uuid not null references auth.users(id),
+  old_score_1 integer,
+  old_score_2 integer,
+  new_score_1 integer not null check (new_score_1 >= 0),
+  new_score_2 integer not null check (new_score_2 >= 0),
+  reason text not null check (char_length(btrim(reason)) between 3 and 1000),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.arena_notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  event_type text not null,
+  title text not null,
+  body text not null,
+  href text,
+  reference_id uuid,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists arena_notifications_user_created_idx
+  on public.arena_notifications(user_id,created_at desc);
+
+create table if not exists public.community_posts (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references public.players(id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 2000),
+  is_pinned boolean not null default false,
+  pinned_at timestamptz,
+  pinned_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists community_posts_created_idx on public.community_posts(created_at desc);
+
+create table if not exists public.community_replies (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.community_posts(id) on delete cascade,
+  author_id uuid not null references public.players(id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 1200),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists community_replies_post_created_idx
+  on public.community_replies(post_id,created_at);
+
+create table if not exists public.community_polls (
+  id uuid primary key default gen_random_uuid(),
+  created_by uuid not null references public.players(id) on delete cascade,
+  question text not null check (char_length(btrim(question)) between 5 and 240),
+  is_official boolean not null default false,
+  is_closed boolean not null default false,
+  closes_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.community_poll_options (
+  id uuid primary key default gen_random_uuid(),
+  poll_id uuid not null references public.community_polls(id) on delete cascade,
+  option_text text not null check (char_length(btrim(option_text)) between 1 and 120),
+  sort_order smallint not null default 0,
+  unique (poll_id,sort_order)
+);
+
+create table if not exists public.community_poll_votes (
+  id uuid primary key default gen_random_uuid(),
+  poll_id uuid not null references public.community_polls(id) on delete cascade,
+  option_id uuid not null references public.community_poll_options(id) on delete cascade,
+  voter_id uuid not null references public.players(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (poll_id,voter_id)
+);
+
+create table if not exists public.official_announcements (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references auth.users(id),
+  title text not null check (char_length(btrim(title)) between 3 and 180),
+  body text not null check (char_length(btrim(body)) between 1 and 8000),
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.arena_newsletters (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references auth.users(id),
+  title text not null check (char_length(btrim(title)) between 3 and 180),
+  body text not null check (char_length(btrim(body)) between 1 and 12000),
+  published_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.moderation_reports (
+  id uuid primary key default gen_random_uuid(),
+  content_type text not null check (content_type in ('post','reply','poll')),
+  content_id uuid not null,
+  reported_by uuid references auth.users(id) on delete set null,
+  reason text not null,
+  ai_status text not null default 'pending'
+    check (ai_status in ('pending','reviewed','dismissed','actioned','not_configured')),
+  ai_summary text,
+  admin_decision text,
+  reviewed_by uuid references auth.users(id),
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.admin_inbox (
+  id uuid primary key default gen_random_uuid(),
+  category text not null check (category in
+    ('screenshot_review','moderation','inactivity','dispute','system')),
+  title text not null,
+  body text not null,
+  reference_id uuid,
+  status text not null default 'open' check (status in ('open','in_review','resolved','dismissed')),
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  resolved_by uuid references auth.users(id)
+);
+create index if not exists admin_inbox_open_idx on public.admin_inbox(status,created_at desc);
+
+alter table public.match_result_audit enable row level security;
+alter table public.arena_notifications enable row level security;
+alter table public.community_posts enable row level security;
+alter table public.community_replies enable row level security;
+alter table public.community_polls enable row level security;
+alter table public.community_poll_options enable row level security;
+alter table public.community_poll_votes enable row level security;
+alter table public.official_announcements enable row level security;
+alter table public.arena_newsletters enable row level security;
+alter table public.moderation_reports enable row level security;
+alter table public.admin_inbox enable row level security;
+
+-- Result history and notifications are private to the relevant staff/player.
+drop policy if exists "staff can read result audit" on public.match_result_audit;
+create policy "staff can read result audit" on public.match_result_audit
+  for select to authenticated using (private.is_arena_staff());
+drop policy if exists "staff can insert result audit" on public.match_result_audit;
+create policy "staff can insert result audit" on public.match_result_audit
+  for insert to authenticated with check (private.is_arena_staff() and admin_user_id = (select auth.uid()));
+
+drop policy if exists "players read own arena notifications" on public.arena_notifications;
+create policy "players read own arena notifications" on public.arena_notifications
+  for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists "players mark own notifications read" on public.arena_notifications;
+create policy "players mark own notifications read" on public.arena_notifications
+  for update to authenticated using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+-- One simple public community feed.
+drop policy if exists "public can read community posts" on public.community_posts;
+create policy "public can read community posts" on public.community_posts
+  for select to anon,authenticated using (true);
+drop policy if exists "members can create community posts" on public.community_posts;
+create policy "members can create community posts" on public.community_posts
+  for insert to authenticated with check (
+    author_id = (select auth.uid())
+    and not exists (select 1 from public.players p where p.id = author_id and p.is_banned)
+  );
+drop policy if exists "authors and admins can edit community posts" on public.community_posts;
+create policy "authors and admins can edit community posts" on public.community_posts
+  for update to authenticated using (author_id = (select auth.uid()) or private.is_arena_admin())
+  with check (author_id = (select auth.uid()) or private.is_arena_admin());
+drop policy if exists "authors and admins can delete community posts" on public.community_posts;
+create policy "authors and admins can delete community posts" on public.community_posts
+  for delete to authenticated using (author_id = (select auth.uid()) or private.is_arena_admin());
+
+drop policy if exists "public can read community replies" on public.community_replies;
+create policy "public can read community replies" on public.community_replies
+  for select to anon,authenticated using (true);
+drop policy if exists "members can create community replies" on public.community_replies;
+create policy "members can create community replies" on public.community_replies
+  for insert to authenticated with check (
+    author_id = (select auth.uid())
+    and not exists (select 1 from public.players p where p.id = author_id and p.is_banned)
+  );
+drop policy if exists "authors and admins can edit community replies" on public.community_replies;
+create policy "authors and admins can edit community replies" on public.community_replies
+  for update to authenticated using (author_id = (select auth.uid()) or private.is_arena_admin())
+  with check (author_id = (select auth.uid()) or private.is_arena_admin());
+drop policy if exists "authors and admins can delete community replies" on public.community_replies;
+create policy "authors and admins can delete community replies" on public.community_replies
+  for delete to authenticated using (author_id = (select auth.uid()) or private.is_arena_admin());
+
+drop policy if exists "public can read community polls" on public.community_polls;
+create policy "public can read community polls" on public.community_polls
+  for select to anon,authenticated using (not is_official or published_at is not null or private.is_arena_admin());
+drop policy if exists "members can create community polls" on public.community_polls;
+create policy "members can create community polls" on public.community_polls
+  for insert to authenticated with check (
+    created_by = (select auth.uid()) and is_official = false
+    and not exists (select 1 from public.players p where p.id = created_by and p.is_banned)
+  );
+drop policy if exists "poll owners and admins can update polls" on public.community_polls;
+create policy "poll owners and admins can update polls" on public.community_polls
+  for update to authenticated using (created_by = (select auth.uid()) or private.is_arena_admin())
+  with check (created_by = (select auth.uid()) or private.is_arena_admin());
+drop policy if exists "poll owners and admins can delete polls" on public.community_polls;
+create policy "poll owners and admins can delete polls" on public.community_polls
+  for delete to authenticated using (created_by = (select auth.uid()) or private.is_arena_admin());
+
+drop policy if exists "public can read poll options" on public.community_poll_options;
+create policy "public can read poll options" on public.community_poll_options
+  for select to anon,authenticated using (true);
+drop policy if exists "poll owners and admins manage options" on public.community_poll_options;
+create policy "poll owners and admins manage options" on public.community_poll_options
+  for all to authenticated using (
+    private.is_arena_admin() or exists (
+      select 1 from public.community_polls p
+      where p.id = poll_id and p.created_by = (select auth.uid()) and not p.is_official
+    )
+  ) with check (
+    private.is_arena_admin() or exists (
+      select 1 from public.community_polls p
+      where p.id = poll_id and p.created_by = (select auth.uid()) and not p.is_official
+    )
+  );
+
+drop policy if exists "public can see poll vote totals" on public.community_poll_votes;
+create policy "public can see poll vote totals" on public.community_poll_votes
+  for select to anon,authenticated using (true);
+drop policy if exists "members can vote once per poll" on public.community_poll_votes;
+create policy "members can vote once per poll" on public.community_poll_votes
+  for insert to authenticated with check (
+    voter_id = (select auth.uid())
+    and exists (
+      select 1 from public.community_polls p
+      where p.id = poll_id and not p.is_closed
+        and (p.closes_at is null or p.closes_at > now())
+    )
+    and exists (
+      select 1 from public.community_poll_options o
+      where o.id = option_id and o.poll_id = community_poll_votes.poll_id
+    )
+  );
+
+-- Official content is read-only to the public and writable only by administrators.
+drop policy if exists "public can read published announcements" on public.official_announcements;
+create policy "public can read published announcements" on public.official_announcements
+  for select to anon,authenticated using (published_at is not null or private.is_arena_admin());
+drop policy if exists "admins manage announcements" on public.official_announcements;
+create policy "admins manage announcements" on public.official_announcements
+  for all to authenticated using (private.is_arena_admin())
+  with check (private.is_arena_admin() and author_id = (select auth.uid()));
+
+drop policy if exists "public can read published newsletters" on public.arena_newsletters;
+create policy "public can read published newsletters" on public.arena_newsletters
+  for select to anon,authenticated using (published_at is not null or private.is_arena_admin());
+drop policy if exists "admins manage newsletters" on public.arena_newsletters;
+create policy "admins manage newsletters" on public.arena_newsletters
+  for all to authenticated using (private.is_arena_admin())
+  with check (private.is_arena_admin() and author_id = (select auth.uid()));
+
+drop policy if exists "admins read moderation reports" on public.moderation_reports;
+create policy "admins read moderation reports" on public.moderation_reports
+  for select to authenticated using (private.is_arena_admin());
+drop policy if exists "members can report community content" on public.moderation_reports;
+create policy "members can report community content" on public.moderation_reports
+  for insert to authenticated with check (reported_by = (select auth.uid()));
+drop policy if exists "admins manage moderation reports" on public.moderation_reports;
+create policy "admins manage moderation reports" on public.moderation_reports
+  for update to authenticated using (private.is_arena_admin())
+  with check (private.is_arena_admin());
+
+drop policy if exists "admins manage inbox" on public.admin_inbox;
+create policy "admins manage inbox" on public.admin_inbox
+  for all to authenticated using (private.is_arena_admin())
+  with check (private.is_arena_admin());
+
+-- Explicit grants; RLS remains the row-level security boundary.
+grant select,insert,update,delete on public.community_posts to authenticated;
+grant select on public.community_posts to anon;
+grant select,insert,update,delete on public.community_replies to authenticated;
+grant select on public.community_replies to anon;
+grant select,insert,update,delete on public.community_polls to authenticated;
+grant select on public.community_polls to anon;
+grant select,insert,update,delete on public.community_poll_options to authenticated;
+grant select on public.community_poll_options to anon;
+grant select,insert on public.community_poll_votes to authenticated;
+grant select on public.community_poll_votes to anon;
+grant select,insert,update,delete on public.official_announcements to authenticated;
+grant select on public.official_announcements to anon;
+grant select,insert,update,delete on public.arena_newsletters to authenticated;
+grant select on public.arena_newsletters to anon;
+grant select,insert on public.moderation_reports to authenticated;
+grant update on public.moderation_reports to authenticated;
+grant select,insert,update,delete on public.admin_inbox to authenticated;
+grant select,insert on public.match_result_audit to authenticated;
+grant select,update on public.arena_notifications to authenticated;
+
+-- Derive career totals from confirmed matches; no manually maintained duplicate counters.
+create or replace view public.player_tournament_stats
+with (security_invoker = true)
+as
+with appearances as (
+  select m.player_1 as player_id, m.tournament_id, m.score_1 as gf, m.score_2 as ga
+  from public.matches m where m.status = 'confirmed' and m.player_1 is not null and m.player_2 is not null
+  union all
+  select m.player_2 as player_id, m.tournament_id, m.score_2 as gf, m.score_1 as ga
+  from public.matches m where m.status = 'confirmed' and m.player_1 is not null and m.player_2 is not null
+)
+select p.id as player_id, p.display_name,
+       count(a.player_id)::integer as matches_played,
+       count(*) filter (where a.gf > a.ga)::integer as wins,
+       count(*) filter (where a.gf = a.ga)::integer as draws,
+       count(*) filter (where a.gf < a.ga)::integer as losses,
+       coalesce(sum(a.gf),0)::integer as goals_scored,
+       coalesce(sum(a.ga),0)::integer as goals_conceded,
+       (coalesce(sum(a.gf),0)-coalesce(sum(a.ga),0))::integer as goal_difference
+from public.players p
+left join appearances a on a.player_id = p.id
+where p.status in ('registered','active','waitlisted')
+group by p.id,p.display_name;
+
+grant select on public.player_tournament_stats to anon,authenticated;
+
+create or replace view public.arena_leaderboards
+with (security_invoker = true)
+as
+select s.*,
+       rank() over (order by goals_scored desc, matches_played asc, player_id) as goals_rank,
+       rank() over (order by goals_conceded asc, matches_played desc, player_id) as defence_rank,
+       rank() over (order by wins desc, goal_difference desc, player_id) as wins_rank,
+       rank() over (order by losses desc, matches_played desc, player_id) as losses_rank
+from public.player_tournament_stats s;
+
+grant select on public.arena_leaderboards to anon,authenticated;
+
+-- Close registration as soon as the configured capacity is reached.
+create or replace function private.close_registration_when_full()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  capacity integer;
+  current_status text;
+  registered_count integer;
+begin
+  if new.status not in ('registered','active') then
+    return new;
+  end if;
+
+  select t.max_players,t.status into capacity,current_status
+  from public.tournaments t
+  where t.id = new.tournament_id
+  for update;
+
+  if capacity is null or current_status <> 'registration_open' then
+    return new;
+  end if;
+
+  select count(*) into registered_count
+  from public.players p
+  where p.tournament_id = new.tournament_id
+    and p.status in ('registered','active');
+
+  if registered_count >= capacity then
+    update public.tournaments
+    set status = 'registration_closed',
+        registration_closed_at = coalesce(registration_closed_at,now())
+    where id = new.tournament_id and status = 'registration_open';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function private.close_registration_when_full() from public;
+
+drop trigger if exists players_close_registration_when_full on public.players;
+create trigger players_close_registration_when_full
+after insert or update of status on public.players
+for each row execute function private.close_registration_when_full();
+
+commit;
