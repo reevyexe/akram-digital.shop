@@ -5,6 +5,21 @@
   const navShell = document.querySelector(".nav");
   if (!nav || !navShell) return;
 
+  const primaryLinks = [
+    ["fixtures.html", "Fixtures"],
+    ["hub.html", "Arena Hub"],
+    ["official.html", "Official"]
+  ];
+  const backLink = nav.querySelector("a.back");
+  for (const [href, label] of primaryLinks) {
+    if (!nav.querySelector('a[href="' + href + '"]')) {
+      const link = document.createElement("a");
+      link.href = href;
+      link.textContent = label;
+      nav.insertBefore(link, backLink || null);
+    }
+  }
+
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "nav-toggle";
@@ -46,7 +61,7 @@
     button.textContent = "Log out";
     button.setAttribute("data-arena-logout", "true");
     button.setAttribute("aria-label", "Log out of Reevyexe Arena");
-    button.style.cssText = "appearance:none;border:1px solid #41617f;border-radius:8px;background:#13243a;color:#d9efff;padding:8px 12px;min-height:40px;font:700 12px inherit;cursor:pointer";
+    button.style.cssText = "appearance:none;border:1px solid #41617f;border-radius:8px;background:#13243a;color:#d9efff;padding:8px 12px;min-height:40px;font:inherit;font-size:12px;font-weight:700;cursor:pointer";
     button.addEventListener("click", async () => {
       if (button.disabled) return;
       button.disabled = true;
