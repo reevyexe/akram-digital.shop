@@ -21,91 +21,6 @@ async function notifyPlayers(admin: any, ids: string[], eventType: string, title
   if (error) throw error;
 }
 
-async function advanceBracket(admin: any, tournamentId: string) {
-  const { data: matches, error } = await admin.from("matches")
-    .select("id,stage,match_number,status,winner_player_id,winner_player_id_archived,player_1,player_2,player_1_archived_id,player_2_archived_id,group_id")
-    .eq("tournament_id", tournamentId);
-  if (error) throw error;
-  const all = matches || [];
-  const hasStage = (stage: string) => all.filter((m: any) => m.stage === stage);
-  const addMatches = async (stage: string, pairs: Array<[string,string]>) => {
-    if (!pairs.length) return;
-    const ids=[...new Set(pairs.flat())];
-    const {data:activePlayers,error:activeError}=await admin.from("players").select("id").in("id",ids);
-    if(activeError)throw activeError;
-    const activeSet=new Set((activePlayers||[]).map((p:any)=>p.id));
-    const rows = pairs.map(([p1,p2],i) => ({
-      tournament_id: tournamentId,
-      player_1: activeSet.has(p1)?p1:null, player_2: activeSet.has(p2)?p2:null,
-      player_1_archived_id: activeSet.has(p1)?null:p1, player_2_archived_id: activeSet.has(p2)?null:p2,
-      stage, match_number: i + 1, status: "scheduled"
-    }));
-    const { error: insertError } = await admin.from("matches").insert(rows);
-    if (insertError) throw insertError;
-    return rows.length;
-  };
-
-  const groups = hasStage("group");
-  if (groups.length === 24 && groups.every((m: any) => m.status === "confirmed") && hasStage("quarter_final").length === 0) {
-    const { data: standings, error: standingsError } = await admin.from("arena_group_standings")
-      .select("group_name,player_id,display_name,status,points,goal_difference,goals_for")
-      .eq("tournament_id", tournamentId);
-    if (standingsError) throw standingsError;
-    const byGroup = new Map<string, any[]>();
-    for (const row of standings || []) {
-      if(!["registered","active","waitlisted"].includes(row.status))continue;
-      const list = byGroup.get(row.group_name) || [];
-      list.push(row); byGroup.set(row.group_name,list);
-    }
-    const qualifiers: Record<string, { first: string; second: string }> = {};
-    for (const name of ["Group A","Group B","Group C","Group D"]) {
-      const list = (byGroup.get(name) || []).sort((a,b) =>
-        b.points-a.points || b.goal_difference-a.goal_difference || b.goals_for-a.goals_for
-      );
-      if (list.length < 2) {
-        await admin.from("admin_inbox").insert({
-          category:"system",title:"Group standings need review",
-          body:name+" does not contain four eligible players. Review the group before creating the quarter-finals.",
-          reference_id:null
-        });
-        return;
-      }
-      if (list[2] && list[1].points===list[2].points && list[1].goal_difference===list[2].goal_difference && list[1].goals_for===list[2].goals_for) {
-        await admin.from("admin_inbox").insert({
-          category:"system",title:"Group qualification tie needs review",
-          body:name+" has a tie for qualification after points, goal difference and goals scored. An administrator must resolve it before the quarter-final bracket is created.",
-          reference_id:null
-        });
-        return;
-      }
-      qualifiers[name] = { first:list[0].player_id, second:list[1].player_id };
-    }
-    await addMatches("quarter_final",[
-      [qualifiers["Group A"].first,qualifiers["Group B"].second],
-      [qualifiers["Group B"].first,qualifiers["Group A"].second],
-      [qualifiers["Group C"].first,qualifiers["Group D"].second],
-      [qualifiers["Group D"].first,qualifiers["Group C"].second]
-    ]);
-    return;
-  }
-
-  const qf = hasStage("quarter_final");
-  if (qf.length === 4 && qf.every((m: any) => m.status === "confirmed" && m.winner_player_id) && hasStage("semi_final").length === 0) {
-    const ordered = [...qf].sort((a:any,b:any)=>(a.match_number||0)-(b.match_number||0));
-    await addMatches("semi_final",[
-      [ordered[0].winner_player_id||ordered[0].winner_player_id_archived,ordered[1].winner_player_id||ordered[1].winner_player_id_archived],
-      [ordered[2].winner_player_id||ordered[2].winner_player_id_archived,ordered[3].winner_player_id||ordered[3].winner_player_id_archived]
-    ]);
-    return;
-  }
-
-  const semis = hasStage("semi_final");
-  if (semis.length === 2 && semis.every((m: any) => m.status === "confirmed" && m.winner_player_id) && hasStage("final").length === 0) {
-    const ordered = [...semis].sort((a:any,b:any)=>(a.match_number||0)-(b.match_number||0));
-    await addMatches("final",[[ordered[0].winner_player_id||ordered[0].winner_player_id_archived,ordered[1].winner_player_id||ordered[1].winner_player_id_archived]]);
-  }
-}
-
 async function sendFixtureEmail(admin: any, playerIds: string[], fixture: any) {
   const key = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("RESEND_FROM_EMAIL");
@@ -218,7 +133,6 @@ Deno.serve(async (req: Request) => {
       if(re)throw re;
       await writeAudit(admin,user.id,decision==="edit"?"edit_match_result":"approve_match_result","match",match.id,{report_id:reportId,score_1:score1,score_2:score2,reason:String(body.reason||"")});
       await notifyPlayers(admin,[match.player_1,match.player_2],"match_result_confirmed","Match result confirmed",`The verified result is ${score1}–${score2}. Your tournament statistics and group table have been updated.`,"/tournament/fixtures.html",match.id);
-      await advanceBracket(admin,match.tournament_id);
       return jsonResponse({success:true,score_1:score1,score_2:score2,winner_player_id:winnerId},200,origin);
     }
 
