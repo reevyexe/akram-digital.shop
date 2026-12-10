@@ -180,7 +180,7 @@ Deno.serve(async (req: Request) => {
       if(decision==="reject"){
         const {error:re}=await admin.from("match_reports").update({status:"rejected",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",reportId);
         if(re)throw re;
-        const {error:me}=await admin.from("matches").update({status:"scheduled",reported_by:null,screenshot_submitted_at:null,next_fixture_due_at:null}).eq("id",match.id);
+        const {error:me}=await admin.from("matches").update({status:"scheduled",reported_by:null,screenshot_submitted_at:null,next_fixture_due_at:null,preparation_started_at:new Date().toISOString(),result_deadline_at:new Date(Date.now()+36*3600000).toISOString(),reminder_sent_at:null,no_show_checked_at:null}).eq("id",match.id);
         if(me)throw me;
         await writeAudit(admin,user.id,"reject_match_evidence","match",match.id,{report_id:reportId,reason:String(body.reason||"Evidence rejected")});
         await notifyPlayers(admin,[match.player_1,match.player_2],"match_evidence_rejected","Screenshot needs a new submission","The submitted screenshot was not accepted. Check the fixture and submit valid evidence.","/tournament/fixtures.html",match.id);
