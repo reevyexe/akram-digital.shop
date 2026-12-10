@@ -568,7 +568,7 @@ declare
   current_status text;
   registered_count integer;
   player_ids uuid[];
-  group_id uuid;
+  new_group_id uuid;
   group_index integer;
   player_index integer;
   group_names text[] := array['Group A','Group B','Group C','Group D'];
@@ -612,11 +612,11 @@ begin
       for group_index in 1..4 loop
         insert into public.groups(tournament_id,name)
         values (new.tournament_id,group_names[group_index])
-        returning id into group_id;
+        returning id into new_group_id;
 
         for player_index in ((group_index - 1) * 4 + 1)..(group_index * 4) loop
           update public.players
-          set group_id = group_id
+          set group_id = new_group_id
           where id = player_ids[player_index];
         end loop;
       end loop;
