@@ -1,0 +1,78 @@
+name: Frontend Syntax Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.html"
+      - "**/*.js"
+      - ".github/workflows/frontend-syntax-check.yml"
+  pull_request:
+    paths:
+      - "**/*.html"
+      - "**/*.js"
+      - ".github/workflows/frontend-syntax-check.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript files
+        run: |
+          find . -type f -name "*.js" -not -path "./.git/*" -print0 | xargs -0 -r -n1 node --check
+      - name: Check inline HTML scripts
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          import tempfile
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.skip = False
+                  self.parts = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() != "script":
+                      return
+                  attrs = dict(attrs)
+                  self.active = True
+                  self.skip = bool(attrs.get("src")) or attrs.get("type", "").lower() == "application/ld+json"
+                  self.parts = []
+
+              def handle_data(self, data):
+                  if self.active and not self.skip:
+                      self.parts.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.active:
+                      if not self.skip:
+                          code = "".join(self.parts).strip()
+                          if code:
+                              self.scripts.append(code)
+                      self.active = False
+                      self.skip = False
+                      self.parts = []
+
+          checked = 0
+          for html in Path(".").rglob("*.html"):
+              if ".git" in html.parts:
+                  continue
+              parser = Scripts()
+              parser.feed(html.read_text(encoding="utf-8"))
+              for number, code in enumerate(parser.scripts, 1):
+                  with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp:
+                      tmp.write(code)
+                      tmp.flush()
+                      subprocess.run(["node", "--check", tmp.name], check=True)
+                  checked += 1
+          print(f"Validated {checked} inline JavaScript blocks.")
+          PY
