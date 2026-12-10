@@ -24,3 +24,4 @@ jobs:
           deno check supabase/functions/manage-player-account/index.ts
           deno check supabase/functions/arena-ai-review/index.ts
           deno check supabase/functions/register-player/index.ts
+          deno check supabase/functions/verify-email/index.ts
