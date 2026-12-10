@@ -197,7 +197,18 @@ else if(rel.status==='pending')actions.append(button('Request sent',async()=>{})
 else if(rel.status==='accepted'){actions.append(button('Remove friend',async()=>{if(!confirm('Remove this friend?'))return;const {error}=await db.from('friendships').delete().eq('id',rel.id);if(error)throw error;location.reload()}));const {data:rv,error:rvErr}=await db.from('rivalries').select('id').eq('user_low',low).eq('user_high',high).maybeSingle();if(rvErr)throw rvErr;actions.append(button(rv?'Remove rivalry':'Make rivals',async()=>{if(rv){const {error}=await db.from('rivalries').delete().eq('id',rv.id);if(error)throw error}else{const {error}=await db.from('rivalries').insert({user_low:low,user_high:high,created_by:viewer.id});if(error)throw error}location.reload()}))}
 else actions.append(button('Request declined',async()=>{}))
 }else if(!viewer)$('social-actions').append(button('Sign in to add friend',async()=>location.href='register.html'));
-if(viewer&&id===viewer.id&&!isOwner)$('social-actions').append(button('Delete my account',async()=>{if(!confirm('Permanently delete your Arena account and profile? This cannot be undone.'))return;const typed=prompt('Type your exact player name to confirm deletion:');if(typed!==p.display_name)return;const {data,error}=await db.functions.invoke('manage-player-account',{body:{confirm_display_name:typed}});if(error)throw error;if(data?.error)throw new Error(data.error);await db.auth.signOut({scope:'local'});location.href='register.html'}));
-if(viewerIsOwner&&id!==viewer.id&&!isOwner)$('social-actions').append(button('Remove player account',async()=>{if(!confirm('Permanently remove '+p.display_name+' and their Arena account? This cannot be undone.'))return;const typed=prompt('Type the exact player name to confirm removal:');if(typed!==p.display_name)return;const {data,error}=await db.functions.invoke('manage-player-account',{body:{target_user_id:id,confirm_display_name:typed}});if(error)throw error;if(data?.error)throw new Error(data.error);location.href='community.html'}));
+async function reauthenticateAccountAction(){
+ const email=viewer?.email;
+ if(!email)throw new Error('Your sign-in email is unavailable. Sign in again and retry.');
+ let password=prompt('For security, enter your account password to confirm this action.');
+ if(!password)return false;
+ try{
+  const {error}=await db.auth.signInWithPassword({email,password});
+  if(error)throw new Error('Recent sign-in could not be verified. Check your password and try again.');
+  return true;
+ }finally{password=''}
+}
+if(viewer&&id===viewer.id&&!isOwner)$('social-actions').append(button('Delete my account',async()=>{if(!confirm('Permanently delete your Arena account and profile? This cannot be undone.'))return;const typed=prompt('Type your exact player name to confirm deletion:');if(typed!==p.display_name)return;if(!await reauthenticateAccountAction())return;const {data,error}=await db.functions.invoke('manage-player-account',{body:{confirm_display_name:typed}});if(error)throw error;if(data?.error)throw new Error(data.error);await db.auth.signOut({scope:'local'});location.href='register.html'}));
+if(viewerIsOwner&&id!==viewer.id&&!isOwner)$('social-actions').append(button('Remove player account',async()=>{if(!confirm('Permanently remove '+p.display_name+' and their Arena account? This cannot be undone.'))return;const typed=prompt('Type the exact player name to confirm removal:');if(typed!==p.display_name)return;if(!await reauthenticateAccountAction())return;const {data,error}=await db.functions.invoke('manage-player-account',{body:{target_user_id:id,confirm_display_name:typed}});if(error)throw error;if(data?.error)throw new Error(data.error);location.href='community.html'}));
 }catch(e){put('player-name','Player profile unavailable');status(e.message||'Could not load profile.',true)}})();
 </script></body></html>
