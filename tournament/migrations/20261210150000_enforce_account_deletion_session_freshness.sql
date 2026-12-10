@@ -101,7 +101,7 @@ set search_path to ''
 as $function$
   select private.has_active_session() and exists (
     select 1 from public.tournament_admins a
-    where a.user_id = (select auth.uid()) and a.role = 'owner'
+    where a.user_id = (select auth.uid()) and a.role in ('owner', 'admin')
   );
 $function$;
 
@@ -114,7 +114,7 @@ set search_path to ''
 as $function$
   select private.has_active_session() and exists (
     select 1 from public.tournament_admins a
-    where a.user_id = (select auth.uid()) and a.role = 'owner'
+    where a.user_id = (select auth.uid()) and a.role in ('owner', 'admin', 'referee')
   );
 $function$;
 
@@ -133,8 +133,8 @@ as $function$
       select 1
       from public.players as viewer
       where viewer.id = (select auth.uid())
-        and viewer.status = 'active'
         and viewer.is_banned is false
+        and (viewer.id = p_user_id or viewer.status = 'active')
     );
 $function$;
 
