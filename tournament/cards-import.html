@@ -17,8 +17,8 @@
 <section class="import-panel" id="import-panel" hidden>
 <h2>Choose a JSON file</h2>
 <label>Card catalogue JSON<input id="file" type="file" accept=".json,application/json"></label>
-<p class="import-help">Use a JSON array or an object with a <code>cards</code> array. Required per card: <code>player_name</code>, <code>edition</code>, <code>artwork_url</code>, <code>source_url</code>, and <code>rights_note</code>. Optional: <code>overall</code>, <code>position</code>, <code>nationality</code>, <code>club_name</code>, <code>playstyle</code>, <code>attributes</code> (object), and <code>skills</code> (array).</p>
-<p class="import-help">Standard and Trending editions are automatically skipped. Artwork and source links must use HTTPS. Maximum 500 records per file; records are inserted as pending submissions, not published automatically.</p>
+<p class="import-help">Use a JSON array or an object with a <code>cards</code> array. Required per card: <code>player_name</code>, <code>edition</code>, <code>source_url</code>, <code>rights_note</code>, and at least two <code>boosters</code>. Optional: <code>overall</code>, <code>position</code>, <code>nationality</code>, <code>club_name</code>, <code>playstyle</code>, <code>attributes</code> (object), and <code>skills</code> (array), and <code>is_old_legendary</code> (boolean).</p>
+<p class="import-help">Standard and Trending editions are automatically skipped. Cards with fewer than two boosters are skipped. Remaining cards must be 101+ OVR or explicitly marked as old Legendary. Artwork and source links must use HTTPS. Maximum 500 records per file; records are inserted as pending submissions, not published automatically.</p>
 <label class="import-check"><input id="rights" type="checkbox"><span>I confirm that I have permission to reuse every card's original artwork and data on Reevyexe Arena, and that the source information supports that permission.</span></label>
 <div class="actions"><button id="preview" class="btn secondary" type="button">Preview import</button><button id="run" class="btn" type="button" disabled>Import pending cards</button></div>
 <div id="preview-box" class="import-preview" hidden></div>
@@ -40,7 +40,12 @@ try{
 }catch(err){say(err.message||'Could not verify administrator access.',true);return}
 function normalize(raw){
  const edition=String(raw.edition||'').trim();
- if(['standard','trending'].includes(edition.toLowerCase()))return {skip:true};
+ if(['standard','trending'].includes(edition.toLowerCase()))return {skip:true,reason:'excluded edition'};
+ const boosters=Array.isArray(raw.boosters)?raw.boosters:[];
+ const isOldLegendary=raw.is_old_legendary===true;
+ const overall=raw.overall==null||raw.overall===''?null:Number(raw.overall);
+ if(boosters.length<2)return {skip:true,reason:'fewer than two boosters'};
+ if(!(overall!==null&&Number.isInteger(overall)&&overall>=101)&&!isOldLegendary)return {skip:true,reason:'below 101 OVR and not old Legendary'};
  const player=String(raw.player_name||raw.name||'').trim();
  const art=String(raw.artwork_url||raw.card_art_url||'').trim();
  const source=String(raw.source_url||'').trim();
@@ -52,9 +57,8 @@ function normalize(raw){
  const attributes=raw.attributes||{};
  if(!attributes||Array.isArray(attributes)||typeof attributes!=='object')throw new Error('attributes must be a JSON object.');
  const skills=Array.isArray(raw.skills)?raw.skills:(typeof raw.skills==='string'?raw.skills.split(','):[]);
- const overall=raw.overall==null||raw.overall===''?null:Number(raw.overall);
  if(overall!==null&&(!Number.isInteger(overall)||overall<40||overall>120))throw new Error('Overall rating must be an integer from 40 to 120.');
- return {player_name:player,edition,overall,position:raw.position?String(raw.position).slice(0,30):null,nationality:raw.nationality?String(raw.nationality).slice(0,60):null,club_name:raw.club_name?String(raw.club_name).slice(0,80):null,playstyle:raw.playstyle?String(raw.playstyle).slice(0,80):null,attributes,skills:skills.map(x=>String(x).trim()).filter(Boolean).slice(0,40),artwork_url:art,source_url:source,rights_note:rights,created_by:user.id,published:false};
+ return {player_name:player,edition,overall,boosters,is_old_legendary:isOldLegendary,position:raw.position?String(raw.position).slice(0,30):null,nationality:raw.nationality?String(raw.nationality).slice(0,60):null,club_name:raw.club_name?String(raw.club_name).slice(0,80):null,playstyle:raw.playstyle?String(raw.playstyle).slice(0,80):null,attributes,skills:skills.map(x=>String(x).trim()).filter(Boolean).slice(0,40),artwork_url:art,source_url:source,rights_note:rights,created_by:user.id,published:false};
 }
 $('preview').addEventListener('click',async()=>{
  try{
@@ -63,15 +67,15 @@ $('preview').addEventListener('click',async()=>{
   const parsed=JSON.parse(await file.text()),list=Array.isArray(parsed)?parsed:parsed.cards;
   if(!Array.isArray(list)||!list.length)throw new Error('The JSON must contain a non-empty cards array.');
   if(list.length>500)throw new Error('Maximum 500 records per import.');
-  validRows=[];skipped=0;
-  for(let i=0;i<list.length;i++){const row=normalize(list[i]);if(row.skip){skipped++;continue}validRows.push(row)}
+  validRows=[];skipped=0;const skipReasons={};
+  for(let i=0;i<list.length;i++){const row=normalize(list[i]);if(row.skip){skipped++;skipReasons[row.reason]=(skipReasons[row.reason]||0)+1;continue}validRows.push(row)}
   if(!validRows.length)throw new Error('No eligible cards remain after excluding Standard and Trending.');
   const preview=$('preview-box');preview.hidden=false;
   const shown=validRows.slice(0,20);
   preview.innerHTML='<table><thead><tr><th>Player</th><th>Edition</th><th>OVR</th><th>Artwork</th></tr></thead><tbody>'+shown.map(r=>'<tr><td>'+escapeHtml(r.player_name)+'</td><td>'+escapeHtml(r.edition)+'</td><td>'+(r.overall??'—')+'</td><td>HTTPS URL</td></tr>').join('')+'</tbody></table>';
   if(validRows.length>20)preview.insertAdjacentHTML('beforeend','<p class="import-help">Showing first 20 of '+validRows.length+' eligible records.</p>');
   $('run').disabled=!$('rights').checked;
-  say('Preview: '+validRows.length+' eligible; '+skipped+' Standard/Trending records skipped. Nothing has been imported yet.');
+  say('Preview: '+validRows.length+' eligible; '+skipped+' excluded. '+Object.entries(skipReasons).map(([k,v])=>v+' '+k).join('; ')+'. Nothing imported yet.');
  }catch(err){validRows=[];$('run').disabled=true;$('preview-box').hidden=true;say(err.message||'Could not preview file.',true)}
 });
 function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
