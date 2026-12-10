@@ -26,6 +26,7 @@ async function askAI(input: any[], schemaName: string, schema: Record<string, un
   const key = Deno.env.get("OPENAI_API_KEY");
   if (!key) throw new Error("AI_NOT_CONFIGURED");
   const response = await fetch("https://api.openai.com/v1/responses", {
+    signal: AbortSignal.timeout(180_000),
     method: "POST",
     headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -107,11 +108,9 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({error:"You cannot review this fixture."},403,origin);
       if(["clear","flagged","uncertain"].includes(report.ai_review_status))
         return jsonResponse({success:true,status:report.ai_review_status,administrator_approval_required:true,already_reviewed:true},200,origin);
-      if(report.ai_review_status==="pending")
-        return jsonResponse({success:true,status:"pending",administrator_approval_required:true,already_reviewed:true},200,origin);
       const key=Deno.env.get("OPENAI_API_KEY");
       if(!key){
-        const {error:unconfiguredUpdateError}=await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
+        const {error:unconfiguredUpdateError}=await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_started_at:null,ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
         if(unconfiguredUpdateError)throw unconfiguredUpdateError;
         return jsonResponse({success:true,status:"not_configured",message:"AI review is not configured; the administrator can still review the screenshot."},200,origin);
       }
@@ -133,14 +132,13 @@ Deno.serve(async (req: Request) => {
         `Submitted score, Player 1–Player 2: ${proposed1}–${proposed2}.`,
         "If text or logos are unclear, set screenshot_clear false and mark confidence low. Compare score orientation carefully."
       ].join("\n");
-      const {data:claimed,error:claimError}=await admin.from("match_reports")
-        .update({ai_review_status:"pending",ai_review_notes:"AI visual review is in progress. Administrator approval is still required."})
-        .eq("id",reportId).eq("ai_review_status","not_configured").select("id").maybeSingle();
+      const {data:claimed,error:claimError}=await admin.rpc("claim_arena_ai_review",{p_report_id:reportId});
       if(claimError)throw claimError;
-      if(!claimed){
-        const {data:latest,error:latestError}=await admin.from("match_reports").select("ai_review_status").eq("id",reportId).maybeSingle();
+      if(claimed!==true){
+        const {data:latest,error:latestError}=await admin.from("match_reports").select("ai_review_status,ai_review_started_at").eq("id",reportId).maybeSingle();
         if(latestError)throw latestError;
-        return jsonResponse({success:true,status:latest?.ai_review_status||"pending",administrator_approval_required:true,already_reviewed:true},200,origin);
+        if(!latest)return jsonResponse({error:"Screenshot report not found."},404,origin);
+        return jsonResponse({success:true,status:latest.ai_review_status||"pending",administrator_approval_required:true,already_reviewed:true,in_progress:latest.ai_review_status==="pending"},200,origin);
       }
       let result:any;
       try {
@@ -167,7 +165,7 @@ Deno.serve(async (req: Request) => {
         });
       } catch(aiError) {
         const failureNotes="AI visual review could not be completed. Administrator approval is still required.";
-        const {error:failureUpdateError}=await admin.from("match_reports").update({ai_review_status:"uncertain",ai_review_notes:failureNotes}).eq("id",reportId);
+        const {error:failureUpdateError}=await admin.from("match_reports").update({ai_review_status:"uncertain",ai_review_started_at:null,ai_review_notes:failureNotes}).eq("id",reportId);
         if(failureUpdateError)throw failureUpdateError;
         await createAdminReview(admin,"screenshot_review","Screenshot needs manual review",failureNotes,match.id);
         return jsonResponse({success:true,status:"uncertain",administrator_approval_required:true},200,origin);
@@ -185,7 +183,7 @@ Deno.serve(async (req: Request) => {
         "Summary: "+result.summary,
         "Issues: "+(result.issues||[]).join("; ")
       ].join("\n");
-      const {error:reviewUpdateError}=await admin.from("match_reports").update({ai_review_status:status,ai_review_notes:notes}).eq("id",reportId);
+      const {error:reviewUpdateError}=await admin.from("match_reports").update({ai_review_status:status,ai_review_started_at:null,ai_review_notes:notes}).eq("id",reportId);
       if(reviewUpdateError)throw reviewUpdateError;
       if(status!=="clear"){
         const reviewBody=notes+"\nFixture: "+(p1?.display_name||"Player 1")+" vs "+(p2?.display_name||"Player 2")+".";
