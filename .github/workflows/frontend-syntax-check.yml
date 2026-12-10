@@ -12,6 +12,8 @@ on:
       - "**/*.html"
       - "**/*.js"
       - ".github/workflows/frontend-syntax-check.yml"
+permissions:
+  contents: read
 
 jobs:
   syntax:
