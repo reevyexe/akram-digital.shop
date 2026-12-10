@@ -161,7 +161,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   capacity integer;
   current_status text;
@@ -200,7 +200,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 revoke all on function private.enforce_registration_capacity() from public;
 
 drop trigger if exists players_enforce_registration_capacity on public.players;
