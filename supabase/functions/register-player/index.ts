@@ -26,6 +26,9 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 40) : "";
     const clubId = typeof body.club_id === "string" ? body.club_id : "";
+    if (body.instagram_url !== undefined && body.instagram_url !== null && typeof body.instagram_url !== "string") {
+      return jsonResponse({ error: "Instagram profile link must be a text URL or empty." }, 400, origin);
+    }
     const rawInstagramUrl = typeof body.instagram_url === "string" ? body.instagram_url.trim() : "";
     const instagramUrl = normalizeInstagramProfile(rawInstagramUrl);
     const accepted = body.rules_accepted === true;
