@@ -8,7 +8,7 @@ alter table public.match_reports
   check (
     (ai_processing_consent_at is null and ai_processing_consent_version is null)
     or
-    (ai_processing_consent_at is not null and ai_processing_consent_version = '2026-12-10-v1')
+    (ai_processing_consent_at is not null and ai_processing_consent_version is not null and ai_processing_consent_version = '2026-12-10-v1')
   );
 
 grant insert (ai_processing_consent_at, ai_processing_consent_version)
