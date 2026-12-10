@@ -5,6 +5,7 @@
 <section class="social-panel"><h2>Incoming requests</h2><div id="incoming" class="empty">Loading…</div></section><section class="social-panel"><h2>Sent requests</h2><div id="sent" class="empty">Loading…</div></section><section class="social-panel"><h2>Your friends</h2><div id="accepted" class="empty">Loading…</div></section>
 <p id="status" class="app-status" role="status"></p><div class="actions"><a class="btn" href="community.html">Find players</a><a class="btn secondary" href="./">Arena homepage</a></div></div></main><footer class="wrap foot"><span>© 2026 Reevyexe Arena</span></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script>
+<script src="assets/tournament-auth-nav.js"></script>
 <script>
 (async()=>{const db=window.arenaSupabase,$=id=>document.getElementById(id);const say=(m,e=false)=>{$('status').textContent=m;$('status').classList.toggle('error',e)};const node=(tag,txt,cls)=>{const x=document.createElement(tag);x.textContent=txt;if(cls)x.className=cls;return x};const button=(label,fn)=>{const b=node('button',label,'btn secondary');b.type='button';b.addEventListener('click',()=>Promise.resolve(fn()).catch(e=>say(e.message||'Action failed.',true)));return b};
 try{const {data:{user}}=await db.auth.getUser();if(!user){say('Sign in to manage your friend list.');['incoming','sent','accepted'].forEach(k=>$(k).textContent='Sign in required.');return}
