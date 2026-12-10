@@ -176,6 +176,12 @@ Deno.serve(async (req: Request) => {
       if(contentError)throw contentError;if(!content)return jsonResponse({error:"Community content not found."},404,origin);
       const authorId=content[authorField];
       if(!isAdmin&&authorId!==user.id)return jsonResponse({error:"You can only request review of your own content."},403,origin);
+      if(!isAdmin){
+        const {data:member,error:memberError}=await admin.from("players").select("id")
+          .eq("id",user.id).in("status",["registered","active","waitlisted"]).eq("is_banned",false).maybeSingle();
+        if(memberError)throw memberError;
+        if(!member)return jsonResponse({error:"Active Arena membership is required."},403,origin);
+      }
       const {data:existingReport,error:existingReportError}=await admin.from("moderation_reports").select("id,ai_status,admin_decision")
         .eq("content_type",contentType).eq("content_id",contentId).in("ai_status",["pending","actioned"])
         .order("created_at",{ascending:false}).limit(1).maybeSingle();
@@ -206,9 +212,9 @@ Deno.serve(async (req: Request) => {
       });
       if(result.classification==="safe"||result.confidence<0.8&&result.classification!=="violation")
         return jsonResponse({success:true,status:"safe_or_uncertain",summary:result.summary},200,origin);
-      const {data:player,error:playerError}=await admin.from("players").select("warning_count,display_name").eq("id",authorId).maybeSingle();
+      const {data:player,error:playerError}=await admin.from("players").select("display_name").eq("id",authorId).maybeSingle();
       if(playerError)throw playerError;
-      const autoFirst=result.classification==="violation"&&result.confidence>=0.92&&(player?.warning_count||0)===0;
+      const autoFirst=result.classification==="violation"&&result.confidence>=0.92;
       const {data:report,error:reportError}=await admin.from("moderation_reports").insert({
         content_type:contentType,content_id:contentId,reported_by:user.id,
         reason:result.reason||"AI moderation review",ai_status:"pending",
@@ -217,22 +223,15 @@ Deno.serve(async (req: Request) => {
       if(reportError)throw reportError;
       const adminMessage=(player?.display_name||"A player")+" · "+contentType+" · "+result.severity+"\n"+result.summary+"\nReason: "+result.reason;
       if(autoFirst){
-        const {error:warningUpdateError}=await admin.from("players").update({warning_count:1}).eq("id",authorId);
-        if(warningUpdateError)throw warningUpdateError;
-        await createAdminReview(admin,"moderation","Automatic first warning issued",adminMessage,contentId);
-        const {error:actionedReportError}=await admin.from("moderation_reports").update({
-          ai_status:"actioned",admin_decision:"automatic_first_warning",reviewed_at:new Date().toISOString()
-        }).eq("id",report.id);
-        if(actionedReportError)throw actionedReportError;
-        const {error:notificationError}=await admin.from("arena_notifications").insert({
-          user_id:authorId,event_type:"automatic_first_warning",title:"First Arena community warning",
-          body:"A post or reply was flagged as a clear violation of the Arena community rules. Please review the rules before posting again.",
-          href:"/tournament/rules.html",reference_id:contentId
+        const {data:issued,error:warningError}=await admin.rpc("issue_first_community_warning",{
+          p_report_id:report.id,p_player_id:authorId,p_admin_message:adminMessage
         });
-        if(notificationError)console.error("Automatic warning notification failed",safeError(notificationError));
-        try { const sent=await sendAdminEmail(admin,"Reevyexe Arena: automatic first warning issued",adminMessage); if(!sent)console.warn("Automatic warning email was not sent."); }
-        catch(emailError) { console.error("Automatic warning email failed",safeError(emailError)); }
-        return jsonResponse({success:true,status:"automatic_first_warning",report_id:report.id},200,origin);
+        if(warningError)throw warningError;
+        if(issued===true){
+          try { const sent=await sendAdminEmail(admin,"Reevyexe Arena: automatic first warning issued",adminMessage); if(!sent)console.warn("Automatic warning email was not sent."); }
+          catch(emailError) { console.error("Automatic warning email failed",safeError(emailError)); }
+          return jsonResponse({success:true,status:"automatic_first_warning",report_id:report.id},200,origin);
+        }
       }
       await createAdminReview(admin,"moderation","Community content needs administrator review",adminMessage,contentId);
       try { const sent=await sendAdminEmail(admin,"Reevyexe Arena: community content needs review",adminMessage); if(!sent)console.warn("Community review email was not sent."); }
