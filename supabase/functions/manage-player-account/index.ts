@@ -57,13 +57,12 @@ Deno.serve(async (req: Request) => {
     if (!caller.email_confirmed_at) {
       return respond({ error: "Verify your email before managing an account." }, 403, origin);
     }
-    const { data: claimsData, error: claimsError } = await verifier.auth.getClaims(token);
-    if (claimsError || !claimsData?.claims || claimsData.claims.sub !== caller.id) {
-      return respond({ error: "Your session could not be verified. Sign in again." }, 401, origin);
-    }
-    const authTime = Number(claimsData.claims.auth_time);
-    const now = Math.floor(Date.now() / 1000);
-    if (!Number.isFinite(authTime) || authTime > now + 60 || now - authTime > 10 * 60) {
+    // getUser(token) above validates this token with Supabase Auth and returns
+    // the authoritative user record. last_sign_in_at is not refreshed by routine
+    // access-token refreshes, so it can enforce a recent interactive sign-in.
+    const lastSignInAt = caller.last_sign_in_at ? Date.parse(caller.last_sign_in_at) : Number.NaN;
+    const signInAgeMs = Date.now() - lastSignInAt;
+    if (!Number.isFinite(lastSignInAt) || signInAgeMs < -60_000 || signInAgeMs > 10 * 60_000) {
       return respond({ error: "For security, sign in again before deleting an account." }, 403, origin);
     }
 
