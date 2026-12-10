@@ -31,6 +31,7 @@ alter table public.tournaments
   add column if not exists registration_closed_at timestamptz,
   add column if not exists draw_at timestamptz,
   add column if not exists scheduled_start_at timestamptz,
+  add column if not exists completed_at timestamptz,
   add column if not exists timezone text not null default 'Africa/Algiers',
   add column if not exists rules_version text not null default 'arena-season-1-v1';
 
@@ -764,6 +765,124 @@ group by p.tournament_id,p.group_id,g.name,p.id,p.display_name;
 
 grant select on public.arena_group_standings to anon,authenticated;
 
+create or replace function private.advance_arena_bracket(p_tournament_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  stage_count integer;
+  all_confirmed boolean;
+  standings_row record;
+  group_names text[] := array['Group A','Group B','Group C','Group D'];
+  qualifiers jsonb := '{}'::jsonb;
+  first_id uuid;
+  second_id uuid;
+  qf_ids uuid[];
+  semi_ids uuid[];
+begin
+  select count(*),coalesce(bool_and(status='confirmed'),false)
+    into stage_count,all_confirmed
+  from public.matches
+  where tournament_id=p_tournament_id and stage='group';
+
+  if stage_count=24 and all_confirmed
+     and not exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='quarter_final') then
+    foreach standings_row in array array[]::record[] loop
+      null;
+    end loop;
+    for i in 1..4 loop
+      select player_id,points,goal_difference,goals_for
+      into first_id,stage_count,all_confirmed,semi_ids
+      from public.arena_group_standings
+      where tournament_id=p_tournament_id and group_name=group_names[i]
+      order by points desc,goal_difference desc,goals_for desc
+      limit 1;
+      -- Fetch the first two positions separately to keep tie handling explicit.
+      select player_id into first_id
+      from public.arena_group_standings
+      where tournament_id=p_tournament_id and group_name=group_names[i]
+      order by points desc,goal_difference desc,goals_for desc
+      offset 0 limit 1;
+      select player_id into second_id
+      from public.arena_group_standings
+      where tournament_id=p_tournament_id and group_name=group_names[i]
+      order by points desc,goal_difference desc,goals_for desc
+      offset 1 limit 1;
+      if first_id is null or second_id is null then
+        if not exists(select 1 from public.admin_inbox where category='system' and status='open' and reference_id=p_tournament_id and title='Group standings need review') then
+          insert into public.admin_inbox(category,title,body,reference_id)
+          values('system','Group standings need review',group_names[i]||' does not have two eligible qualifiers.',p_tournament_id);
+        end if;
+        return;
+      end if;
+      if exists(
+        select 1 from public.arena_group_standings a
+        join public.arena_group_standings b on b.tournament_id=a.tournament_id and b.group_id=a.group_id
+        where a.tournament_id=p_tournament_id and a.group_name=group_names[i]
+          and a.player_id=first_id and b.player_id=second_id
+          and a.points=b.points and a.goal_difference=b.goal_difference and a.goals_for=b.goals_for
+      ) or exists(
+        select 1 from public.arena_group_standings a
+        join public.arena_group_standings b on b.tournament_id=a.tournament_id and b.group_id=a.group_id
+        where a.tournament_id=p_tournament_id and a.group_name=group_names[i]
+          and a.player_id=second_id and b.points=a.points and b.goal_difference=a.goal_difference and b.goals_for=a.goals_for
+          and b.player_id<>a.player_id
+      ) then
+        if not exists(select 1 from public.admin_inbox where category='system' and status='open' and reference_id=p_tournament_id and title='Group qualification tie needs review') then
+          insert into public.admin_inbox(category,title,body,reference_id)
+          values('system','Group qualification tie needs review',group_names[i]||' has an unresolved qualification tie. Decide the qualifiers before the knockout bracket is created.',p_tournament_id);
+        end if;
+        return;
+      end if;
+      qualifiers := qualifiers || jsonb_build_object(group_names[i],jsonb_build_object('first',first_id,'second',second_id));
+    end loop;
+
+    insert into public.matches(tournament_id,player_1,player_2,stage,match_number,status)
+    values
+      (p_tournament_id,(qualifiers->'Group A'->>'first')::uuid,(qualifiers->'Group B'->>'second')::uuid,'quarter_final',1,'scheduled'),
+      (p_tournament_id,(qualifiers->'Group B'->>'first')::uuid,(qualifiers->'Group A'->>'second')::uuid,'quarter_final',2,'scheduled'),
+      (p_tournament_id,(qualifiers->'Group C'->>'first')::uuid,(qualifiers->'Group D'->>'second')::uuid,'quarter_final',3,'scheduled'),
+      (p_tournament_id,(qualifiers->'Group D'->>'first')::uuid,(qualifiers->'Group C'->>'second')::uuid,'quarter_final',4,'scheduled');
+  end if;
+
+  select count(*),coalesce(bool_and(status='confirmed' and winner_player_id is not null),false)
+    into stage_count,all_confirmed
+  from public.matches
+  where tournament_id=p_tournament_id and stage='quarter_final';
+  if stage_count=4 and all_confirmed
+     and not exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='semi_final') then
+    select array_agg(winner_player_id order by match_number) into qf_ids
+    from public.matches where tournament_id=p_tournament_id and stage='quarter_final';
+    insert into public.matches(tournament_id,player_1,player_2,stage,match_number,status)
+    values(p_tournament_id,qf_ids[1],qf_ids[2],'semi_final',1,'scheduled'),
+          (p_tournament_id,qf_ids[3],qf_ids[4],'semi_final',2,'scheduled');
+  end if;
+
+  select count(*),coalesce(bool_and(status='confirmed' and winner_player_id is not null),false)
+    into stage_count,all_confirmed
+  from public.matches
+  where tournament_id=p_tournament_id and stage='semi_final';
+  if stage_count=2 and all_confirmed
+     and not exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='final') then
+    select array_agg(winner_player_id order by match_number) into semi_ids
+    from public.matches where tournament_id=p_tournament_id and stage='semi_final';
+    insert into public.matches(tournament_id,player_1,player_2,stage,match_number,status)
+    values(p_tournament_id,semi_ids[1],semi_ids[2],'final',1,'scheduled');
+  end if;
+
+  if exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='final' and status='confirmed' and winner_player_id is not null) then
+    update public.tournaments t
+    set status='completed',champion_player_id=m.winner_player_id,completed_at=coalesce(t.completed_at,now())
+    from public.matches m
+    where t.id=p_tournament_id and m.tournament_id=t.id and m.stage='final'
+      and m.status='confirmed' and m.winner_player_id is not null;
+  end if;
+end;
+$;
+revoke all on function private.advance_arena_bracket(uuid) from public;
+
 -- Process reminders, match deadlines and the 12-hour next-fixture queue.
 create or replace function private.record_player_inactivity(p_player_id uuid,p_match_id uuid)
 returns void
@@ -914,6 +1033,7 @@ begin
       and t.scheduled_start_at is not null
       and t.scheduled_start_at <= now()
   loop
+    perform private.advance_arena_bracket(tournament.id);
     if exists (select 1 from public.matches m where m.tournament_id=tournament.id and m.status='reported') then
       continue;
     end if;
