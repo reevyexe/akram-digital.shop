@@ -51,8 +51,19 @@
       return "https://www.instagram.com/" + parts[0] + "/";
     } catch { return null; }
   };
-  const clearPending = () => {
-    try { localStorage.removeItem("rxy_pending_profile"); } catch {}
+  const clearPending = (accountEmail) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("rxy_pending_profile") || "null");
+      if (!saved || typeof saved !== "object") return;
+      if (typeof saved.email !== "string") {
+        // Discard legacy unbound records; they cannot safely be associated with an account.
+        localStorage.removeItem("rxy_pending_profile");
+        return;
+      }
+      if (saved.email.trim().toLowerCase() === String(accountEmail || "").trim().toLowerCase()) {
+        localStorage.removeItem("rxy_pending_profile");
+      }
+    } catch {}
   };
 
   async function loadClubs() {
@@ -84,7 +95,7 @@
       .from("players").select("id").eq("id", session.user.id).maybeSingle();
     if (existingError) throw existingError;
     if (existing) {
-      clearPending();
+      clearPending(session.user.email);
       location.href = "profile.html?id=" + encodeURIComponent(existing.id);
       return;
     }
@@ -100,7 +111,7 @@
     if (error) throw error;
     if (data?.error) throw new Error(data.error);
     if (!data?.player?.id) throw new Error("Registration could not be confirmed. Please try again.");
-    clearPending();
+    clearPending(session.user.email);
     location.href = "profile.html?id=" + encodeURIComponent(data.player.id);
   }
 
