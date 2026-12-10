@@ -1120,8 +1120,12 @@ set search_path = ''
 as $$
 declare
   team_name text;
+  system_admin uuid;
+  affected record;
 begin
   select c.name into team_name from public.clubs c where c.id=old.club_id;
+  select user_id into system_admin from public.tournament_admins where role='owner' order by created_at limit 1;
+
   insert into public.archived_players(id,tournament_id,group_id,display_name,base_team_name,status,created_at,archive_reason)
   values(old.id,old.tournament_id,old.group_id,old.display_name,team_name,'withdrawn',old.created_at,'account_deleted')
   on conflict(id) do nothing;
@@ -1135,9 +1139,46 @@ begin
       player_1_base_team_snapshot=case when player_1=old.id then team_name else player_1_base_team_snapshot end,
       player_2_base_team_snapshot=case when player_2=old.id then team_name else player_2_base_team_snapshot end
   where player_1=old.id or player_2=old.id or winner_player_id=old.id;
+
+  -- Once an administrator deletes a participant, their remaining scheduled fixtures become 3–0 surrender wins.
+  for affected in
+    select m.id,m.player_1,m.player_2
+    from public.matches m
+    where m.status='scheduled' and (m.player_1=old.id or m.player_2=old.id)
+  loop
+    if affected.player_1=old.id and affected.player_2 is not null then
+      update public.matches set score_1=0,score_2=3,status='confirmed',confirmed_at=now(),
+        winner_player_id=affected.player_2,is_surrender=true,no_show_resolution='player_1_surrender',
+        no_show_checked_at=now(),next_fixture_due_at=now()+interval '12 hours'
+      where id=affected.id;
+      insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+      values(affected.player_2,'surrender_win','3–0 surrender win','Your opponent account was removed by an administrator. This fixture was recorded as a 3–0 surrender win.','/tournament/fixtures.html',affected.id);
+      if system_admin is not null then
+        insert into public.match_result_audit(match_id,admin_user_id,new_score_1,new_score_2,reason)
+        values(affected.id,system_admin,0,3,'Automatic 3–0 surrender after administrator-approved account deletion.');
+      end if;
+    elsif affected.player_2=old.id and affected.player_1 is not null then
+      update public.matches set score_1=3,score_2=0,status='confirmed',confirmed_at=now(),
+        winner_player_id=affected.player_1,is_surrender=true,no_show_resolution='player_2_surrender',
+        no_show_checked_at=now(),next_fixture_due_at=now()+interval '12 hours'
+      where id=affected.id;
+      insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+      values(affected.player_1,'surrender_win','3–0 surrender win','Your opponent account was removed by an administrator. This fixture was recorded as a 3–0 surrender win.','/tournament/fixtures.html',affected.id);
+      if system_admin is not null then
+        insert into public.match_result_audit(match_id,admin_user_id,new_score_1,new_score_2,reason)
+        values(affected.id,system_admin,3,0,'Automatic 3–0 surrender after administrator-approved account deletion.');
+      end if;
+    else
+      update public.matches set status='cancelled',no_show_resolution='both_absent',no_show_checked_at=now()
+      where id=affected.id;
+      insert into public.admin_inbox(category,title,body,reference_id)
+      values('inactivity','Deleted player left an unresolved fixture','A participant account was deleted and the other participant is unavailable. Review this fixture manually.',affected.id);
+    end if;
+  end loop;
   return old;
 end;
 $$;
+
 revoke all on function private.archive_player_before_delete() from public;
 drop trigger if exists players_archive_before_delete on public.players;
 create trigger players_archive_before_delete
