@@ -32,6 +32,7 @@ alter table public.tournaments
   add column if not exists draw_at timestamptz,
   add column if not exists scheduled_start_at timestamptz,
   add column if not exists completed_at timestamptz,
+  add column if not exists champion_player_id_archived uuid,
   add column if not exists timezone text not null default 'Africa/Algiers',
   add column if not exists rules_version text not null default 'arena-season-1-v1';
 
@@ -841,7 +842,7 @@ begin
       ) ranked
       where qualification_rank <= 2;
 
-      if group_size<>4 or tie_count>2 then
+      if group_size<2 or tie_count>2 then
         if not exists(select 1 from public.admin_inbox where category='system' and status='open' and reference_id=p_tournament_id and title='Group qualification needs review') then
           insert into public.admin_inbox(category,title,body,reference_id)
           values('system','Group qualification needs review',
@@ -1133,6 +1134,8 @@ begin
   insert into public.archived_players(id,tournament_id,group_id,display_name,base_team_name,status,created_at,archive_reason)
   values(old.id,old.tournament_id,old.group_id,old.display_name,team_name,'withdrawn',old.created_at,'account_deleted')
   on conflict(id) do nothing;
+
+  update public.tournaments set champion_player_id_archived=old.id where champion_player_id=old.id;
 
   update public.matches
   set player_1_archived_id=case when player_1=old.id then old.id else player_1_archived_id end,
