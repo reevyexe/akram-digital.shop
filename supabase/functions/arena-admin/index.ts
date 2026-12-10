@@ -246,7 +246,10 @@ Deno.serve(async (req: Request) => {
         await writeAudit(admin,user.id,"player_delete_requested","player",targetId,{reason:"Owner-confirmed account deletion"});
         const {error:deleteError}=await admin.auth.admin.deleteUser(targetId);
         if(deleteError){
-          await writeAudit(admin,user.id,"player_delete_failed","player",targetId,{reason:deleteError.message.slice(0,300)});
+          await writeAudit(admin,user.id,"player_delete_failed","player",targetId,{
+            error_name: deleteError.name || "UnknownError",
+            error_code: deleteError.code ?? "unknown"
+          });
           return corsError("The player account could not be deleted. No completion was recorded.",409,origin);
         }
         return jsonResponse({success:true,decision},200,origin);
