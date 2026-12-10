@@ -234,7 +234,8 @@ Deno.serve(async (req: Request) => {
         score_1:score1,score_2:score2,status:body.cancelled===true?"cancelled":"confirmed",
         confirmed_at:new Date().toISOString(),winner_player_id:winnerId,
         is_surrender:body.is_surrender===true,
-        no_show_resolution:body.no_show_resolution||"admin_decision"
+        no_show_resolution:body.no_show_resolution||"admin_decision",
+        next_fixture_due_at:new Date(Date.now()+12*3600000).toISOString()
       }).eq("id",match.id);if(me)throw me;
       await admin.from("match_reports").update({status:"rejected",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("match_id",match.id).eq("status","pending");
       await writeAudit(admin,user.id,"resolve_fixture","match",match.id,{score_1:score1,score_2:score2,reason,no_show_resolution:body.no_show_resolution||null});
@@ -246,6 +247,7 @@ Deno.serve(async (req: Request) => {
     if (action === "publish_next_fixture") {
       const {data:tournament,error:te}=await admin.from("tournaments").select("id,scheduled_start_at").in("status",["registration_closed","in_progress"]).order("created_at").limit(1).maybeSingle();
       if(te)throw te;if(!tournament)return corsError("There is no drawn tournament ready for fixtures.",409,origin);
+      await advanceBracket(admin,tournament.id);
       if(!tournament.scheduled_start_at)return corsError("Set the tournament start date before publishing the first fixture.",409,origin);
       if(new Date(tournament.scheduled_start_at).getTime()>Date.now())return corsError("The scheduled tournament start time has not arrived yet.",409,origin);
       const {data:pending,error:pe}=await admin.from("matches").select("id").eq("tournament_id",tournament.id).eq("status","reported").limit(1);
