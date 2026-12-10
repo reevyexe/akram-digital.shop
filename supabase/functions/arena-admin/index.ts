@@ -161,11 +161,12 @@ Deno.serve(async (req: Request) => {
         if(reportError)throw reportError;
         if(!report)return corsError("Moderation report not found.",404,origin);
         const table=report.content_type==="post"?"community_posts":report.content_type==="reply"?"community_replies":report.content_type==="poll"?"community_polls":null;
-        const authorColumn=report.content_type==="poll"?"created_by":"author_id";
         if(!table)return corsError("The report has an unsupported content type.",400,origin);
-        const {data:content,error:contentError}=await admin.from(table).select(authorColumn).eq("id",report.content_id).maybeSingle();
+        const {data:content,error:contentError}=report.content_type==="poll"
+          ? await admin.from(table).select("created_by").eq("id",report.content_id).maybeSingle()
+          : await admin.from(table).select("author_id").eq("id",report.content_id).maybeSingle();
         if(contentError)throw contentError;
-        targetId=content?.[authorColumn]||null;
+        targetId=report.content_type==="poll" ? content?.created_by||null : content?.author_id||null;
         if(!targetId)return corsError("The reported content or its author could not be found.",404,origin);
 
         const {data:player,error:playerError}=await admin.from("players").select("is_banned").eq("id",targetId).maybeSingle();
@@ -175,7 +176,8 @@ Deno.serve(async (req: Request) => {
 
         const {data:authResult,error:authLookupError}=await admin.auth.admin.getUserById(targetId);
         if(authLookupError)throw authLookupError;
-        const bannedUntil=authResult?.user?.banned_until ? Date.parse(authResult.user.banned_until) : 0;
+        const authUser=authResult?.user as (typeof authResult.user & {banned_until?:string|null})|undefined;
+        const bannedUntil=authUser?.banned_until ? Date.parse(authUser.banned_until) : 0;
         priorAuthBanActive=Number.isFinite(bannedUntil)&&bannedUntil>Date.now();
         if(!priorAuthBanActive){
           const {error:banError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});
