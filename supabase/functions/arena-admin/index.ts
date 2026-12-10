@@ -87,7 +87,7 @@ Deno.serve(async (req: Request) => {
         admin.from("arena_player_directory").select("id,display_name,tournament_id,group_id,status,club_id,base_team_name,instagram_url,availability_status,is_archived"),
         admin.from("groups").select("id,tournament_id,name").order("name"),
         admin.from("matches").select("id,tournament_id,group_id,player_1,player_2,player_1_archived_id,player_2_archived_id,score_1,score_2,status,stage,match_number,scheduled_at,preparation_started_at,result_deadline_at,screenshot_submitted_at,next_fixture_due_at,winner_player_id,winner_player_id_archived,is_surrender,no_show_resolution").order("created_at"),
-        admin.from("match_reports").select("id,match_id,submitted_by,proposed_score_1,proposed_score_2,notes,status,reviewed_by,created_at,reviewed_at,submitted_at,screenshot_path,ai_review_status,ai_review_notes").eq("status","pending").order("created_at"),
+        admin.from("match_reports").select("id,match_id,submitted_by,proposed_score_1,proposed_score_2,notes,status,reviewed_by,created_at,reviewed_at,submitted_at,screenshot_path,ai_processing_consent_version,ai_review_status,ai_review_notes").eq("status","pending").order("created_at"),
         admin.from("admin_inbox").select("*").in("status",["open","in_review"]).order("created_at",{ascending:false}).limit(100),
         admin.from("moderation_reports").select("*").in("ai_status",["pending","reviewed","actioned"]).order("created_at",{ascending:false}).limit(100),
         admin.from("official_announcements").select("*").order("created_at",{ascending:false}).limit(50),
