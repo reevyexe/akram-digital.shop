@@ -7,7 +7,7 @@
 <label>Email address<input id="email" type="email" autocomplete="email" required maxlength="254"></label>
 <label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" required></label>
 <label>Player display name<input id="display-name" type="text" maxlength="40" minlength="2" required></label>
-<label>Instagram profile link (visible to you and signed-in active Arena members)<input id="instagram-url" type="url" inputmode="url" autocomplete="url" placeholder="https://www.instagram.com/yourusername/" maxlength="300" required></label>
+<label>Instagram profile link (optional; visible to you and signed-in active Arena members)<input id="instagram-url" type="url" inputmode="url" autocomplete="url" placeholder="https://www.instagram.com/yourusername/" maxlength="300"></label>
 <label>Base team<select id="club-id" required><option value="">Loading clubs…</option></select></label>
 <label class="rules-acceptance" style="display:flex;align-items:flex-start;gap:10px;line-height:1.6"><input id="rules-accepted" type="checkbox" required style="margin-top:5px"> <span>I have read and agree to the <a href="rules.html" target="_blank" rel="noopener" style="color:var(--cyan)">Reevyexe Arena tournament rules</a>.</span></label>
 <div class="app-actions"><button class="btn" type="submit">Create account & profile</button><button class="btn secondary" type="button" id="resend-button">Resend verification email</button></div></form>
@@ -32,7 +32,7 @@
     try { localStorage.setItem("rxy_pending_profile", JSON.stringify(details)); }
     catch { /* The player can re-enter details after signing in if storage is unavailable. */ }
   };
-  const clearPending = () => {
+    if (rawInstagramUrl && !instagramUrl) { say("Enter a valid HTTPS Instagram profile link, such as https://www.instagram.com/username/.", true); return; }
     try { localStorage.removeItem("rxy_pending_profile"); } catch {}
   };
 
@@ -87,7 +87,7 @@
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const instagramUrl = document.getElementById("instagram-url").value.trim();
+    const rawInstagramUrl = document.getElementById("instagram-url").value.trim();\n    const instagramUrl = normalizeInstagramProfile(rawInstagramUrl);
     const accepted = document.getElementById("rules-accepted").checked;
     const details = {
       display_name: document.getElementById("display-name").value.trim(),
