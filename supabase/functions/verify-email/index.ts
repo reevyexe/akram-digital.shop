@@ -12,12 +12,17 @@ Deno.serve(async (req: Request) => {
     const user = await requireVerifiedUser(req);
     await enforceRateLimit(user.id, "verify-email", 10, 600);
     const admin = createAdminClient();
-    const { error } = await admin
+    const { data: updatedPlayer, error } = await admin
       .from("players")
       .update({ email_verified: true })
-      .eq("id", user.id);
+      .eq("id", user.id)
+      .select("id")
+      .maybeSingle();
 
     if (error) throw error;
+    if (!updatedPlayer) {
+      return jsonResponse({ error: "Player profile could not be found for this account." }, 404, origin);
+    }
     return jsonResponse({ success: true, email_verified: true }, 200, origin);
   } catch (error) {
     const message = safeError(error);
