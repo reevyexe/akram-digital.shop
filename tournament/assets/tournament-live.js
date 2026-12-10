@@ -32,7 +32,7 @@
       .in('status', ['registered', 'active']);
     if (countError) throw countError;
     const joined = count ?? 0;
-    const capacity = event.max_players ?? 32;
+    const capacity = event.max_players ?? 16;
     const full = joined >= capacity;
     const open = event.status === 'registration_open' && !full;
     if (format) format.textContent = capacity + '-player entry';
