@@ -42,31 +42,29 @@ Deno.serve(async (req: Request) => {
     if (existingError) throw existingError;
     if (existing) return jsonResponse({ error: "This account is already registered. Sign in to view your player profile." }, 409, origin);
 
-    const { data: player, error: insertError } = await admin.from("players").insert({
-      id: user.id,
-      tournament_id: tournament.id,
-      email: user.email,
-      email_verified: true,
-      display_name: displayName,
-      club_id: clubId,
-      instagram_url: instagramUrl,
-      rules_accepted_at: new Date().toISOString(),
-      rules_version: RULES_VERSION,
-      status: "registered"
-    }).select("id,display_name,status,tournament_id,club_id,instagram_url,availability_status").single();
+    // Keep player creation and profile creation in one database transaction.
+    const { data: player, error: registrationError } = await admin.rpc("register_arena_player_atomic", {
+      p_user_id: user.id,
+      p_tournament_id: tournament.id,
+      p_email: user.email,
+      p_display_name: displayName,
+      p_club_id: clubId,
+      p_instagram_url: instagramUrl,
+      p_rules_version: RULES_VERSION
+    });
 
-    if (insertError) {
-      if (insertError.code === "23505") return jsonResponse({ error: "This account is already registered." }, 409, origin);
-      if (insertError.code === "23514") return jsonResponse({ error: "The tournament is full or registration is closed." }, 409, origin);
-      throw insertError;
+    if (registrationError) {
+      if (registrationError.code === "23505") {
+        return jsonResponse({ error: "This account is already registered." }, 409, origin);
+      }
+      if (registrationError.code === "23514") {
+        return jsonResponse({ error: "The tournament is full or registration is closed." }, 409, origin);
+      }
+      throw registrationError;
     }
-
-    // The legacy favourite-card columns are nullable after the foundation migration.
-    const { error: profileError } = await admin.from("player_profiles").upsert({
-      user_id: user.id,
-      preferred_club_id: clubId
-    }, { onConflict: "user_id" });
-    if (profileError) throw profileError;
+    if (!player || typeof player !== "object") {
+      throw new Error("Atomic registration returned no player record.");
+    }
 
     let emailSent = false;
     const resendKey = Deno.env.get("RESEND_API_KEY");
