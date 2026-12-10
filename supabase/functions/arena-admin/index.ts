@@ -215,25 +215,68 @@ Deno.serve(async (req: Request) => {
 
     if (action === "player_action") {
       const targetId=String(body.player_id||""),decision=String(body.decision||"");
+      const reason=String(body.reason||"Administrator decision").slice(0,500);
       if(!targetId||!["warn","ban","delete"].includes(decision))return corsError("Choose a player and a valid action.",400,origin);
-      const {data:target,error:targetError}=await admin.from("players").select("id,display_name").eq("id",targetId).maybeSingle();
-      if(targetError)throw targetError;if(!target)return corsError("Player not found.",404,origin);
+      const {data:target,error:targetError}=await admin.from("players").select("id,display_name,is_banned").eq("id",targetId).maybeSingle();
+      if(targetError)throw targetError;
+      if(!target)return corsError("Player not found.",404,origin);
       if(decision==="delete"&&roleRow.role!=="owner")return corsError("Only the Arena owner can delete player accounts.",403,origin);
       if(decision==="delete"&&String(body.confirm_display_name||"")!==target.display_name)return corsError("Type the exact player name to confirm account deletion.",400,origin);
       const {data:targetAdmin,error:targetAdminError}=await admin.from("tournament_admins").select("role").eq("user_id",targetId).maybeSingle();
-      if(targetAdminError)throw targetAdminError;if(targetAdmin)return corsError("Administrator accounts are protected from player actions.",403,origin);
-      if(decision==="warn"){
-        const {data:warningCount,error}=await admin.rpc("increment_player_warning",{p_player_id:targetId});if(error)throw error;
-        if(warningCount===null)return corsError("The player is no longer eligible for a warning.",404,origin);
-        await notifyPlayers(admin,[targetId],"arena_warning","Reevyexe Arena warning",String(body.reason||"Please review the Arena rules."),"/tournament/rules.html",targetId);
-      }else if(decision==="ban"){
-        const {error}=await admin.from("players").update({is_banned:true,banned_at:new Date().toISOString(),ban_reason:String(body.reason||"Administrator decision").slice(0,500),status:"disqualified"}).eq("id",targetId);if(error)throw error;
-        const {error:authBanError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});if(authBanError)throw authBanError;
-      }else{
-        const {error}=await admin.auth.admin.deleteUser(targetId);if(error)throw error;
+      if(targetAdminError)throw targetAdminError;
+      if(targetAdmin)return corsError("Administrator accounts are protected from player actions.",403,origin);
+
+      if(decision==="delete"){
+        // Record the intent before the external Auth deletion so an audit failure cannot
+        // leave a successfully deleted account with no corresponding audit trail.
+        await writeAudit(admin,user.id,"player_delete_requested","player",targetId,{reason:"Owner-confirmed account deletion"});
+        const {error:deleteError}=await admin.auth.admin.deleteUser(targetId);
+        if(deleteError){
+          await writeAudit(admin,user.id,"player_delete_failed","player",targetId,{reason:deleteError.message.slice(0,300)});
+          return corsError("The player account could not be deleted. No completion was recorded.",409,origin);
+        }
+        return jsonResponse({success:true,decision},200,origin);
       }
-      await writeAudit(admin,user.id,"player_"+decision,"player",targetId,{reason:String(body.reason||"")});
-      return jsonResponse({success:true,decision},200,origin);
+
+      let authBanApplied=false;
+      let priorAuthBanActive=false;
+      if(decision==="ban"){
+        if(target.is_banned)return corsError("The player is already banned.",409,origin);
+        const {data:authResult,error:authLookupError}=await admin.auth.admin.getUserById(targetId);
+        if(authLookupError)throw authLookupError;
+        const authUser=authResult?.user as (typeof authResult.user & {banned_until?:string|null})|undefined;
+        const bannedUntil=authUser?.banned_until ? Date.parse(authUser.banned_until) : 0;
+        priorAuthBanActive=Number.isFinite(bannedUntil)&&bannedUntil>Date.now();
+        if(!priorAuthBanActive){
+          const {error:banError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});
+          if(banError)throw banError;
+          authBanApplied=true;
+        }
+      }
+
+      let transition:any=null;
+      let transitionError:any=null;
+      try {
+        const result=await admin.rpc("admin_player_action",{
+          p_admin_id:user.id,p_target_id:targetId,p_decision:decision,p_reason:reason
+        });
+        transition=result.data;
+        transitionError=result.error;
+      } catch(error) {
+        transitionError=error;
+      }
+      if(transitionError||!transition?.success){
+        if(authBanApplied&&!priorAuthBanActive){
+          const {error:rollbackError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"none"});
+          if(rollbackError){
+            console.error("player-action auth-ban compensation failed",{target_id:targetId});
+            throw new Error("The player-action database transition failed and account-ban rollback needs administrator review.");
+          }
+        }
+        if(transitionError)throw transitionError;
+        return corsError(transition?.message||"The player action could not be completed.",transition?.status||409,origin);
+      }
+      return jsonResponse({success:true,decision,warning_count:transition.warning_count},200,origin);
     }
 
     if (action === "publish_announcement" || action === "publish_newsletter") {
