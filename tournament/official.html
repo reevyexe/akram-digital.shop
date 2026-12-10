@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Official Arena | Reevyexe</title><meta name="description" content="Official Reevyexe Arena announcements, polls and newsletters."><link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css">
+<style>.official-shell{max-width:960px;margin:auto}.official-panel{padding:19px;background:#111a2d;border:1px solid var(--line);border-radius:15px;margin:15px 0}.official-item{padding:16px 0;border-bottom:1px solid var(--line)}.official-item:last-child{border:0}.official-item h3{margin:0 0 7px}.official-body{white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}.official-meta{color:var(--muted);font-size:11px;margin-bottom:10px}.official-poll-option{display:flex;align-items:center;gap:9px;padding:8px 0}.official-poll-option input{accent-color:var(--cyan)}.official-bar{height:6px;background:#263b56;border-radius:99px;overflow:hidden}.official-bar span{display:block;height:100%;background:var(--cyan)}.official-empty{color:var(--muted)}</style></head>
+<body><header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="index.html">Tournament</a><a href="fixtures.html">Fixtures</a><a href="community.html">Players</a><a href="hub.html">Arena Hub</a><a href="profile.html">My profile</a><a class="back" href="../">Back to Shop</a></nav></div></header>
+<main class="wrap app-main"><div class="official-shell"><span class="eyebrow">OFFICIAL ARENA CHANNEL</span><h1>Official updates</h1><p class="lead">Announcements, official polls and newsletters published by Reevyexe Arena administration.</p><p id="official-status" class="app-status" role="status"></p>
+<section class="official-panel"><span class="eyebrow">OFFICIAL ANNOUNCEMENTS</span><h2>Announcements</h2><div id="announcements" class="official-empty">Loading…</div></section>
+<section class="official-panel"><span class="eyebrow">COMMUNITY VOTES</span><h2>Official polls</h2><div id="official-polls" class="official-empty">Loading…</div></section>
+<section class="official-panel"><span class="eyebrow">ARENA NEWSLETTER</span><h2>Newsletter archive</h2><div id="newsletters" class="official-empty">Loading…</div></section>
+</div></main><footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="hub.html">Arena Hub</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script><script src="assets/tournament-auth-nav.js"></script>
+<script>
+(async()=>{const db=window.arenaSupabase,$=id=>document.getElementById(id);let user=null;const say=(m,e=false)=>{$('official-status').textContent=m;$('official-status').classList.toggle('error',e)};const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};const date=v=>new Date(v).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});const button=(label,fn)=>{const b=node('button',label,'btn secondary');b.type='button';b.addEventListener('click',()=>Promise.resolve(fn()).catch(e=>say(e.message||'Action failed.',true)));return b};
+try{
+ const auth=await db.auth.getUser();user=auth.data.user||null;
+ const [a,n,p]=await Promise.all([
+  db.from('official_announcements').select('id,title,body,published_at').not('published_at','is',null).order('published_at',{ascending:false}).limit(30),
+  db.from('arena_newsletters').select('id,title,body,published_at').not('published_at','is',null).order('published_at',{ascending:false}).limit(30),
+  db.from('community_polls').select('id,question,is_closed,closes_at,created_at').eq('is_official',true).not('published_at','is',null).order('created_at',{ascending:false}).limit(20)
+ ]);
+ for(const r of [a,n,p])if(r.error)throw r.error;
+ const renderArticles=(target,rows)=>{const host=$(target);host.replaceChildren();if(!rows.length){host.append(node('p','Nothing published yet.','official-empty'));return}for(const item of rows){const article=node('article',undefined,'official-item');article.append(node('h3',item.title),node('p',date(item.published_at),'official-meta'),node('div',item.body,'official-body'));host.append(article)}};
+ renderArticles('announcements',a.data||[]);renderArticles('newsletters',n.data||[]);
+ const polls=p.data||[],pollHost=$('official-polls');pollHost.replaceChildren();
+ if(!polls.length)pollHost.append(node('p','No official polls are open or published yet.','official-empty'));
+ if(polls.length){const ids=polls.map(x=>x.id);const [o,v,r]=await Promise.all([
+  db.from('community_poll_options').select('id,poll_id,option_text,sort_order').in('poll_id',ids).order('sort_order'),
+  user?db.from('community_poll_votes').select('poll_id,option_id').eq('voter_id',user.id).in('poll_id',ids):Promise.resolve({data:[],error:null}),
+  db.from('community_poll_results').select('poll_id,option_id,vote_count').in('poll_id',ids)
+ ]);for(const x of [o,v,r])if(x.error)throw x.error;
+ for(const poll of polls){const card=node('article',undefined,'official-item');card.append(node('h3',poll.question));const opts=(o.data||[]).filter(x=>x.poll_id===poll.id),votes=(r.data||[]).filter(x=>x.poll_id===poll.id),mine=(v.data||[]).find(x=>x.poll_id===poll.id),total=votes.reduce((s,x)=>s+Number(x.vote_count||0),0);const wrap=node('div');
+ for(const option of opts){const count=Number(votes.find(x=>x.option_id===option.id)?.vote_count||0);const row=node('div',undefined,'official-poll-option');const label=node('label');const input=node('input');input.type='radio';input.name='official-'+poll.id;input.value=option.id;input.checked=mine?.option_id===option.id;input.disabled=!!mine||poll.is_closed||!user;label.append(input,node('span',option.option_text));row.append(label);if(mine||poll.is_closed){row.append(node('span',count+' votes ('+(total?Math.round(count/total*100):0)+'%)'));const bar=node('div',undefined,'official-bar'),fill=node('span');fill.style.width=(total?count/total*100:0)+'%';bar.append(fill);row.append(bar)}wrap.append(row)}
+ const vote=button(mine?'Vote recorded':poll.is_closed?'Poll closed':'Vote',async()=>{if(!user){say('Sign in to vote.',true);return}const choice=wrap.querySelector('input:checked');if(!choice){say('Choose an option first.',true);return}const {error}=await db.from('community_poll_votes').insert({poll_id:poll.id,option_id:choice.value,voter_id:user.id});if(error)throw error;location.reload()});vote.disabled=!!mine||poll.is_closed||!user;card.append(wrap,vote);pollHost.append(card)}
+ }
+}catch(e){say(e.message||'Could not load official Arena content.',true)}
+})();
+</script></body></html>

@@ -1,0 +1,25 @@
+name: Arena Edge Function Checks
+
+on:
+  push:
+    branches: [arena-a-b-implementation]
+    paths:
+      - "supabase/functions/**"
+      - ".github/workflows/arena-edge-check.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/**"
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Arena Edge Functions
+        run: |
+          deno check supabase/functions/arena-admin/index.ts
+          deno check supabase/functions/arena-ai-review/index.ts
+          deno check supabase/functions/register-player/index.ts
