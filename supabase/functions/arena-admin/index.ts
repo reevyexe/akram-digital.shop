@@ -48,11 +48,12 @@ async function advanceBracket(admin: any, tournamentId: string) {
   const groups = hasStage("group");
   if (groups.length === 24 && groups.every((m: any) => m.status === "confirmed") && hasStage("quarter_final").length === 0) {
     const { data: standings, error: standingsError } = await admin.from("arena_group_standings")
-      .select("group_name,player_id,display_name,points,goal_difference,goals_for")
+      .select("group_name,player_id,display_name,status,points,goal_difference,goals_for")
       .eq("tournament_id", tournamentId);
     if (standingsError) throw standingsError;
     const byGroup = new Map<string, any[]>();
     for (const row of standings || []) {
+      if(!["registered","active","waitlisted"].includes(row.status))continue;
       const list = byGroup.get(row.group_name) || [];
       list.push(row); byGroup.set(row.group_name,list);
     }
@@ -61,7 +62,7 @@ async function advanceBracket(admin: any, tournamentId: string) {
       const list = (byGroup.get(name) || []).sort((a,b) =>
         b.points-a.points || b.goal_difference-a.goal_difference || b.goals_for-a.goals_for
       );
-      if (list.length !== 4) {
+      if (list.length < 2) {
         await admin.from("admin_inbox").insert({
           category:"system",title:"Group standings need review",
           body:name+" does not contain four eligible players. Review the group before creating the quarter-finals.",
