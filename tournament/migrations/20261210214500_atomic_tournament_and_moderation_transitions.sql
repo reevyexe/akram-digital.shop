@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION private.admin_transition_match(p_admin_id uuid,p_action text,p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.admin_transition_match(p_admin_id uuid,p_action text,p_payload jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE
  r public.match_reports%ROWTYPE; m public.matches%ROWTYPE;
@@ -94,7 +94,7 @@ BEGIN
  END IF;
 END; $$;
 
-CREATE OR REPLACE FUNCTION private.publish_next_arena_fixture(p_admin_id uuid,p_tournament_id uuid)
+CREATE OR REPLACE FUNCTION public.publish_next_arena_fixture(p_admin_id uuid,p_tournament_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE t public.tournaments%ROWTYPE; m public.matches%ROWTYPE; due_at timestamptz; now_at timestamptz:=clock_timestamp();
 BEGIN
@@ -121,7 +121,7 @@ BEGIN
  RETURN jsonb_build_object('success',true,'fixture',to_jsonb(m));
 END; $$;
 
-CREATE OR REPLACE FUNCTION private.issue_first_community_warning(p_report_id uuid,p_player_id uuid,p_admin_message text)
+CREATE OR REPLACE FUNCTION public.issue_first_community_warning(p_report_id uuid,p_player_id uuid,p_admin_message text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE c smallint; r public.moderation_reports%ROWTYPE; a uuid;
 BEGIN
@@ -144,7 +144,7 @@ BEGIN
  RETURN true;
 END; $$;
 
-CREATE OR REPLACE FUNCTION private.increment_player_warning(p_player_id uuid)
+CREATE OR REPLACE FUNCTION public.increment_player_warning(p_player_id uuid)
 RETURNS smallint LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE c smallint;
 BEGIN
@@ -165,11 +165,11 @@ CREATE POLICY "active Arena members can report existing community content"
   )
 );
 CREATE INDEX IF NOT EXISTS idx_moderation_reports_target_status ON public.moderation_reports(content_type,content_id,ai_status,created_at DESC);
-REVOKE ALL ON FUNCTION private.admin_transition_match(uuid,text,jsonb) FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION private.publish_next_arena_fixture(uuid,uuid) FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION private.issue_first_community_warning(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION private.increment_player_warning(uuid) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION private.admin_transition_match(uuid,text,jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION private.publish_next_arena_fixture(uuid,uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION private.issue_first_community_warning(uuid,uuid,text) TO service_role;
-GRANT EXECUTE ON FUNCTION private.increment_player_warning(uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.admin_transition_match(uuid,text,jsonb) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.publish_next_arena_fixture(uuid,uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.issue_first_community_warning(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.increment_player_warning(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_transition_match(uuid,text,jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.publish_next_arena_fixture(uuid,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.issue_first_community_warning(uuid,uuid,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.increment_player_warning(uuid) TO service_role;
