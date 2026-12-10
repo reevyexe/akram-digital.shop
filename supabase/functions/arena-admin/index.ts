@@ -166,7 +166,8 @@ Deno.serve(async (req: Request) => {
           ? await admin.from(table).select("created_by").eq("id",report.content_id).maybeSingle()
           : await admin.from(table).select("author_id").eq("id",report.content_id).maybeSingle();
         if(contentError)throw contentError;
-        targetId=report.content_type==="poll" ? content?.created_by||null : content?.author_id||null;
+        const contentRecord:any=content;
+        targetId=report.content_type==="poll" ? contentRecord?.created_by||null : contentRecord?.author_id||null;
         if(!targetId)return corsError("The reported content or its author could not be found.",404,origin);
 
         const {data:player,error:playerError}=await admin.from("players").select("is_banned").eq("id",targetId).maybeSingle();
