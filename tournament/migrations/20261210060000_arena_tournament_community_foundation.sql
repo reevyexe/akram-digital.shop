@@ -50,6 +50,8 @@ alter table public.matches
   add column if not exists result_deadline_at timestamptz,
   add column if not exists screenshot_submitted_at timestamptz,
   add column if not exists next_fixture_due_at timestamptz,
+  add column if not exists reminder_sent_at timestamptz,
+  add column if not exists no_show_checked_at timestamptz,
   add column if not exists winner_player_id uuid references public.players(id) on delete set null,
   add column if not exists is_surrender boolean not null default false,
   add column if not exists no_show_resolution text;
@@ -649,6 +651,38 @@ create trigger players_close_registration_when_full
 after insert or update of status on public.players
 for each row execute function private.close_registration_when_full();
 
+-- Check-in records let the tournament distinguish a no-show from a match that is still being played.
+create table if not exists public.match_attendance (
+  match_id uuid not null references public.matches(id) on delete cascade,
+  player_id uuid not null references public.players(id) on delete cascade,
+  checked_in_at timestamptz not null default now(),
+  primary key (match_id,player_id)
+);
+alter table public.match_attendance enable row level security;
+drop policy if exists "participants can check in" on public.match_attendance;
+create policy "participants can check in" on public.match_attendance
+  for insert to authenticated with check (
+    player_id = (select auth.uid())
+    and exists (
+      select 1 from public.matches m
+      where m.id = match_id and m.status = 'scheduled'
+        and m.preparation_started_at is not null
+        and (m.player_1 = (select auth.uid()) or m.player_2 = (select auth.uid()))
+    )
+  );
+drop policy if exists "participants and staff can read checkins" on public.match_attendance;
+create policy "participants and staff can read checkins" on public.match_attendance
+  for select to authenticated using (
+    private.is_arena_staff()
+    or exists (
+      select 1 from public.matches m
+      where m.id = match_id
+        and (m.player_1 = (select auth.uid()) or m.player_2 = (select auth.uid()))
+    )
+  );
+grant select,insert on public.match_attendance to authenticated;
+
+-- A submitted result also proves that the submitting player attended.
 -- A submitted screenshot pauses the fixture countdown and creates an admin review item.
 create unique index if not exists match_reports_one_pending_per_match
   on public.match_reports(match_id) where status = 'pending';
@@ -660,6 +694,10 @@ security definer
 set search_path = ''
 as $
 begin
+  insert into public.match_attendance(match_id,player_id)
+  values (new.match_id,new.submitted_by)
+  on conflict (match_id,player_id) do nothing;
+
   update public.matches
   set status = 'reported',
       reported_by = new.submitted_by,
@@ -725,5 +763,201 @@ where p.status in ('registered','active','waitlisted')
 group by p.tournament_id,p.group_id,g.name,p.id,p.display_name;
 
 grant select on public.arena_group_standings to anon,authenticated;
+
+-- Process reminders, match deadlines and the 12-hour next-fixture queue.
+create or replace function private.record_player_inactivity(p_player_id uuid,p_match_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  new_count integer;
+  player_label text;
+begin
+  update public.players
+  set inactive_match_count = inactive_match_count + 1,
+      warning_count = case when inactive_match_count = 0 then warning_count + 1 else warning_count end
+  where id = p_player_id
+  returning inactive_match_count,display_name into new_count,player_label;
+
+  if new_count is null then return; end if;
+
+  if new_count = 1 then
+    insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+    values (p_player_id,'automatic_first_warning','First inactivity warning',
+      'You missed a scheduled Arena fixture. Please check your next fixture and contact your opponent.',
+      '/tournament/fixtures.html',p_match_id);
+  elsif new_count = 2 then
+    insert into public.admin_inbox(category,title,body,reference_id)
+    values ('inactivity','Second inactive match',
+      player_label||' has missed a second fixture. Review the account and decide whether to issue a further warning.',
+      p_match_id);
+  else
+    insert into public.admin_inbox(category,title,body,reference_id)
+    values ('inactivity','Third inactive match — administrator decision',
+      player_label||' has reached three inactive matches. Review the account and decide whether to warn, suspend or delete it. No account action is automatic.',
+      p_match_id);
+  end if;
+end;
+$;
+revoke all on function private.record_player_inactivity(uuid,uuid) from public;
+
+create or replace function private.process_arena_schedule()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  fixture record;
+  present_count integer;
+  present_player uuid;
+  absent_player uuid;
+  system_admin uuid;
+  next_fixture record;
+  tournament record;
+begin
+  select user_id into system_admin
+  from public.tournament_admins
+  where role = 'owner'
+  order by created_at
+  limit 1;
+
+  -- Six-hour reminders are sent only while no screenshot has been submitted.
+  for fixture in
+    select m.id,m.player_1,m.player_2
+    from public.matches m
+    where m.status = 'scheduled'
+      and m.preparation_started_at is not null
+      and m.screenshot_submitted_at is null
+      and m.reminder_sent_at is null
+      and m.preparation_started_at + interval '6 hours' <= now()
+  loop
+    insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+    values
+      (fixture.player_1,'fixture_reminder','Fixture reminder','Your Arena fixture is waiting. Submit the match screenshot after the match.','/tournament/fixtures.html',fixture.id),
+      (fixture.player_2,'fixture_reminder','Fixture reminder','Your Arena fixture is waiting. Submit the match screenshot after the match.','/tournament/fixtures.html',fixture.id);
+    update public.matches set reminder_sent_at = now() where id = fixture.id;
+  end loop;
+
+  -- At the end of the 12-hour preparation plus 24-hour match window, check attendance.
+  for fixture in
+    select m.id,m.tournament_id,m.player_1,m.player_2
+    from public.matches m
+    where m.status = 'scheduled'
+      and m.preparation_started_at is not null
+      and m.result_deadline_at is not null
+      and m.result_deadline_at <= now()
+      and m.no_show_checked_at is null
+      and m.screenshot_submitted_at is null
+    for update skip locked
+  loop
+    select count(*) into present_count
+    from public.match_attendance a
+    where a.match_id = fixture.id
+      and a.player_id in (fixture.player_1,fixture.player_2);
+
+    if present_count = 1 then
+      select a.player_id into present_player
+      from public.match_attendance a where a.match_id = fixture.id limit 1;
+      absent_player := case when present_player = fixture.player_1 then fixture.player_2 else fixture.player_1 end;
+
+      update public.matches
+      set score_1 = case when present_player = player_1 then 3 else 0 end,
+          score_2 = case when present_player = player_2 then 3 else 0 end,
+          status = 'confirmed',
+          confirmed_at = now(),
+          winner_player_id = present_player,
+          is_surrender = true,
+          no_show_resolution = case when absent_player = player_1 then 'player_1_surrender' else 'player_2_surrender' end,
+          no_show_checked_at = now(),
+          next_fixture_due_at = now() + interval '12 hours'
+      where id = fixture.id;
+
+      if system_admin is not null then
+        insert into public.match_result_audit(match_id,admin_user_id,old_score_1,old_score_2,new_score_1,new_score_2,reason)
+        values (fixture.id,system_admin,null,null,
+          case when present_player = fixture.player_1 then 3 else 0 end,
+          case when present_player = fixture.player_2 then 3 else 0 end,
+          'Automatic 3–0 surrender: only one participant checked in before the deadline.');
+      end if;
+      perform private.record_player_inactivity(absent_player,fixture.id);
+      insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+      values
+        (present_player,'surrender_win','3–0 surrender win','Your opponent did not check in before the match deadline. The fixture was recorded as a 3–0 win.','/tournament/fixtures.html',fixture.id),
+        (absent_player,'surrender_loss','Fixture recorded as a surrender loss','You did not check in before the match deadline. The fixture was recorded as a 3–0 surrender loss.','/tournament/fixtures.html',fixture.id);
+    elsif present_count = 0 then
+      update public.matches
+      set status = 'cancelled',no_show_resolution = 'both_absent',no_show_checked_at = now()
+      where id = fixture.id;
+      perform private.record_player_inactivity(fixture.player_1,fixture.id);
+      perform private.record_player_inactivity(fixture.player_2,fixture.id);
+      insert into public.admin_inbox(category,title,body,reference_id)
+      values ('inactivity','Neither player checked in',
+        'Neither participant checked in before the deadline. No score or points were assigned. An administrator must decide how to resolve this fixture.',
+        fixture.id);
+    else
+      update public.matches set no_show_checked_at = now() where id = fixture.id;
+      insert into public.admin_inbox(category,title,body,reference_id)
+      values ('dispute','Both players checked in but no result was submitted',
+        'Both players checked in, but no screenshot was submitted before the deadline. Review and decide the fixture.',
+        fixture.id);
+    end if;
+  end loop;
+
+  -- Publish one next fixture only after the prior result is reviewed and its 12-hour wait has elapsed.
+  for tournament in
+    select t.id,t.scheduled_start_at
+    from public.tournaments t
+    where t.status in ('registration_closed','in_progress')
+      and t.scheduled_start_at is not null
+      and t.scheduled_start_at <= now()
+  loop
+    if exists (select 1 from public.matches m where m.tournament_id=tournament.id and m.status='reported') then
+      continue;
+    end if;
+    if exists (select 1 from public.matches m where m.tournament_id=tournament.id
+      and m.status='scheduled' and m.preparation_started_at is not null) then
+      continue;
+    end if;
+    if exists (select 1 from public.admin_inbox i where i.status in ('open','in_review')
+      and i.category in ('inactivity','dispute') and i.reference_id in
+        (select m.id from public.matches m where m.tournament_id=tournament.id)) then
+      continue;
+    end if;
+    if exists (select 1 from public.matches m where m.tournament_id=tournament.id
+      and m.next_fixture_due_at is not null and m.next_fixture_due_at > now()) then
+      continue;
+    end if;
+
+    select m.* into next_fixture
+    from public.matches m
+    where m.tournament_id=tournament.id and m.status='scheduled'
+      and m.preparation_started_at is null
+    order by case m.stage when 'group' then 1 when 'quarter_final' then 2 when 'semi_final' then 3 else 4 end,
+             m.match_number nulls last,m.created_at
+    limit 1
+    for update skip locked;
+
+    if next_fixture.id is not null then
+      update public.matches
+      set scheduled_at=now(),preparation_started_at=now(),
+          result_deadline_at=now()+interval '36 hours',reminder_sent_at=null,no_show_checked_at=null
+      where id=next_fixture.id;
+      update public.tournaments set status='in_progress' where id=tournament.id;
+      insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+      values
+        (next_fixture.player_1,'fixture_published','Your next Arena fixture is ready','Your 12-hour preparation period has started. Contact your opponent through the Instagram link on the fixture page.','/tournament/fixtures.html',next_fixture.id),
+        (next_fixture.player_2,'fixture_published','Your next Arena fixture is ready','Your 12-hour preparation period has started. Contact your opponent through the Instagram link on the fixture page.','/tournament/fixtures.html',next_fixture.id);
+    end if;
+  end loop;
+end;
+$;
+revoke all on function private.process_arena_schedule() from public;
+
+create extension if not exists pg_cron with schema pg_catalog;
+select cron.unschedule(jobid) from cron.job where jobname = 'reevyexe-arena-scheduler';
+select cron.schedule('reevyexe-arena-scheduler','* * * * *','select private.process_arena_schedule();');
 
 commit;
