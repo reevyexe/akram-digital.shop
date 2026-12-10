@@ -542,7 +542,6 @@ select p.id as player_id, p.display_name,
        (coalesce(sum(a.gf),0)-coalesce(sum(a.ga),0))::integer as goal_difference
 from public.players p
 left join appearances a on a.player_id = p.id
-where p.status in ('registered','active','waitlisted')
 group by p.id,p.display_name;
 
 grant select on public.player_tournament_stats to anon,authenticated;
@@ -760,7 +759,6 @@ select p.tournament_id,p.group_id,g.name as group_name,p.id as player_id,p.displ
 from public.players p
 join public.groups g on g.id = p.group_id
 left join sides s on s.player_id = p.id and s.group_id = p.group_id
-where p.status in ('registered','active','waitlisted')
 group by p.tournament_id,p.group_id,g.name,p.id,p.display_name;
 
 grant select on public.arena_group_standings to anon,authenticated;
