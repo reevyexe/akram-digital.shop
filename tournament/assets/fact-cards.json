@@ -19,7 +19,9 @@
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "rights_holder": "Reevyexe (original factual compilation only)",
     "redistribution_ok": false,
-    "notes": "Career totals withheld pending independent source and counting-scope verification. Honours count is a factual player record; verify source terms before bulk redistribution."
+    "notes": "Career totals withheld pending independent source and counting-scope verification. Honours count is a factual player record; verify source terms before bulk redistribution.",
+    "player_status": "active",
+    "card_design": 2
   },
   {
     "card_id": "rvx_fact_ronaldo_001",
@@ -41,7 +43,9 @@
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "rights_holder": "Reevyexe (original factual compilation only)",
     "redistribution_ok": false,
-    "notes": "Career totals withheld pending reconciliation of appearance counts and a documented counting scope."
+    "notes": "Career totals withheld pending reconciliation of appearance counts and a documented counting scope.",
+    "player_status": "active",
+    "card_design": 2
   },
   {
     "card_id": "rvx_fact_pele_001",
@@ -63,7 +67,9 @@
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "rights_holder": "Reevyexe (original factual compilation only)",
     "redistribution_ok": false,
-    "notes": "Career totals disputed because sources count official matches, friendlies and representative matches differently. RSSSF source is copyrighted; do not bulk-republish its compilation without permission."
+    "notes": "Career totals disputed because sources count official matches, friendlies and representative matches differently. RSSSF source is copyrighted; do not bulk-republish its compilation without permission.",
+    "player_status": "retired",
+    "card_design": 1
   },
   {
     "card_id": "rvx_fact_maradona_001",
@@ -85,6 +91,8 @@
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "rights_holder": "Reevyexe (original factual compilation only)",
     "redistribution_ok": false,
-    "notes": "Career totals withheld pending independent verification and confirmation of the source's reuse terms."
+    "notes": "Career totals withheld pending independent verification and confirmation of the source's reuse terms.",
+    "player_status": "retired",
+    "card_design": 1
   }
 ]
