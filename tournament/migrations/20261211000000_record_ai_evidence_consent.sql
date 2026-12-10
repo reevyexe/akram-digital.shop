@@ -44,13 +44,16 @@ begin
       raise exception 'Explicit AI evidence-processing consent is required.'
         using errcode = '23514';
     end if;
+    -- The database, not the client, supplies both timestamps.
+    new.submitted_at := statement_timestamp();
     new.ai_processing_consent_at := statement_timestamp();
     return new;
   end if;
 
   if new.ai_processing_consent_version is distinct from old.ai_processing_consent_version
-     or new.ai_processing_consent_at is distinct from old.ai_processing_consent_at then
-    raise exception 'AI evidence-processing consent records are immutable.'
+     or new.ai_processing_consent_at is distinct from old.ai_processing_consent_at
+     or new.submitted_at is distinct from old.submitted_at then
+    raise exception 'AI evidence consent and submission timestamps are immutable.'
       using errcode = '23514';
   end if;
   return new;
