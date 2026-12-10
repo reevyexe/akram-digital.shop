@@ -7,7 +7,7 @@
 <label>Email address<input id="email" type="email" autocomplete="email" required maxlength="254"></label>
 <label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" required></label>
 <label>Player display name<input id="display-name" type="text" maxlength="40" minlength="2" required></label>
-<label>Instagram profile link (visible to signed-in Arena members)<input id="instagram-url" type="url" inputmode="url" autocomplete="url" placeholder="https://www.instagram.com/yourusername/" maxlength="300" required></label>
+<label>Instagram profile link (optional; visible to you and signed-in active Arena members)<input id="instagram-url" type="url" inputmode="url" autocomplete="url" placeholder="https://www.instagram.com/yourusername/" maxlength="300"></label>
 <label>Base team<select id="club-id" required><option value="">Loading clubs…</option></select></label>
 <label class="rules-acceptance" style="display:flex;align-items:flex-start;gap:10px;line-height:1.6"><input id="rules-accepted" type="checkbox" required style="margin-top:5px"> <span>I have read and agree to the <a href="rules.html" target="_blank" rel="noopener" style="color:var(--cyan)">Reevyexe Arena tournament rules</a>.</span></label>
 <div class="app-actions"><button class="btn" type="submit">Create account & profile</button><button class="btn secondary" type="button" id="resend-button">Resend verification email</button></div></form>
@@ -40,6 +40,16 @@
         details
       }));
     } catch { /* The player can re-enter details after signing in if storage is unavailable. */ }
+  };
+  const normalizeInstagramProfile = (value) => {
+    if (!value) return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "https:" || !["instagram.com", "www.instagram.com"].includes(url.hostname.toLowerCase())) return null;
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (parts.length !== 1 || !/^[A-Za-z0-9._]{1,30}$/.test(parts[0])) return null;
+      return "https://www.instagram.com/" + parts[0] + "/";
+    } catch { return null; }
   };
   const clearPending = () => {
     try { localStorage.removeItem("rxy_pending_profile"); } catch {}
@@ -96,7 +106,8 @@
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const instagramUrl = document.getElementById("instagram-url").value.trim();
+    const rawInstagramUrl = document.getElementById("instagram-url").value.trim();
+    const instagramUrl = normalizeInstagramProfile(rawInstagramUrl);
     const accepted = document.getElementById("rules-accepted").checked;
     const details = {
       display_name: document.getElementById("display-name").value.trim(),
@@ -110,8 +121,8 @@
 
     if (!details.club_id) { say("Choose your base team.", true); return; }
     if (!accepted) { say("Read and accept the tournament rules before registering.", true); return; }
-    if (!/^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]+\/?$/i.test(instagramUrl)) {
-      say("Enter a valid public Instagram profile link.", true);
+    if (rawInstagramUrl && !instagramUrl) {
+      say("Enter a valid HTTPS Instagram profile link, such as https://www.instagram.com/username/.", true);
       return;
     }
 
@@ -121,7 +132,7 @@
 
       if (session) {
         if (!session.user.email_confirmed_at) throw new Error("Verify your email before completing registration.");
-        savePending(email, details);
+        savePending(session.user.email, details);
         await finish(details);
         return;
       }
@@ -130,7 +141,7 @@
         say("Enter your email address and password to create an account.", true);
         return;
       }
-      savePending(details);
+      savePending(email, details);
       say("Creating account…");
       const { data, error } = await client.auth.signUp({
         email,
