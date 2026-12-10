@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "supabase/functions/**"
+      - ".github/workflows/arena-edge-check.yml"
 permissions:
   contents: read
 
