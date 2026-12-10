@@ -567,6 +567,11 @@ declare
   capacity integer;
   current_status text;
   registered_count integer;
+  player_ids uuid[];
+  group_id uuid;
+  group_index integer;
+  player_index integer;
+  group_names text[] := array['Group A','Group B','Group C','Group D'];
 begin
   if new.status not in ('registered','active') then
     return new;
@@ -586,11 +591,51 @@ begin
   where p.tournament_id = new.tournament_id
     and p.status in ('registered','active');
 
-  if registered_count >= capacity then
-    update public.tournaments
-    set status = 'registration_closed',
-        registration_closed_at = coalesce(registration_closed_at,now())
-    where id = new.tournament_id and status = 'registration_open';
+  if registered_count < capacity then
+    return new;
+  end if;
+
+  update public.tournaments
+  set status = 'registration_closed',
+      registration_closed_at = coalesce(registration_closed_at,now())
+  where id = new.tournament_id and status = 'registration_open';
+
+  -- The first Arena tournament is a 16-player competition: draw once, then lock groups.
+  if capacity = 16
+     and not exists (select 1 from public.groups g where g.tournament_id = new.tournament_id) then
+    select array_agg(p.id order by random()) into player_ids
+    from public.players p
+    where p.tournament_id = new.tournament_id
+      and p.status in ('registered','active');
+
+    if coalesce(cardinality(player_ids),0) = 16 then
+      for group_index in 1..4 loop
+        insert into public.groups(tournament_id,name)
+        values (new.tournament_id,group_names[group_index])
+        returning id into group_id;
+
+        for player_index in ((group_index - 1) * 4 + 1)..(group_index * 4) loop
+          update public.players
+          set group_id = group_id
+          where id = player_ids[player_index];
+        end loop;
+      end loop;
+
+      insert into public.matches(tournament_id,group_id,player_1,player_2,stage,match_number,status)
+      select new.tournament_id,pairs.group_id,pairs.player_1,pairs.player_2,'group',pairs.match_number,'scheduled'
+      from (
+        select g.id as group_id,p1.id as player_1,p2.id as player_2,
+               row_number() over (partition by g.id order by random())::integer as match_number
+        from public.groups g
+        join public.players p1 on p1.group_id = g.id
+        join public.players p2 on p2.group_id = g.id and p1.id < p2.id
+        where g.tournament_id = new.tournament_id
+      ) pairs;
+
+      update public.tournaments
+      set draw_at = coalesce(draw_at,now())
+      where id = new.tournament_id;
+    end if;
   end if;
 
   return new;
@@ -603,5 +648,52 @@ drop trigger if exists players_close_registration_when_full on public.players;
 create trigger players_close_registration_when_full
 after insert or update of status on public.players
 for each row execute function private.close_registration_when_full();
+
+-- A submitted screenshot pauses the fixture countdown and creates an admin review item.
+create unique index if not exists match_reports_one_pending_per_match
+  on public.match_reports(match_id) where status = 'pending';
+
+create or replace function private.on_match_report_submitted()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  update public.matches
+  set status = 'reported',
+      reported_by = new.submitted_by,
+      screenshot_submitted_at = new.submitted_at,
+      next_fixture_due_at = new.submitted_at + interval '12 hours'
+  where id = new.match_id and status = 'scheduled';
+
+  insert into public.admin_inbox(category,title,body,reference_id)
+  values (
+    'screenshot_review',
+    'Match screenshot needs review',
+    'A player submitted match evidence. Review the screenshot and accept or correct the result.',
+    new.match_id
+  );
+
+  insert into public.arena_notifications(user_id,event_type,title,body,reference_id)
+  select participant_id,'match_evidence_submitted','Screenshot submitted',
+         'The match screenshot was submitted. The fixture countdown is paused while the result is reviewed.',
+         new.match_id
+  from (
+    select m.player_1 as participant_id from public.matches m where m.id = new.match_id
+    union
+    select m.player_2 as participant_id from public.matches m where m.id = new.match_id
+  ) participants
+  where participant_id is not null;
+
+  return new;
+end;
+$;
+
+revoke all on function private.on_match_report_submitted() from public;
+drop trigger if exists match_reports_after_submit on public.match_reports;
+create trigger match_reports_after_submit
+after insert on public.match_reports
+for each row execute function private.on_match_report_submitted();
 
 commit;
