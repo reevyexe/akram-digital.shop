@@ -61,7 +61,7 @@
     if (error || !user) return;
     const { data: adminRole } = await db.from("tournament_admins")
       .select("role").eq("user_id", user.id).maybeSingle();
-    if (adminRole && ["owner", "admin"].includes(adminRole.role) && !nav.querySelector('a[href="admin.html"]')) {
+    if (adminRole?.role === "owner" && !nav.querySelector('a[href="admin.html"]')) {
       const adminLink = document.createElement("a");
       adminLink.href = "admin.html";
       adminLink.textContent = "Admin";
