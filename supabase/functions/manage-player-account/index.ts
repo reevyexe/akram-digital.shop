@@ -53,6 +53,20 @@ Deno.serve(async (req: Request) => {
     if (authError || !authData.user) return respond({ error: "Your session is invalid. Sign in again." }, 401, origin);
     const caller = authData.user;
 
+    stage = "verify_recent_identity";
+    if (!caller.email_confirmed_at) {
+      return respond({ error: "Verify your email before managing an account." }, 403, origin);
+    }
+    const { data: claimsData, error: claimsError } = await verifier.auth.getClaims(token);
+    if (claimsError || !claimsData?.claims || claimsData.claims.sub !== caller.id) {
+      return respond({ error: "Your session could not be verified. Sign in again." }, 401, origin);
+    }
+    const authTime = Number(claimsData.claims.auth_time);
+    const now = Math.floor(Date.now() / 1000);
+    if (!Number.isFinite(authTime) || authTime > now + 60 || now - authTime > 10 * 60) {
+      return respond({ error: "For security, sign in again before deleting an account." }, 403, origin);
+    }
+
     stage = "parse_request";
     const body = await req.json().catch(() => ({}));
     const targetId = typeof body.target_user_id === "string" && body.target_user_id.trim()
