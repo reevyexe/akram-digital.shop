@@ -144,38 +144,70 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "moderation_decision") {
-      const reportId=String(body.report_id||""),decision=String(body.decision||"");
-      const {data:report,error:re}=await admin.from("moderation_reports").select("*").eq("id",reportId).maybeSingle();
-      if(re)throw re;if(!report)return corsError("Moderation report not found.",404,origin);
-      if(decision==="dismiss"){
-        const {error}=await admin.from("moderation_reports").update({ai_status:"dismissed",admin_decision:"dismissed",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",reportId);
-        if(error)throw error;
-      }else if(["warn","ban","delete_content"].includes(decision)){
-        if(decision==="delete_content"){
-          const table=report.content_type==="post"?"community_posts":report.content_type==="reply"?"community_replies":"community_polls";
-          const {error}=await admin.from(table).delete().eq("id",report.content_id);if(error)throw error;
-        }else{
-          const {data:target,error}=await admin.from(report.content_type==="post"?"community_posts":report.content_type==="reply"?"community_replies":"community_polls").select(report.content_type==="poll"?"created_by":"author_id").eq("id",report.content_id).maybeSingle();
-          if(error)throw error;
-          const targetId = target && "author_id" in target ? target.author_id : target && "created_by" in target ? target.created_by : null;
-          if(!targetId)return corsError("The content author could not be found.",404,origin);
-          if(decision==="warn"){
-            const {data:warningCount,error:warningUpdateError}=await admin.rpc("increment_player_warning",{p_player_id:targetId});
-            if(warningUpdateError)throw warningUpdateError;
-            if(warningCount===null)return corsError("The player is no longer eligible for a warning.",404,origin);
-            await notifyPlayers(admin,[targetId],"community_warning","Arena community warning","A community moderator has issued a warning about content that did not follow the Arena rules.","/tournament/hub.html",report.content_id);
-          }else{
-            const {error:banError}=await admin.from("players").update({is_banned:true,banned_at:new Date().toISOString(),ban_reason:String(body.reason||"Community rules violation").slice(0,500),status:"disqualified"}).eq("id",targetId);
-            const {error:authBanError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});if(authBanError)throw authBanError;
-            if(banError)throw banError;
-            await notifyPlayers(admin,[targetId],"account_banned","Arena account restricted","Your Arena account has been restricted by an administrator. Contact the organiser if you believe this is a mistake.","/tournament/",report.content_id);
+      const reportId=String(body.report_id||"");
+      const decision=String(body.decision||"");
+      const reason=String(body.reason||"Community rules violation").slice(0,500);
+      if(!reportId||!["dismiss","warn","ban","delete_content"].includes(decision)){
+        return corsError("Choose a report and dismiss, warn, ban or delete_content.",400,origin);
+      }
+
+      let authBanApplied=false;
+      let priorAuthBanActive=false;
+      let priorDbBan=false;
+      let targetId:string|null=null;
+      if(decision==="ban"){
+        const {data:report,error:reportError}=await admin.from("moderation_reports")
+          .select("id,content_type,content_id").eq("id",reportId).maybeSingle();
+        if(reportError)throw reportError;
+        if(!report)return corsError("Moderation report not found.",404,origin);
+        const table=report.content_type==="post"?"community_posts":report.content_type==="reply"?"community_replies":report.content_type==="poll"?"community_polls":null;
+        const authorColumn=report.content_type==="poll"?"created_by":"author_id";
+        if(!table)return corsError("The report has an unsupported content type.",400,origin);
+        const {data:content,error:contentError}=await admin.from(table).select(authorColumn).eq("id",report.content_id).maybeSingle();
+        if(contentError)throw contentError;
+        targetId=content?.[authorColumn]||null;
+        if(!targetId)return corsError("The reported content or its author could not be found.",404,origin);
+
+        const {data:player,error:playerError}=await admin.from("players").select("is_banned").eq("id",targetId).maybeSingle();
+        if(playerError)throw playerError;
+        if(!player)return corsError("The player account could not be found.",404,origin);
+        priorDbBan=player.is_banned===true;
+
+        const {data:authResult,error:authLookupError}=await admin.auth.admin.getUserById(targetId);
+        if(authLookupError)throw authLookupError;
+        const bannedUntil=authResult?.user?.banned_until ? Date.parse(authResult.user.banned_until) : 0;
+        priorAuthBanActive=Number.isFinite(bannedUntil)&&bannedUntil>Date.now();
+        if(!priorAuthBanActive){
+          const {error:banError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});
+          if(banError)throw banError;
+          authBanApplied=true;
+        }
+      }
+
+      let transition:any=null;
+      let transitionError:any=null;
+      try {
+        const result=await admin.rpc("admin_moderation_decision",{
+          p_admin_id:user.id,p_report_id:reportId,p_decision:decision,p_reason:reason
+        });
+        transition=result.data;
+        transitionError=result.error;
+      } catch(error) {
+        transitionError=error;
+      }
+
+      if(transitionError||!transition?.success){
+        if(authBanApplied&&!priorDbBan&&!priorAuthBanActive&&targetId){
+          const {error:rollbackError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"none"});
+          if(rollbackError){
+            console.error("moderation auth-ban compensation failed",{report_id:reportId});
+            throw new Error("The moderation database transition failed and account-ban rollback needs administrator review.");
           }
         }
-        const {error}=await admin.from("moderation_reports").update({ai_status:"actioned",admin_decision:decision,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",reportId);
-        if(error)throw error;
-      }else return corsError("Choose dismiss, warn, ban or delete_content.",400,origin);
-      await writeAudit(admin,user.id,"moderation_"+decision,"moderation_report",reportId,{content_type:report.content_type,content_id:report.content_id});
-      return jsonResponse({success:true},200,origin);
+        if(transitionError)throw transitionError;
+        return corsError(transition?.message||"The moderation decision could not be completed.",transition?.status||409,origin);
+      }
+      return jsonResponse({success:true,already_applied:transition.already_applied===true},200,origin);
     }
 
     if (action === "player_action") {
