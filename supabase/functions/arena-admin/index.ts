@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "overview") {
-      const [tournaments,players,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit] = await Promise.all([
+      const [tournaments,players,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance] = await Promise.all([
         admin.from("tournaments").select("id,name,status,max_players,starts_on,scheduled_start_at,registration_closed_at,draw_at,timezone").order("created_at",{ascending:false}),
         admin.from("players").select("id,display_name,status,tournament_id,group_id,club_id,instagram_url,availability_status,warning_count,inactive_match_count,is_banned,created_at").order("created_at"),
         admin.from("groups").select("id,tournament_id,name").order("name"),
@@ -152,15 +152,16 @@ Deno.serve(async (req: Request) => {
         admin.from("arena_newsletters").select("*").order("created_at",{ascending:false}).limit(50),
         admin.from("community_polls").select("*").eq("is_official",true).order("created_at",{ascending:false}).limit(50),
         admin.from("community_posts").select("id,author_id,body,is_pinned,created_at").order("created_at",{ascending:false}).limit(100),
-        admin.from("admin_audit_log").select("*").order("created_at",{ascending:false}).limit(100)
+        admin.from("admin_audit_log").select("*").order("created_at",{ascending:false}).limit(100),
+        admin.from("match_attendance").select("*").order("checked_in_at",{ascending:false}).limit(200)
       ]);
-      for (const r of [tournaments,players,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit]) if (r.error) throw r.error;
+      for (const r of [tournaments,players,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance]) if (r.error) throw r.error;
       const evidence = await Promise.all((reports.data||[]).map(async (r:any)=>{
         if(!r.screenshot_path) return {...r,screenshot_url:null};
         const {data,error}=await admin.storage.from("arena-match-evidence").createSignedUrl(r.screenshot_path,600);
         return {...r,screenshot_url:error?null:data?.signedUrl||null};
       }));
-      return jsonResponse({success:true,role:roleRow.role,tournaments:tournaments.data,players:players.data,groups:groups.data,matches:matches.data,reports:evidence,inbox:inbox.data,moderation:moderation.data,announcements:announcements.data,newsletters:newsletters.data,polls:polls.data,posts:posts.data,audit:audit.data},200,origin);
+      return jsonResponse({success:true,role:roleRow.role,tournaments:tournaments.data,players:players.data,groups:groups.data,matches:matches.data,reports:evidence,inbox:inbox.data,moderation:moderation.data,announcements:announcements.data,newsletters:newsletters.data,polls:polls.data,posts:posts.data,audit:audit.data,attendance:attendance.data},200,origin);
     }
 
     if (action === "review_result") {
@@ -243,10 +244,14 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "publish_next_fixture") {
-      const {data:tournament,error:te}=await admin.from("tournaments").select("id").in("status",["registration_closed","in_progress"]).order("created_at").limit(1).maybeSingle();
+      const {data:tournament,error:te}=await admin.from("tournaments").select("id,scheduled_start_at").in("status",["registration_closed","in_progress"]).order("created_at").limit(1).maybeSingle();
       if(te)throw te;if(!tournament)return corsError("There is no drawn tournament ready for fixtures.",409,origin);
+      if(!tournament.scheduled_start_at)return corsError("Set the tournament start date before publishing the first fixture.",409,origin);
+      if(new Date(tournament.scheduled_start_at).getTime()>Date.now())return corsError("The scheduled tournament start time has not arrived yet.",409,origin);
       const {data:pending,error:pe}=await admin.from("matches").select("id").eq("tournament_id",tournament.id).eq("status","reported").limit(1);
       if(pe)throw pe;if(pending?.length)return corsError("Review the submitted screenshot before publishing another fixture.",409,origin);
+      const {data:active,error:activeError}=await admin.from("matches").select("id").eq("tournament_id",tournament.id).eq("status","scheduled").not("preparation_started_at","is",null).limit(1);
+      if(activeError)throw activeError;if(active?.length)return corsError("The currently published fixture must be completed or resolved before another is published.",409,origin);
       const {data:due,error:de}=await admin.from("matches").select("next_fixture_due_at").eq("tournament_id",tournament.id).not("next_fixture_due_at","is",null).order("next_fixture_due_at",{ascending:false}).limit(1).maybeSingle();
       if(de)throw de;if(due?.next_fixture_due_at&&new Date(due.next_fixture_due_at).getTime()>Date.now())return corsError("The 12-hour waiting period has not finished yet.",409,origin);
       const {data:next,error:ne}=await admin.from("matches").select("*").eq("tournament_id",tournament.id).eq("status","scheduled").is("preparation_started_at",null).order("created_at").limit(1).maybeSingle();
@@ -256,6 +261,7 @@ Deno.serve(async (req: Request) => {
         scheduled_at:now.toISOString(),preparation_started_at:now.toISOString(),result_deadline_at:deadline.toISOString()
       }).eq("id",next.id).select("*").single();
       if(ue)throw ue;
+      await admin.from("tournaments").update({status:"in_progress"}).eq("id",tournament.id);
       await notifyPlayers(admin,[next.player_1,next.player_2],"fixture_published","Your next Arena fixture is ready","Your 12-hour preparation period has started. Contact your opponent using the Instagram links on the fixture page.","/tournament/fixtures.html",next.id);
       await sendFixtureEmail(admin,[next.player_1,next.player_2],published);
       await writeAudit(admin,user.id,"publish_fixture","match",next.id,{preparation_started_at:now.toISOString(),result_deadline_at:deadline.toISOString()});
@@ -308,6 +314,7 @@ Deno.serve(async (req: Request) => {
       if(!targetId||!["warn","ban","delete"].includes(decision))return corsError("Choose a player and a valid action.",400,origin);
       const {data:target,error:targetError}=await admin.from("players").select("id,display_name,warning_count").eq("id",targetId).maybeSingle();
       if(targetError)throw targetError;if(!target)return corsError("Player not found.",404,origin);
+      if(decision==="delete"&&String(body.confirm_display_name||"")!==target.display_name)return corsError("Type the exact player name to confirm account deletion.",400,origin);
       const {data:targetAdmin,error:targetAdminError}=await admin.from("tournament_admins").select("role").eq("user_id",targetId).maybeSingle();
       if(targetAdminError)throw targetAdminError;if(targetAdmin)return corsError("Administrator accounts are protected from player actions.",403,origin);
       if(decision==="warn"){
