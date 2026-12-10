@@ -144,12 +144,12 @@ revoke all on function private.is_arena_staff() from public;
 grant execute on function private.is_arena_admin() to authenticated;
 grant execute on function private.is_arena_staff() to authenticated;
 revoke all on function private.can_post() from public;
-grant execute on function private.can_post() to authenticated;
+grant execute on function private.can_post() to anon,authenticated;
 
 -- Only public player fields are readable from the browser. Email and verification state remain private.
 revoke select on public.players from anon, authenticated;
-grant select (id,tournament_id,display_name,club_id,group_id,status,created_at,
-              instagram_url,availability_status) on public.players to anon, authenticated;
+grant select (id,tournament_id,display_name,club_id,group_id,status,created_at,availability_status)
+  on public.players to anon,authenticated;
 revoke update on public.players from authenticated;
 grant update (display_name,club_id,instagram_url,availability_status)
   on public.players to authenticated;
@@ -573,7 +573,9 @@ group by p.id,p.display_name;
 create or replace view public.arena_player_directory
 with (security_invoker = false)
 as
-select p.id,p.tournament_id,p.group_id,p.display_name,p.status,p.club_id,c.name as base_team_name,p.instagram_url,p.availability_status,false as is_archived
+select p.id,p.tournament_id,p.group_id,p.display_name,p.status,p.club_id,c.name as base_team_name,
+       case when private.can_post() then p.instagram_url else null::text end as instagram_url,
+       p.availability_status,false as is_archived
 from public.players p
 left join public.clubs c on c.id=p.club_id
 union all
