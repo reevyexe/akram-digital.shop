@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
         admin.from("arena_player_directory").select("id,display_name,tournament_id,group_id,status,club_id,base_team_name,instagram_url,availability_status,is_archived"),
         admin.from("groups").select("id,tournament_id,name").order("name"),
         admin.from("matches").select("id,tournament_id,group_id,player_1,player_2,player_1_archived_id,player_2_archived_id,score_1,score_2,status,stage,match_number,scheduled_at,preparation_started_at,result_deadline_at,screenshot_submitted_at,next_fixture_due_at,winner_player_id,winner_player_id_archived,is_surrender,no_show_resolution").order("created_at"),
-        admin.from("match_reports").select("id,match_id,submitted_by,proposed_score_1,proposed_score_2,notes,status,reviewed_by,created_at,reviewed_at,submitted_at,screenshot_path").eq("status","pending").order("created_at"),
+        admin.from("match_reports").select("id,match_id,submitted_by,proposed_score_1,proposed_score_2,notes,status,reviewed_by,created_at,reviewed_at,submitted_at,screenshot_path,ai_review_status,ai_review_notes").eq("status","pending").order("created_at"),
         admin.from("admin_inbox").select("*").in("status",["open","in_review"]).order("created_at",{ascending:false}).limit(100),
         admin.from("moderation_reports").select("*").in("ai_status",["pending","reviewed"]).order("created_at",{ascending:false}).limit(100),
         admin.from("official_announcements").select("*").order("created_at",{ascending:false}).limit(50),
@@ -311,6 +311,7 @@ Deno.serve(async (req: Request) => {
             await notifyPlayers(admin,[targetId],"community_warning","Arena community warning","A community moderator has issued a warning about content that did not follow the Arena rules.","/tournament/hub.html",report.content_id);
           }else{
             const {error:banError}=await admin.from("players").update({is_banned:true,banned_at:new Date().toISOString(),ban_reason:String(body.reason||"Community rules violation").slice(0,500),status:"disqualified"}).eq("id",targetId);
+            await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});
             if(banError)throw banError;
             await notifyPlayers(admin,[targetId],"account_banned","Arena account restricted","Your Arena account has been restricted by an administrator. Contact the organiser if you believe this is a mistake.","/tournament/",report.content_id);
           }
@@ -336,6 +337,7 @@ Deno.serve(async (req: Request) => {
         await notifyPlayers(admin,[targetId],"arena_warning","Reevyexe Arena warning",String(body.reason||"Please review the Arena rules."),"/tournament/rules.html",targetId);
       }else if(decision==="ban"){
         const {error}=await admin.from("players").update({is_banned:true,banned_at:new Date().toISOString(),ban_reason:String(body.reason||"Administrator decision").slice(0,500),status:"disqualified"}).eq("id",targetId);if(error)throw error;
+        const {error:authBanError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});if(authBanError)throw authBanError;
       }else{
         const {error}=await admin.auth.admin.deleteUser(targetId);if(error)throw error;
       }
