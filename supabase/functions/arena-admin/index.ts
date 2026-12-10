@@ -196,9 +196,9 @@ Deno.serve(async (req: Request) => {
       let winnerId:string|null=null,winnerArchivedId:string|null=null;
       if(score1>score2){if(match.player_1)winnerId=match.player_1;else winnerArchivedId=match.player_1_archived_id;}
       else if(score2>score1){if(match.player_2)winnerId=match.player_2;else winnerArchivedId=match.player_2_archived_id;}
-      else if(match.stage!=="group"){
-        const supplied=String(body.winner_player_id||"");
-        if(supplied!==effectivePlayer1&&supplied!==effectivePlayer2)return corsError("A knockout draw requires the player who won after penalties.",400,origin);
+      else {
+        const supplied=String(decision==="edit"?body.winner_player_id:report.proposed_winner_player_id||"");
+        if(supplied!==effectivePlayer1&&supplied!==effectivePlayer2)return corsError("A tied score requires the verified winner after extra time and penalties.",400,origin);
         if(supplied===match.player_1||supplied===match.player_2)winnerId=supplied;else winnerArchivedId=supplied;
       }
       if(decision==="edit"||match.score_1!==score1||match.score_2!==score2){
@@ -210,7 +210,8 @@ Deno.serve(async (req: Request) => {
       }
       const {error:me}=await admin.from("matches").update({
         score_1:score1,score_2:score2,status:"confirmed",confirmed_at:new Date().toISOString(),
-        winner_player_id:winnerId,winner_player_id_archived:winnerArchivedId,is_surrender:body.is_surrender===true
+        winner_player_id:winnerId,winner_player_id_archived:winnerArchivedId,is_surrender:body.is_surrender===true,
+        next_fixture_due_at:match.next_fixture_due_at||new Date(Date.now()+12*3600000).toISOString()
       }).eq("id",match.id);
       if(me)throw me;
       const {error:re}=await admin.from("match_reports").update({status:"approved",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",reportId);
@@ -231,9 +232,9 @@ Deno.serve(async (req: Request) => {
       let winnerId:string|null=null,winnerArchivedId:string|null=null;
       if(score1>score2){if(match.player_1)winnerId=match.player_1;else winnerArchivedId=match.player_1_archived_id;}
       else if(score2>score1){if(match.player_2)winnerId=match.player_2;else winnerArchivedId=match.player_2_archived_id;}
-      else if(match.stage!=="group"){
+      else {
         const supplied=String(body.winner_player_id||"");
-        if(supplied!==effectivePlayer1&&supplied!==effectivePlayer2)return corsError("A tied knockout fixture requires the player who won after penalties.",400,origin);
+        if(supplied!==effectivePlayer1&&supplied!==effectivePlayer2)return corsError("A tied score requires the player who won after extra time and penalties.",400,origin);
         if(supplied===match.player_1||supplied===match.player_2)winnerId=supplied;else winnerArchivedId=supplied;
       }
       const reason=String(body.reason||"Administrator fixture decision").slice(0,1000);
@@ -251,14 +252,12 @@ Deno.serve(async (req: Request) => {
       await admin.from("match_reports").update({status:"rejected",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("match_id",match.id).eq("status","pending");
       await writeAudit(admin,user.id,"resolve_fixture","match",match.id,{score_1:score1,score_2:score2,reason,no_show_resolution:body.no_show_resolution||null});
       await notifyPlayers(admin,[match.player_1,match.player_2],"fixture_resolved","Fixture decision recorded",`The administrator recorded the fixture decision: ${score1}–${score2}.`,"/tournament/fixtures.html",match.id);
-      if(body.cancelled!==true)await advanceBracket(admin,match.tournament_id);
       return jsonResponse({success:true},200,origin);
     }
 
     if (action === "publish_next_fixture") {
       const {data:tournament,error:te}=await admin.from("tournaments").select("id,scheduled_start_at").in("status",["registration_closed","in_progress"]).order("created_at").limit(1).maybeSingle();
       if(te)throw te;if(!tournament)return corsError("There is no drawn tournament ready for fixtures.",409,origin);
-      await advanceBracket(admin,tournament.id);
       if(!tournament.scheduled_start_at)return corsError("Set the tournament start date before publishing the first fixture.",409,origin);
       if(new Date(tournament.scheduled_start_at).getTime()>Date.now())return corsError("The scheduled tournament start time has not arrived yet.",409,origin);
       const {data:pending,error:pe}=await admin.from("matches").select("id").eq("tournament_id",tournament.id).eq("status","reported").limit(1);
@@ -270,10 +269,15 @@ Deno.serve(async (req: Request) => {
       const {data:next,error:ne}=await admin.from("matches").select("*").eq("tournament_id",tournament.id).eq("status","scheduled").is("preparation_started_at",null).order("created_at").limit(1).maybeSingle();
       if(ne)throw ne;if(!next)return corsError("There are no unpublished fixtures remaining.",404,origin);
       const now=new Date(),deadline=new Date(now.getTime()+36*3600000);
+      const {data:teams,error:teamError}=await admin.from("arena_player_directory").select("id,base_team_name").in("id",[next.player_1,next.player_2]);
+      if(teamError)throw teamError;
+      const teamMap=Object.fromEntries((teams||[]).map((p:any)=>[p.id,p.base_team_name]));
       const {data:published,error:ue}=await admin.from("matches").update({
-        scheduled_at:now.toISOString(),preparation_started_at:now.toISOString(),result_deadline_at:deadline.toISOString()
-      }).eq("id",next.id).select("*").single();
-      if(ue)throw ue;
+        scheduled_at:now.toISOString(),preparation_started_at:now.toISOString(),result_deadline_at:deadline.toISOString(),
+        player_1_base_team_snapshot:next.player_1_base_team_snapshot||teamMap[next.player_1]||null,
+        player_2_base_team_snapshot:next.player_2_base_team_snapshot||teamMap[next.player_2]||null
+      }).eq("id",next.id).eq("status","scheduled").is("preparation_started_at",null).select("*").maybeSingle();
+      if(ue)throw ue;if(!published)return corsError("Another scheduler action already published this fixture. Refresh and try again.",409,origin);
       await admin.from("tournaments").update({status:"in_progress"}).eq("id",tournament.id);
       await notifyPlayers(admin,[next.player_1,next.player_2],"fixture_published","Your next Arena fixture is ready","Your 12-hour preparation period has started. Contact your opponent using the Instagram links on the fixture page.","/tournament/fixtures.html",next.id);
       await sendFixtureEmail(admin,[next.player_1,next.player_2],published);
