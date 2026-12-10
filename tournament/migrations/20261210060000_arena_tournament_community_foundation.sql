@@ -696,4 +696,34 @@ create trigger match_reports_after_submit
 after insert on public.match_reports
 for each row execute function private.on_match_report_submitted();
 
+-- Group standings are derived only from confirmed group-stage results.
+create or replace view public.arena_group_standings
+with (security_invoker = true)
+as
+with sides as (
+  select m.group_id,m.player_1 as player_id,m.score_1 as gf,m.score_2 as ga
+  from public.matches m
+  where m.stage = 'group' and m.status = 'confirmed' and m.group_id is not null
+  union all
+  select m.group_id,m.player_2 as player_id,m.score_2 as gf,m.score_1 as ga
+  from public.matches m
+  where m.stage = 'group' and m.status = 'confirmed' and m.group_id is not null
+)
+select p.tournament_id,p.group_id,g.name as group_name,p.id as player_id,p.display_name,
+       count(s.player_id)::integer as played,
+       count(*) filter (where s.gf > s.ga)::integer as wins,
+       count(*) filter (where s.gf = s.ga)::integer as draws,
+       count(*) filter (where s.gf < s.ga)::integer as losses,
+       coalesce(sum(s.gf),0)::integer as goals_for,
+       coalesce(sum(s.ga),0)::integer as goals_against,
+       (coalesce(sum(s.gf),0)-coalesce(sum(s.ga),0))::integer as goal_difference,
+       coalesce(sum(case when s.gf > s.ga then 3 when s.gf = s.ga then 1 else 0 end),0)::integer as points
+from public.players p
+join public.groups g on g.id = p.group_id
+left join sides s on s.player_id = p.id and s.group_id = p.group_id
+where p.status in ('registered','active','waitlisted')
+group by p.tournament_id,p.group_id,g.name,p.id,p.display_name;
+
+grant select on public.arena_group_standings to anon,authenticated;
+
 commit;
