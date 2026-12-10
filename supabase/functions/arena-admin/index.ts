@@ -271,7 +271,7 @@ Deno.serve(async (req: Request) => {
       const table=action==="publish_announcement"?"official_announcements":"arena_newsletters";
       const {data:item,error}=await admin.from(table).insert({author_id:user.id,title,body:content,published_at:body.publish===false?null:new Date().toISOString()}).select("*").single();
       if(error)throw error;
-      await writeAudit(admin,action,table,item.id,{title,published:body.publish!==false});
+      await writeAudit(admin,user.id,action,table,item.id,{title,published:body.publish!==false});
       return jsonResponse({success:true,item},201,origin);
     }
 
@@ -284,7 +284,7 @@ Deno.serve(async (req: Request) => {
       if(error)throw error;
       const {error:optionError}=await admin.from("community_poll_options").insert(options.map((option_text:string,sort_order:number)=>({poll_id:poll.id,option_text,sort_order})));
       if(optionError)throw optionError;
-      await writeAudit(admin,"create_official_poll","community_poll",poll.id,{question});
+      await writeAudit(admin,user.id,"create_official_poll","community_poll",poll.id,{question});
       return jsonResponse({success:true,poll},201,origin);
     }
 
