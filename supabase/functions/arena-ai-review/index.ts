@@ -69,6 +69,8 @@ async function createAdminReview(admin: any, category: string, title: string, bo
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
+  let action = "unknown";
+  let callerId: string | null = null;
   const options = handleOptions(req);
   if (options) return options;
   if (req.method !== "POST") return jsonResponse({ error:"Method not allowed." },405,origin);
@@ -80,7 +82,7 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action||"");
     const admin = createAdminClient();
     const { data: adminRole } = await admin.from("tournament_admins").select("role").eq("user_id",user.id).maybeSingle();
-    const isAdmin = !!adminRole && ["owner","admin"].includes(adminRole.role);
+    const isAdmin = adminRole?.role === "owner";
 
     if (action === "review_screenshot") {
       const reportId=String(body.report_id||"");
@@ -218,8 +220,18 @@ Deno.serve(async (req: Request) => {
 
     return jsonResponse({error:"Unknown AI review action."},400,origin);
   } catch(error) {
-    const message=safeError(error);
-    if(message==="AI_NOT_CONFIGURED")return jsonResponse({success:true,status:"not_configured"},200,origin);
-    return jsonResponse({error:message},400,origin);
+    const message = safeError(error);
+    if(message === "AI_NOT_CONFIGURED") return jsonResponse({success:true,status:"not_configured"},200,origin);
+    const status = message.includes("Rate limit") ? 429
+      : message === "Authentication required." || message === "Invalid or expired session." ? 401
+      : message === "Verify your email before continuing." ? 403
+      : 500;
+    console.error("arena-ai-review request failed", {
+      action,
+      caller_id: callerId,
+      status,
+      message: message.slice(0, 500)
+    });
+    return jsonResponse({error:status === 500 ? "AI review could not be completed. Please try again." : message},status,origin);
   }
 });
