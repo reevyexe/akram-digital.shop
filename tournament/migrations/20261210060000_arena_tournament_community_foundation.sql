@@ -182,6 +182,7 @@ create table if not exists public.community_polls (
   is_official boolean not null default false,
   is_closed boolean not null default false,
   closes_at timestamptz,
+  published_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -287,7 +288,7 @@ drop policy if exists "members can create community posts" on public.community_p
 create policy "members can create community posts" on public.community_posts
   for insert to authenticated with check (
     author_id = (select auth.uid())
-    and not exists (select 1 from public.players p where p.id = author_id and p.is_banned)
+    and exists (select 1 from public.players p where p.id = author_id and p.status in ('registered','active','waitlisted') and not p.is_banned)
   );
 drop policy if exists "authors and admins can edit community posts" on public.community_posts;
 create policy "authors and admins can edit community posts" on public.community_posts
@@ -321,8 +322,11 @@ drop policy if exists "members can create community polls" on public.community_p
 create policy "members can create community polls" on public.community_polls
   for insert to authenticated with check (
     created_by = (select auth.uid()) and is_official = false
-    and not exists (select 1 from public.players p where p.id = created_by and p.is_banned)
+    and exists (select 1 from public.players p where p.id = created_by and p.status in ('registered','active','waitlisted') and not p.is_banned)
   );
+drop policy if exists "admins can create official polls" on public.community_polls;
+create policy "admins can create official polls" on public.community_polls
+  for insert to authenticated with check (private.is_arena_admin() and created_by = (select auth.uid()) and is_official = true);
 drop policy if exists "poll owners and admins can update polls" on public.community_polls;
 create policy "poll owners and admins can update polls" on public.community_polls
   for update to authenticated using (created_by = (select auth.uid()) or private.is_arena_admin())
@@ -349,8 +353,9 @@ create policy "poll owners and admins manage options" on public.community_poll_o
   );
 
 drop policy if exists "public can see poll vote totals" on public.community_poll_votes;
-create policy "public can see poll vote totals" on public.community_poll_votes
-  for select to anon,authenticated using (true);
+drop policy if exists "voters can see their own poll vote" on public.community_poll_votes;
+create policy "voters can see their own poll vote" on public.community_poll_votes
+  for select to authenticated using (voter_id = (select auth.uid()));
 drop policy if exists "members can vote once per poll" on public.community_poll_votes;
 create policy "members can vote once per poll" on public.community_poll_votes
   for insert to authenticated with check (
@@ -373,7 +378,7 @@ create policy "public can read published announcements" on public.official_annou
 drop policy if exists "admins manage announcements" on public.official_announcements;
 create policy "admins manage announcements" on public.official_announcements
   for all to authenticated using (private.is_arena_admin())
-  with check (private.is_arena_admin() and author_id = (select auth.uid()));
+  with check (private.is_arena_admin());
 
 drop policy if exists "public can read published newsletters" on public.arena_newsletters;
 create policy "public can read published newsletters" on public.arena_newsletters
@@ -381,7 +386,7 @@ create policy "public can read published newsletters" on public.arena_newsletter
 drop policy if exists "admins manage newsletters" on public.arena_newsletters;
 create policy "admins manage newsletters" on public.arena_newsletters
   for all to authenticated using (private.is_arena_admin())
-  with check (private.is_arena_admin() and author_id = (select auth.uid()));
+  with check (private.is_arena_admin());
 
 drop policy if exists "admins read moderation reports" on public.moderation_reports;
 create policy "admins read moderation reports" on public.moderation_reports
@@ -400,16 +405,30 @@ create policy "admins manage inbox" on public.admin_inbox
   with check (private.is_arena_admin());
 
 -- Explicit grants; RLS remains the row-level security boundary.
-grant select,insert,update,delete on public.community_posts to authenticated;
+grant select,insert,delete on public.community_posts to authenticated;
+revoke update on public.community_posts from authenticated;
+grant update (body) on public.community_posts to authenticated;
 grant select on public.community_posts to anon;
-grant select,insert,update,delete on public.community_replies to authenticated;
+grant select,insert,delete on public.community_replies to authenticated;
+revoke update on public.community_replies from authenticated;
+grant update (body) on public.community_replies to authenticated;
 grant select on public.community_replies to anon;
-grant select,insert,update,delete on public.community_polls to authenticated;
+grant select,insert,delete on public.community_polls to authenticated;
+revoke update on public.community_polls from authenticated;
+grant update (question,closes_at,is_closed) on public.community_polls to authenticated;
 grant select on public.community_polls to anon;
 grant select,insert,update,delete on public.community_poll_options to authenticated;
 grant select on public.community_poll_options to anon;
+
+-- Expose only aggregate poll totals; individual voter identities and choices stay private.
+create or replace view public.community_poll_results
+with (security_invoker = false)
+as
+select poll_id,option_id,count(*)::integer as vote_count
+from public.community_poll_votes
+group by poll_id,option_id;
+grant select on public.community_poll_results to anon,authenticated;
 grant select,insert on public.community_poll_votes to authenticated;
-grant select on public.community_poll_votes to anon;
 grant select,insert,update,delete on public.official_announcements to authenticated;
 grant select on public.official_announcements to anon;
 grant select,insert,update,delete on public.arena_newsletters to authenticated;
@@ -450,10 +469,10 @@ create or replace view public.arena_leaderboards
 with (security_invoker = true)
 as
 select s.*,
-       rank() over (order by goals_scored desc, matches_played asc, player_id) as goals_rank,
-       rank() over (order by goals_conceded asc, matches_played desc, player_id) as defence_rank,
-       rank() over (order by wins desc, goal_difference desc, player_id) as wins_rank,
-       rank() over (order by losses desc, matches_played desc, player_id) as losses_rank
+       rank() over (order by goals_scored desc) as goals_rank,
+       rank() over (order by goals_conceded asc, matches_played desc) as defence_rank,
+       rank() over (order by wins desc, goal_difference desc) as wins_rank,
+       rank() over (order by losses desc, matches_played desc) as losses_rank
 from public.player_tournament_stats s;
 
 grant select on public.arena_leaderboards to anon,authenticated;
