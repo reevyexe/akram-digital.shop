@@ -115,7 +115,7 @@ Deno.serve(async (req: Request) => {
       let winnerId:string|null=null,winnerArchivedId:string|null=null;
       if(score1>score2){if(match.player_1)winnerId=match.player_1;else winnerArchivedId=match.player_1_archived_id;}
       else if(score2>score1){if(match.player_2)winnerId=match.player_2;else winnerArchivedId=match.player_2_archived_id;}
-      else {
+      else if(match.stage!=="group") {
         const supplied=String(decision==="edit"?body.winner_player_id:report.proposed_winner_player_id||"");
         if(supplied!==effectivePlayer1&&supplied!==effectivePlayer2)return corsError("A tied score requires the verified winner after extra time and penalties.",400,origin);
         if(supplied===match.player_1||supplied===match.player_2)winnerId=supplied;else winnerArchivedId=supplied;
@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
       else if(score2>score1){if(match.player_2)winnerId=match.player_2;else winnerArchivedId=match.player_2_archived_id;}
       else if(body.no_show_resolution==="both_absent"){
         if(score1!==0||score2!==0)return corsError("A both-absent fixture must be recorded as 0–0.",400,origin);
-      }else {
+      }else if(match.stage!=="group") {
         const supplied=String(body.winner_player_id||"");
         if(supplied!==effectivePlayer1&&supplied!==effectivePlayer2)return corsError("A tied score requires the player who won after extra time and penalties.",400,origin);
         if(supplied===match.player_1||supplied===match.player_2)winnerId=supplied;else winnerArchivedId=supplied;
