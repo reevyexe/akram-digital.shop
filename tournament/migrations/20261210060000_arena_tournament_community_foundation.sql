@@ -113,10 +113,27 @@ as $$
   );
 $$;
 
+create or replace function private.can_post()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.players p
+    where p.id = (select auth.uid())
+      and p.status in ('registered','active','waitlisted')
+      and not p.is_banned
+  );
+$;
+
 revoke all on function private.is_arena_admin() from public;
 revoke all on function private.is_arena_staff() from public;
 grant execute on function private.is_arena_admin() to authenticated;
 grant execute on function private.is_arena_staff() to authenticated;
+revoke all on function private.can_post() from public;
+grant execute on function private.can_post() to authenticated;
 
 -- Only public player fields are readable from the browser. Email and verification state remain private.
 revoke select on public.players from anon, authenticated;
@@ -264,6 +281,68 @@ alter table public.arena_newsletters enable row level security;
 alter table public.moderation_reports enable row level security;
 alter table public.admin_inbox enable row level security;
 
+-- Screenshot evidence is private to fixture participants and tournament staff.
+drop policy if exists "staff can read match reports" on public.match_reports;
+create policy "staff can read match reports" on public.match_reports
+  for select to authenticated using (private.is_arena_staff());
+drop policy if exists "participants can read match reports" on public.match_reports;
+create policy "participants can read match reports" on public.match_reports
+  for select to authenticated using (
+    exists (
+      select 1 from public.matches m
+      where m.id = match_id
+        and ((m.player_1 = (select auth.uid())) or (m.player_2 = (select auth.uid())))
+    )
+  );
+drop policy if exists "participants can submit match reports" on public.match_reports;
+create policy "participants can submit match reports" on public.match_reports
+  for insert to authenticated with check (
+    submitted_by = (select auth.uid())
+    and status = 'pending'
+    and screenshot_path is not null
+    and exists (
+      select 1 from public.matches m
+      where m.id = match_id
+        and m.status = 'scheduled'
+        and ((m.player_1 = (select auth.uid())) or (m.player_2 = (select auth.uid())))
+    )
+  );
+grant select,insert on public.match_reports to authenticated;
+
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('arena-match-evidence','arena-match-evidence',false,10485760,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do nothing;
+
+drop policy if exists "fixture participants upload evidence" on storage.objects;
+create policy "fixture participants upload evidence" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'arena-match-evidence'
+    and split_part(name,'/',2) = (select auth.uid())::text
+    and exists (
+      select 1 from public.matches m
+      where m.id::text = split_part(name,'/',1)
+        and m.status = 'scheduled'
+        and (m.player_1 = (select auth.uid()) or m.player_2 = (select auth.uid()))
+    )
+  );
+
+drop policy if exists "fixture participants and staff read evidence" on storage.objects;
+create policy "fixture participants and staff read evidence" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'arena-match-evidence'
+    and (
+      private.is_arena_staff()
+      or (
+        split_part(name,'/',2) = (select auth.uid())::text
+        and exists (
+          select 1 from public.matches m
+          where m.id::text = split_part(name,'/',1)
+            and (m.player_1 = (select auth.uid()) or m.player_2 = (select auth.uid()))
+        )
+      )
+    )
+  );
+
 -- Result history and notifications are private to the relevant staff/player.
 drop policy if exists "staff can read result audit" on public.match_result_audit;
 create policy "staff can read result audit" on public.match_result_audit
@@ -288,7 +367,7 @@ drop policy if exists "members can create community posts" on public.community_p
 create policy "members can create community posts" on public.community_posts
   for insert to authenticated with check (
     author_id = (select auth.uid())
-    and exists (select 1 from public.players p where p.id = author_id and p.status in ('registered','active','waitlisted') and not p.is_banned)
+    and private.can_post()
   );
 drop policy if exists "authors and admins can edit community posts" on public.community_posts;
 create policy "authors and admins can edit community posts" on public.community_posts
@@ -322,7 +401,7 @@ drop policy if exists "members can create community polls" on public.community_p
 create policy "members can create community polls" on public.community_polls
   for insert to authenticated with check (
     created_by = (select auth.uid()) and is_official = false
-    and exists (select 1 from public.players p where p.id = created_by and p.status in ('registered','active','waitlisted') and not p.is_banned)
+    and private.can_post()
   );
 drop policy if exists "admins can create official polls" on public.community_polls;
 create policy "admins can create official polls" on public.community_polls
