@@ -13,7 +13,7 @@ create table if not exists public.fact_cards (
   goals integer check (goals is null or goals >= 0),
   assists integer check (assists is null or assists >= 0),
   honours jsonb not null default '[]'::jsonb,
-  portrait_url text not null default '' check (portrait_url = ''),
+  portrait_url text default null check (portrait_url is null),
   source_name text not null,
   source_url text not null check (source_url like 'https://%'),
   source_checked_at date,
