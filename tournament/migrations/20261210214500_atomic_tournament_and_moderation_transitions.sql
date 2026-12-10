@@ -31,7 +31,7 @@ BEGIN
     FROM unnest(ARRAY[m.player_1,m.player_2]) AS q(x) WHERE x IS NOT NULL;
    RETURN jsonb_build_object('success',true,'message','Evidence rejected. The fixture is ready for a new submission.');
   END IF;
-  IF d NOT IN ('approve','edit') THEN RETURN jsonb_build_object('success',false,'status',400,'message','Choose approve, edit or reject.'); END IF;
+  IF d IS NULL OR d NOT IN ('approve','edit') THEN RETURN jsonb_build_object('success',false,'status',400,'message','Choose approve, edit or reject.'); END IF;
   s1:=CASE WHEN d='edit' THEN nullif(p_payload->>'score_1','')::integer ELSE r.proposed_score_1 END;
   s2:=CASE WHEN d='edit' THEN nullif(p_payload->>'score_2','')::integer ELSE r.proposed_score_2 END;
   IF s1 IS NULL OR s2 IS NULL OR s1<0 OR s2<0 OR s1>99 OR s2>99 THEN RETURN jsonb_build_object('success',false,'status',400,'message','Enter valid non-negative scores.'); END IF;
@@ -39,7 +39,7 @@ BEGIN
   IF s1>s2 THEN w:=m.player_1; wa:=CASE WHEN m.player_1 IS NULL THEN m.player_1_archived_id END;
   ELSIF s2>s1 THEN w:=m.player_2; wa:=CASE WHEN m.player_2 IS NULL THEN m.player_2_archived_id END;
   ELSIF m.stage<>'group' THEN
-   w:=nullif(p_payload->>'winner_player_id','')::uuid;
+   w:=CASE WHEN d='edit' THEN nullif(p_payload->>'winner_player_id','')::uuid ELSE r.proposed_winner_player_id END;
    IF w IS NULL OR (w IS DISTINCT FROM m.player_1 AND w IS DISTINCT FROM m.player_2) THEN
     RETURN jsonb_build_object('success',false,'status',400,'message','A tied knockout score requires the verified winner after extra time and penalties.');
    END IF;
@@ -74,9 +74,10 @@ BEGIN
   ELSIF s2>s1 THEN w:=m.player_2; wa:=CASE WHEN m.player_2 IS NULL THEN m.player_2_archived_id END;
   ELSIF m.stage<>'group' AND no_show IS DISTINCT FROM 'both_absent' THEN
    w:=nullif(p_payload->>'winner_player_id','')::uuid;
-   IF w IS NULL OR (w IS DISTINCT FROM m.player_1 AND w IS DISTINCT FROM m.player_2) THEN
-    RETURN jsonb_build_object('success',false,'status',400,'message','A tied knockout score requires the player who won after extra time and penalties.');
-   END IF;
+   IF w IS NULL THEN RETURN jsonb_build_object('success',false,'status',400,'message','A tied knockout score requires the player who won after extra time and penalties.'); END IF;
+   IF w IS NOT DISTINCT FROM m.player_1 OR w IS NOT DISTINCT FROM m.player_2 THEN NULL;
+   ELSIF w IS NOT DISTINCT FROM m.player_1_archived_id OR w IS NOT DISTINCT FROM m.player_2_archived_id THEN wa:=w; w:=NULL;
+   ELSE RETURN jsonb_build_object('success',false,'status',400,'message','A tied knockout score requires the player who won after extra time and penalties.'); END IF;
   END IF;
   reason_text:=left(coalesce(p_payload->>'reason','Administrator fixture decision'),1000);
   new_status:=CASE WHEN coalesce((p_payload->>'cancelled')::boolean,false) THEN 'cancelled' ELSE 'confirmed' END;
