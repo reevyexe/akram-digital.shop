@@ -108,8 +108,9 @@ db.from('player_profiles').select('favorite_player_name').eq('user_id',id).maybe
 db.from('matches').select('player_1,player_2,score_1,score_2').eq('status','confirmed').or('player_1.eq.'+id+',player_2.eq.'+id),
 db.from('tournaments').select('name,champion_player_id').eq('id',p.tournament_id).maybeSingle(),
 p.club_id?db.from('clubs').select('name').eq('id',p.club_id).maybeSingle():Promise.resolve({data:null,error:null}),
-viewer?db.from('friendships').select('id,user_low,user_high,requested_by,status').or('user_low.eq.'+id+',user_high.eq.'+id):Promise.resolve({data:[],error:null})
-]);for(const r of [pr,mr,tr,cr,fr])if(r.error)throw r.error;
+viewer?db.from('friendships').select('id,user_low,user_high,requested_by,status').or('user_low.eq.'+id+',user_high.eq.'+id):Promise.resolve({data:[],error:null}),
+p.tournament_id?db.from('matches').select('id,player_1,player_2,status,stage,preparation_started_at,result_deadline_at,screenshot_submitted_at,next_fixture_due_at').eq('tournament_id',p.tournament_id).or('player_1.eq.'+id+',player_2.eq.'+id).in('status',['scheduled','reported']).not('preparation_started_at','is',null).order('preparation_started_at',{ascending:false}).limit(1).maybeSingle():Promise.resolve({data:null,error:null})
+]);for(const r of [pr,mr,tr,cr,fr,xr])if(r.error)throw r.error;
 let w=0,d=0,l=0,gf=0,ga=0;for(const m of mr.data||[]){const a=m.player_1===id?m.score_1:m.score_2,b=m.player_1===id?m.score_2:m.score_1;if(a==null||b==null)continue;gf+=a;ga+=b;if(a>b)w++;else if(a===b)d++;else l++}
 const champion=tr.data?.champion_player_id===id;$('hero').classList.toggle('champion',champion);put('player-name',p.display_name);put('player-sub',(cr.data?.name||'Base team not set')+' · '+(tr.data?.name||'Reevyexe Arena')+' · '+p.status);const profileLinks=$('profile-links');profileLinks.replaceChildren();const availability=document.createElement('span');availability.className='availability-pill';availability.textContent='Availability · '+({available:'Available',busy:'Busy',unavailable:'Unavailable'}[p.availability_status||'available']);profileLinks.append(availability);if(p.instagram_url){const insta=document.createElement('a');insta.href=p.instagram_url;insta.target='_blank';insta.rel='noopener noreferrer';insta.textContent='Instagram ↗';profileLinks.append(insta)}if(viewer&&viewer.id===id){const edit=button('Edit profile details',async()=>{$('profile-edit').classList.toggle('is-open')});$('social-actions').append(edit);$('edit-instagram').value=p.instagram_url||'';$('edit-availability').value=p.availability_status||'available';$('cancel-profile').addEventListener('click',()=>$('profile-edit').classList.remove('is-open'));$('save-profile').addEventListener('click',async()=>{const url=$('edit-instagram').value.trim(),availabilityValue=$('edit-availability').value;if(url&&!/^https:\\/\\/(www\\.)?instagram\\.com\\/[A-Za-z0-9._]+\\/?$/i.test(url)){status('Enter a valid Instagram profile URL.',true);return}const save=$('save-profile');save.disabled=true;try{const {error}=await db.from('players').update({instagram_url:url||null,availability_status:availabilityValue}).eq('id',id);if(error)throw error;p.instagram_url=url||null;p.availability_status=availabilityValue;profileLinks.replaceChildren();availability.textContent='Availability · '+({available:'Available',busy:'Busy',unavailable:'Unavailable'}[availabilityValue]);profileLinks.append(availability);if(url){const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Instagram ↗';profileLinks.append(link)}$('profile-edit').classList.remove('is-open');status('Profile details updated.')}catch(e){status(e.message||'Could not update profile details.',true)}finally{save.disabled=false}})}if(champion)$('champion').innerHTML='<span class="champion-mark">♛ ARENA CHAMPION</span>';
 const values=[['Matches',w+d+l],['Wins',w],['Draws',d],['Losses',l],['Goals scored',gf],['Goals conceded',ga],['Goal difference',gf-ga],['Win rate',(w+d+l)?Math.round(w/(w+d+l)*100)+'%':'0%']];
@@ -118,6 +119,30 @@ const awards=[];if(w>=1)awards.push('First Victory');if(w>=5)awards.push('5 Wins
 $('achievements').replaceChildren(...(awards.length?awards.map(x=>{const e=document.createElement('span');e.className='achievement';e.textContent=x;return e}):[Object.assign(document.createElement('span'),{className:'empty',textContent:'Your first achievement appears after a confirmed result.'})]));
 
 put('record','Calculated from '+(w+d+l)+' confirmed matches across all tournaments visible to the Arena. Stats update as results are confirmed.');
+if(viewer&&viewer.id===id){
+ const fixture=xr.data,section=$('next-fixture-section'),box=$('next-fixture');section.hidden=false;box.replaceChildren();
+ if(!fixture){box.textContent='No active fixture right now. Your next fixture will appear here when it is published.'}
+ else{
+  const opponentId=fixture.player_1===id?fixture.player_2:fixture.player_1;
+  const {data:opponent,error:opponentError}=await db.from('players').select('id,display_name,instagram_url').eq('id',opponentId).maybeSingle();if(opponentError)throw opponentError;
+  const heading=document.createElement('strong');heading.textContent=opponent?.display_name||'Opponent';box.append(heading);
+  const details=document.createElement('p');details.className='profile-sub';details.textContent=fixture.stage.replace('_',' ').toUpperCase()+' · '+(fixture.status==='reported'?'Screenshot submitted':'Scheduled');box.append(details);
+  if(opponent?.instagram_url){const link=document.createElement('a');link.href=opponent.instagram_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Contact opponent on Instagram ↗';link.style.color='var(--cyan)';box.append(link)}
+  if(fixture.screenshot_submitted_at||fixture.status==='reported'){
+   const paused=document.createElement('p');paused.className='profile-sub';paused.textContent='Screenshot submitted · countdown paused while the administrator reviews the result.';box.append(paused);
+  }else if(fixture.preparation_started_at){
+   const timer=document.createElement('p');timer.className='fixture-countdown';const output=document.createElement('strong');timer.append('Preparation time remaining: ',output);box.append(timer);
+   const end=new Date(fixture.preparation_started_at).getTime()+12*3600000;
+   const update=()=>{const remaining=end-Date.now();if(remaining<=0){output.textContent='00:00:00';timer.firstChild.textContent='Preparation period complete · ';}else{const h=Math.floor(remaining/3600000),m=Math.floor(remaining%3600000/60000),sec=Math.floor(remaining%60000/1000);output.textContent=[h,m,sec].map(v=>String(v).padStart(2,'0')).join(':')}};
+   update();const interval=window.setInterval(()=>{update();if(Date.now()>=end)window.clearInterval(interval)},1000);
+  }else{
+   const waiting=document.createElement('p');waiting.className='profile-sub';waiting.textContent='Fixture assigned · preparation countdown has not started yet.';box.append(waiting);
+  }
+  if(fixture.result_deadline_at){const deadline=document.createElement('p');deadline.className='profile-sub';deadline.textContent='Match deadline · '+new Date(fixture.result_deadline_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Algiers'})+' Algeria time';box.append(deadline)}
+  const link=document.createElement('a');link.href='fixtures.html';link.className='btn secondary';link.textContent='Open fixture centre';box.append(link);
+ }
+}
+
 const defaultPositions=[{role:'GK',x:50,y:91},{role:'LB',x:17,y:75},{role:'CB',x:39,y:78},{role:'CB',x:61,y:78},{role:'RB',x:83,y:75},{role:'DMF',x:50,y:60},{role:'CMF',x:36,y:47},{role:'AMF',x:64,y:44},{role:'LWF',x:18,y:24},{role:'CF',x:50,y:17},{role:'RWF',x:82,y:24}];
 const defaultTactics={attacking_style:'Possession Game',build_up:'Short Pass',attacking_area:'Wide',defensive_style:'Frontline Pressure',pressing:'Aggressive',defensive_line:50,compactness:60,support_range:45,attacking_support:'Balanced'};
 const roleOptions=['GK','LB','CB','RB','DMF','CMF','AMF','LWF','RWF','CF','SS'];
