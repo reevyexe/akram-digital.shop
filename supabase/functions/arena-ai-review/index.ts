@@ -2,6 +2,15 @@ import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requi
 
 const MODEL = Deno.env.get("ARENA_AI_MODEL") || "gpt-4.1-mini";
 
+function errorMeta(error: unknown) {
+  return {
+    error_name: error instanceof Error ? error.name : "UnknownError",
+    error_code: error && typeof error === "object" && "code" in error
+      ? String((error as { code?: unknown }).code ?? "unknown")
+      : "unknown"
+  };
+}
+
 function outputText(data: any): string {
   if (typeof data?.output_text === "string") return data.output_text;
   const parts: string[] = [];
@@ -73,7 +82,6 @@ async function createAdminReview(admin: any, category: string, title: string, bo
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   let action = "unknown";
-  let callerId: string | null = null;
   const options = handleOptions(req);
   if (options) return options;
   if (req.method !== "POST") return jsonResponse({ error:"Method not allowed." },405,origin);
@@ -83,7 +91,6 @@ Deno.serve(async (req: Request) => {
     await enforceRateLimit(user.id,"arena-ai-review",20,60);
     const body = await req.json().catch(()=>({}));
     action = String(body.action||"");
-    callerId = user.id;
     const admin = createAdminClient();
     const { data: adminRole, error: adminRoleError } = await admin.from("tournament_admins").select("role").eq("user_id",user.id).maybeSingle();
     if (adminRoleError) throw adminRoleError;
@@ -162,7 +169,7 @@ Deno.serve(async (req: Request) => {
         const reviewBody=notes+"\nFixture: "+(p1?.display_name||"Player 1")+" vs "+(p2?.display_name||"Player 2")+".";
         await createAdminReview(admin,"screenshot_review","Screenshot needs manual review",reviewBody,match.id);
         try { const sent=await sendAdminEmail(admin,"Reevyexe Arena: screenshot needs review",reviewBody); if(!sent)console.warn("Screenshot review email was not sent."); }
-        catch(emailError) { console.error("Screenshot review email failed",safeError(emailError)); }
+        catch(emailError) { console.error("Screenshot review email failed",errorMeta(emailError)); }
       }
       return jsonResponse({success:true,status,summary:result.summary,administrator_approval_required:true},200,origin);
     }
@@ -236,13 +243,13 @@ Deno.serve(async (req: Request) => {
         if(warningError)throw warningError;
         if(issued===true){
           try { const sent=await sendAdminEmail(admin,"Reevyexe Arena: automatic first warning issued",adminMessage); if(!sent)console.warn("Automatic warning email was not sent."); }
-          catch(emailError) { console.error("Automatic warning email failed",safeError(emailError)); }
+          catch(emailError) { console.error("Automatic warning email failed",errorMeta(emailError)); }
           return jsonResponse({success:true,status:"automatic_first_warning",report_id:report.id},200,origin);
         }
       }
       await createAdminReview(admin,"moderation","Community content needs administrator review",adminMessage,contentId);
       try { const sent=await sendAdminEmail(admin,"Reevyexe Arena: community content needs review",adminMessage); if(!sent)console.warn("Community review email was not sent."); }
-      catch(emailError) { console.error("Community review email failed",safeError(emailError)); }
+      catch(emailError) { console.error("Community review email failed",errorMeta(emailError)); }
       return jsonResponse({success:true,status:"administrator_review",report_id:report.id},200,origin);
     }
 
@@ -256,9 +263,8 @@ Deno.serve(async (req: Request) => {
       : 500;
     console.error("arena-ai-review request failed", {
       action,
-      caller_id: callerId,
       status,
-      message: message.slice(0, 500)
+      ...errorMeta(error)
     });
     return jsonResponse({error:status === 500 ? "AI review could not be completed. Please try again." : message},status,origin);
   }
