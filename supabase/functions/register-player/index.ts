@@ -62,7 +62,7 @@ Deno.serve(async (req: Request) => {
       }
       throw registrationError;
     }
-    if (!player || typeof player !== "object") {
+    if (!player || typeof player.id !== "string" || player.id !== user.id) {
       throw new Error("Atomic registration returned no player record.");
     }
 
