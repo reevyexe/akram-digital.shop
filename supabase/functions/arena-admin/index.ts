@@ -226,7 +226,7 @@ Deno.serve(async (req: Request) => {
         }else{
           const {data:target,error}=await admin.from(report.content_type==="post"?"community_posts":report.content_type==="reply"?"community_replies":"community_polls").select(report.content_type==="poll"?"created_by":"author_id").eq("id",report.content_id).maybeSingle();
           if(error)throw error;
-          const targetId=target?.author_id||target?.created_by;
+          const targetId = target && "author_id" in target ? target.author_id : target && "created_by" in target ? target.created_by : null;
           if(!targetId)return corsError("The content author could not be found.",404,origin);
           if(decision==="warn"){
             const {data:player,error:playerError}=await admin.from("players").select("warning_count").eq("id",targetId).single();if(playerError)throw playerError;
@@ -296,7 +296,7 @@ Deno.serve(async (req: Request) => {
       if(!["resolved","dismissed","in_review"].includes(status))return corsError("Invalid inbox status.",400,origin);
       const {error}=await admin.from("admin_inbox").update({status,resolved_at:status==="resolved"||status==="dismissed"?new Date().toISOString():null,resolved_by:user.id}).eq("id",inboxId);
       if(error)throw error;
-      await writeAudit(admin,"resolve_admin_inbox","admin_inbox",inboxId,{status});
+      await writeAudit(admin,user.id,"resolve_admin_inbox","admin_inbox",inboxId,{status});
       return jsonResponse({success:true},200,origin);
     }
 
