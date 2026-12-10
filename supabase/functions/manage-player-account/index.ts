@@ -67,10 +67,20 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    stage = "rate_limit";
+    const { data: rateAllowed, error: rateError } = await admin.rpc("consume_function_rate_limit", {
+      p_user_id: caller.id, p_action: "manage-player-account", p_max_requests: 3, p_window_seconds: 600,
+    });
+    if (rateError) throw rateError;
+    if (rateAllowed !== true) return respond({ error: "Too many account-management attempts. Please try again later." }, 429, origin);
+
     stage = "load_target_player";
     const { data: target, error: targetError } = await admin
       .from("players").select("id,display_name").eq("id", targetId).maybeSingle();
     if (targetError) throw targetError;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId)) {
+      return respond({ error: "Choose a valid player account." }, 400, origin);
+    }
     if (!target) return respond({ error: "That player profile no longer exists." }, 404, origin);
     if (!confirmation || confirmation !== target.display_name) {
       return respond({ error: "Type the player's exact display name to confirm deletion." }, 400, origin);
