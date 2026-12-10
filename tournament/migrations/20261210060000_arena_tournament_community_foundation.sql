@@ -155,6 +155,60 @@ revoke update on public.players from authenticated;
 grant update (display_name,instagram_url,availability_status)
   on public.players to authenticated;
 
+-- Serialize registration attempts and reject any registration after the 16th seat is taken.
+create or replace function private.enforce_registration_capacity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  capacity integer;
+  current_status text;
+  registered_count integer;
+begin
+  if new.status not in ('registered','active') then
+    return new;
+  end if;
+
+  select t.max_players,t.status into capacity,current_status
+  from public.tournaments t
+  where t.id=new.tournament_id
+  for update;
+
+  if capacity is null then
+    raise exception using errcode='23514',message='Tournament not found.';
+  end if;
+
+  if tg_op='UPDATE' and old.status in ('registered','active') then
+    return new;
+  end if;
+
+  if current_status<>'registration_open' then
+    raise exception using errcode='23514',message='Registration is closed.';
+  end if;
+
+  select count(*) into registered_count
+  from public.players p
+  where p.tournament_id=new.tournament_id
+    and p.status in ('registered','active')
+    and (tg_op='INSERT' or p.id<>new.id);
+
+  if registered_count>=capacity then
+    raise exception using errcode='23514',message='The tournament has reached its player limit.';
+  end if;
+
+  return new;
+end;
+$;
+revoke all on function private.enforce_registration_capacity() from public;
+
+drop trigger if exists players_enforce_registration_capacity on public.players;
+create trigger players_enforce_registration_capacity
+before insert or update of status on public.players
+for each row execute function private.enforce_registration_capacity();
+
+
 create table if not exists public.match_result_audit (
   id uuid primary key default gen_random_uuid(),
   match_id uuid not null references public.matches(id) on delete cascade,
