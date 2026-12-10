@@ -993,7 +993,7 @@ begin
 
   if exists(select 1 from public.matches where tournament_id=p_tournament_id and stage='final' and status='confirmed' and winner_player_id is not null) then
     update public.tournaments t
-    set status='completed',champion_player_id=m.winner_player_id,completed_at=coalesce(t.completed_at,now())
+    set status='completed',champion_player_id=m.winner_player_id,champion_player_id_archived=m.winner_player_id_archived,completed_at=coalesce(t.completed_at,now())
     from public.matches m
     where t.id=p_tournament_id and m.tournament_id=t.id and m.stage='final'
       and m.status='confirmed' and m.winner_player_id is not null;
@@ -1222,7 +1222,7 @@ begin
   select user_id into system_admin from public.tournament_admins where role='owner' order by created_at limit 1;
 
   insert into public.archived_players(id,tournament_id,group_id,display_name,base_team_name,status,created_at,archive_reason)
-  values(old.id,old.tournament_id,old.group_id,old.display_name,team_name,old.status,old.created_at,'account_deleted')
+  values(old.id,old.tournament_id,old.group_id,old.display_name,team_name,'withdrawn',old.created_at,'account_deleted')
   on conflict(id) do nothing;
 
   update public.tournaments set champion_player_id_archived=old.id where champion_player_id=old.id;
