@@ -99,8 +99,10 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     const message = safeError(error);
     const status = message.includes("Rate limit") ? 429
-      : message.includes("Authentication") || message.includes("session") || message.includes("Verify") ? 401
-      : 400;
-    return jsonResponse({ error: message }, status, origin);
+      : message === "Authentication required." || message === "Invalid or expired session." ? 401
+      : message === "Verify your email before continuing." ? 403
+      : 500;
+    console.error("register-player request failed", { status, message: message.slice(0, 500) });
+    return jsonResponse({ error: status === 500 ? "Registration could not be completed. Please try again." : message }, status, origin);
   }
 });

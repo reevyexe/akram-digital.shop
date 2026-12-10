@@ -7,10 +7,10 @@
 @media(max-width:760px){.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-panel{padding:13px}.admin-table{display:block;overflow-x:auto;white-space:nowrap}}
 </style></head>
 <body><header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="index.html">Tournament</a><a href="fixtures.html">Fixtures</a><a href="community.html">Players</a><a href="hub.html">Hub</a><a href="official.html">Official</a><a href="profile.html">My profile</a><a class="back" href="../">Back to Shop</a></nav></div></header>
-<main class="wrap app-main"><div class="admin-shell"><span class="eyebrow">PRIVATE CONTROL ROOM</span><h1>Arena administration</h1><p class="lead">Manage tournament fixtures, verified results, players, community content and official updates.</p>
+<main id="admin-app" class="wrap app-main" hidden><div class="admin-shell"><span class="eyebrow">PRIVATE CONTROL ROOM</span><h1>Arena administration</h1><p class="lead">Manage tournament fixtures, verified results, players, community content and official updates.</p>
 <div class="admin-actions"><button id="refresh" class="btn secondary" type="button">Refresh data</button><button id="publish-next" class="btn" type="button">Publish next fixture</button></div>
 <p id="admin-status" class="app-status" role="status" aria-live="polite"></p><div id="admin-content"><p class="admin-empty">Checking administrator access…</p></div>
-</div></main><footer class="wrap foot"><span>© 2026 Reevyexe Arena · Administrator area</span><a href="./">Arena homepage</a></footer>
+</div></main><main id="admin-denied" class="wrap app-main" hidden><section class="admin-panel"><span class="eyebrow">RESTRICTED AREA</span><h1>Site owner access only</h1><p class="lead">The Reevyexe Arena administration area is available only to the site owner.</p><a class="btn" href="./">Return to Arena</a></section></main><footer class="wrap foot"><span>© 2026 Reevyexe Arena · Administrator area</span><a href="./">Arena homepage</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script><script src="assets/tournament-auth-nav.js"></script>
 <script>
 (async()=>{
@@ -77,6 +77,15 @@ function render(){
 }
 $('refresh').addEventListener('click',()=>refresh().catch(e=>say(e.message||'Could not refresh.',true)));
 $('publish-next').addEventListener('click',async()=>{if(!confirm('Publish the next scheduled fixture and start its 12-hour preparation countdown?'))return;try{await call('publish_next_fixture');say('Next fixture published and both players notified.');await refresh()}catch(e){say(e.message||'Could not publish the next fixture.',true)}});
-try{const auth=await db.auth.getUser();if(!auth.data.user){$('admin-content').textContent='Sign in with an administrator account.';return}await refresh()}catch(e){$('admin-content').textContent='Administrator access is unavailable.';say(e.message||'Access denied.',true)}
+try{
+ const {data:{user},error:authError}=await db.auth.getUser();
+ if(authError)throw authError;
+ if(!user){$('admin-denied').hidden=false;return}
+ const {data:role,error:roleError}=await db.from('tournament_admins').select('role').eq('user_id',user.id).maybeSingle();
+ if(roleError)throw roleError;
+ if(role?.role!=='owner'){$('admin-denied').hidden=false;return}
+ $('admin-app').hidden=false;
+ await refresh();
+}catch(e){$('admin-denied').hidden=false;say(e.message||'Owner access could not be verified.',true)}
 })();
 </script></body></html>

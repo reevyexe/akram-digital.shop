@@ -42,21 +42,24 @@ async function sendFixtureEmail(admin: any, playerIds: string[], fixture: any) {
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
+  let action = "unknown";
+  let callerId: string | null = null;
   const options = handleOptions(req);
   if (options) return options;
   if (req.method !== "POST") return corsError("Method not allowed.",405,origin);
 
   try {
     const user = await requireVerifiedUser(req);
+    callerId = user.id;
     await enforceRateLimit(user.id,"arena-admin",60,60);
     const body = await req.json().catch(()=>({}));
-    const action = typeof body.action === "string" ? body.action : "";
+    action = typeof body.action === "string" ? body.action : "";
     const admin = createAdminClient();
 
     const { data: roleRow, error: roleError } = await admin.from("tournament_admins")
       .select("role").eq("user_id",user.id).maybeSingle();
     if (roleError) throw roleError;
-    if (!roleRow || !["owner","admin"].includes(roleRow.role)) {
+    if (!roleRow || roleRow.role !== "owner") {
       return corsError("Administrator access is required.",403,origin);
     }
 
@@ -309,8 +312,17 @@ Deno.serve(async (req: Request) => {
 
     return corsError("Unknown administrator action.",400,origin);
   } catch (error) {
-    const message=safeError(error);
-    const status=message.includes("Rate limit")?429:message.includes("Authentication")||message.includes("session")||message.includes("Verify")?401:400;
-    return corsError(message,status,origin);
+    const message = safeError(error);
+    const status = message.includes("Rate limit") ? 429
+      : message === "Authentication required." || message === "Invalid or expired session." ? 401
+      : message === "Verify your email before continuing." ? 403
+      : 500;
+    console.error("arena-admin request failed", {
+      action,
+      caller_id: callerId,
+      status,
+      message: message.slice(0, 500)
+    });
+    return corsError(status === 500 ? "An internal server error occurred. Please try again." : message, status, origin);
   }
 });

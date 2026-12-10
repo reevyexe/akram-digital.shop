@@ -29,17 +29,21 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
   if (req.method !== "POST") return respond({ error: "Method not allowed." }, 405, origin);
 
+  let stage = "initialization";
   try {
+    stage = "authentication";
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) {
       return respond({ error: "Sign in to manage this account." }, 401, origin);
     }
 
+    stage = "configuration";
     const url = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !anonKey || !serviceKey) throw new Error("Server configuration is incomplete.");
 
+    stage = "verify_session";
     const token = authHeader.slice(7);
     const verifier = createClient(url, anonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
@@ -49,6 +53,7 @@ Deno.serve(async (req: Request) => {
     if (authError || !authData.user) return respond({ error: "Your session is invalid. Sign in again." }, 401, origin);
     const caller = authData.user;
 
+    stage = "parse_request";
     const body = await req.json().catch(() => ({}));
     const targetId = typeof body.target_user_id === "string" && body.target_user_id.trim()
       ? body.target_user_id.trim()
@@ -57,15 +62,14 @@ Deno.serve(async (req: Request) => {
       ? body.confirm_display_name.trim()
       : "";
 
+    stage = "create_admin_client";
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    stage = "load_target_player";
     const { data: target, error: targetError } = await admin
-      .from("players")
-      .select("id,display_name")
-      .eq("id", targetId)
-      .maybeSingle();
+      .from("players").select("id,display_name").eq("id", targetId).maybeSingle();
     if (targetError) throw targetError;
     if (!target) return respond({ error: "That player profile no longer exists." }, 404, origin);
     if (!confirmation || confirmation !== target.display_name) {
@@ -73,51 +77,48 @@ Deno.serve(async (req: Request) => {
     }
 
     const deletingSomeoneElse = targetId !== caller.id;
+    stage = "check_caller_role";
     const { data: callerRole, error: callerRoleError } = await admin
-      .from("tournament_admins")
-      .select("role")
-      .eq("user_id", caller.id)
-      .maybeSingle();
+      .from("tournament_admins").select("role").eq("user_id", caller.id).maybeSingle();
     if (callerRoleError) throw callerRoleError;
     if (deletingSomeoneElse && callerRole?.role !== "owner") {
       return respond({ error: "Only the site owner can remove another player's account." }, 403, origin);
     }
 
+    stage = "protect_target_role";
     const { data: targetRole, error: targetRoleError } = await admin
-      .from("tournament_admins")
-      .select("role")
-      .eq("user_id", targetId)
-      .maybeSingle();
+      .from("tournament_admins").select("role").eq("user_id", targetId).maybeSingle();
     if (targetRoleError) throw targetRoleError;
     if (targetRole) {
       return respond({ error: "Owner and administrator accounts are protected from profile deletion." }, 403, origin);
     }
 
+    stage = "check_audit_history";
     const { data: auditRows, error: auditError } = await admin
-      .from("admin_audit_log")
-      .select("id")
-      .eq("admin_user_id", targetId)
-      .limit(1);
+      .from("admin_audit_log").select("id").eq("admin_user_id", targetId).limit(1);
     if (auditError) throw auditError;
     if (auditRows?.length) {
       return respond({ error: "This account has retained administrator audit records and cannot be deleted." }, 409, origin);
     }
 
-    // Auth deletion cascades the player's profile. Match foreign keys preserve
-    // tournament history by setting only the deleted player's ID to null.
+    stage = "delete_auth_user";
     const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
     if (deleteError) {
+      console.error("manage-player-account delete rejected", {
+        stage, code: deleteError.code, message: deleteError.message,
+      });
       return respond({
-        error: "The account could not be fully removed. It may still own uploaded files or have records that need review.",
+        error: "The account could not be fully removed. Related records may need review before deletion.",
       }, 409, origin);
     }
 
+    return respond({ success: true, deleted_user_id: targetId, self_deleted: !deletingSomeoneElse }, 200, origin);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error("manage-player-account failed", { stage, message: detail });
     return respond({
-      success: true,
-      deleted_user_id: targetId,
-      self_deleted: !deletingSomeoneElse,
-    }, 200, origin);
-  } catch (_error) {
-    return respond({ error: "Account deletion failed. Please try again or contact the site owner." }, 500, origin);
+      error: "Account deletion failed. Please try again or contact the site owner.",
+      stage,
+    }, 500, origin);
   }
 });
