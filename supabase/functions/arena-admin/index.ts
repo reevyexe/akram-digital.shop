@@ -24,11 +24,11 @@ async function notifyPlayers(admin: any, ids: string[], eventType: string, title
 async function sendFixtureEmail(admin: any, playerIds: string[], fixture: any) {
   const key = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("RESEND_FROM_EMAIL");
-  if (!key || !from) return;
+  if (!key || !from) return false;
   const { data: p1 } = await admin.auth.admin.getUserById(playerIds[0]);
   const { data: p2 } = await admin.auth.admin.getUserById(playerIds[1]);
   const recipients = [p1?.user?.email,p2?.user?.email].filter(Boolean);
-  if (!recipients.length) return;
+  if (!recipients.length) return false;
   const response = await fetch("https://api.resend.com/emails",{
     method:"POST",
     headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
@@ -38,6 +38,7 @@ async function sendFixtureEmail(admin: any, playerIds: string[], fixture: any) {
     })
   });
   if (!response.ok) throw new Error("Fixture email could not be sent.");
+  return true;
 }
 
 Deno.serve(async (req: Request) => {
@@ -168,7 +169,7 @@ Deno.serve(async (req: Request) => {
         no_show_resolution:body.no_show_resolution||"admin_decision",
         next_fixture_due_at:new Date(Date.now()+12*3600000).toISOString()
       }).eq("id",match.id);if(me)throw me;
-      await admin.from("match_reports").update({status:"rejected",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("match_id",match.id).eq("status","pending");
+      const {error:pendingReportsError}=await admin.from("match_reports").update({status:"rejected",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("match_id",match.id).eq("status","pending");if(pendingReportsError)throw pendingReportsError;
       await writeAudit(admin,user.id,"resolve_fixture","match",match.id,{score_1:score1,score_2:score2,reason,no_show_resolution:body.no_show_resolution||null});
       await notifyPlayers(admin,[match.player_1,match.player_2],"fixture_resolved","Fixture decision recorded",`The administrator recorded the fixture decision: ${score1}–${score2}.`,"/tournament/fixtures.html",match.id);
       return jsonResponse({success:true},200,origin);
@@ -197,11 +198,13 @@ Deno.serve(async (req: Request) => {
         player_2_base_team_snapshot:next.player_2_base_team_snapshot||teamMap[next.player_2]||null
       }).eq("id",next.id).eq("status","scheduled").is("preparation_started_at",null).select("*").maybeSingle();
       if(ue)throw ue;if(!published)return corsError("Another scheduler action already published this fixture. Refresh and try again.",409,origin);
-      await admin.from("tournaments").update({status:"in_progress"}).eq("id",tournament.id);
+      const {error:tournamentUpdateError}=await admin.from("tournaments").update({status:"in_progress"}).eq("id",tournament.id);if(tournamentUpdateError)throw tournamentUpdateError;
       await notifyPlayers(admin,[next.player_1,next.player_2],"fixture_published","Your next Arena fixture is ready","Your 12-hour preparation period has started. Contact your opponent using the Instagram links on the fixture page.","/tournament/fixtures.html",next.id);
-      await sendFixtureEmail(admin,[next.player_1,next.player_2],published);
+      let emailSent=false;
+      try { emailSent=await sendFixtureEmail(admin,[next.player_1,next.player_2],published); }
+      catch(emailError) { console.error("fixture email delivery failed",{message:safeError(emailError)}); }
       await writeAudit(admin,user.id,"publish_fixture","match",next.id,{preparation_started_at:now.toISOString(),result_deadline_at:deadline.toISOString()});
-      return jsonResponse({success:true,fixture:published},200,origin);
+      return jsonResponse({success:true,fixture:published,email_sent:emailSent},200,origin);
     }
 
     if (action === "pin_post") {
@@ -230,11 +233,11 @@ Deno.serve(async (req: Request) => {
           if(!targetId)return corsError("The content author could not be found.",404,origin);
           if(decision==="warn"){
             const {data:player,error:playerError}=await admin.from("players").select("warning_count").eq("id",targetId).single();if(playerError)throw playerError;
-            await admin.from("players").update({warning_count:(player.warning_count||0)+1}).eq("id",targetId);
+            const {error:warningUpdateError}=await admin.from("players").update({warning_count:(player.warning_count||0)+1}).eq("id",targetId);if(warningUpdateError)throw warningUpdateError;
             await notifyPlayers(admin,[targetId],"community_warning","Arena community warning","A community moderator has issued a warning about content that did not follow the Arena rules.","/tournament/hub.html",report.content_id);
           }else{
             const {error:banError}=await admin.from("players").update({is_banned:true,banned_at:new Date().toISOString(),ban_reason:String(body.reason||"Community rules violation").slice(0,500),status:"disqualified"}).eq("id",targetId);
-            await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});
+            const {error:authBanError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});if(authBanError)throw authBanError;
             if(banError)throw banError;
             await notifyPlayers(admin,[targetId],"account_banned","Arena account restricted","Your Arena account has been restricted by an administrator. Contact the organiser if you believe this is a mistake.","/tournament/",report.content_id);
           }
@@ -286,7 +289,7 @@ Deno.serve(async (req: Request) => {
       }).select("*").single();
       if(error)throw error;
       const {error:optionError}=await admin.from("community_poll_options").insert(options.map((option_text:string,sort_order:number)=>({poll_id:poll.id,option_text,sort_order})));
-      if(optionError)throw optionError;
+      if(optionError){const {error:cleanupError}=await admin.from("community_polls").delete().eq("id",poll.id);if(cleanupError)console.error("official poll cleanup failed",cleanupError);throw optionError;}
       await writeAudit(admin,user.id,"create_official_poll","community_poll",poll.id,{question});
       return jsonResponse({success:true,poll},201,origin);
     }
