@@ -1188,8 +1188,12 @@ begin
     if next_fixture.id is not null then
       update public.matches
       set scheduled_at=now(),preparation_started_at=now(),
-          result_deadline_at=now()+interval '36 hours',reminder_sent_at=null,no_show_checked_at=null
-      where id=next_fixture.id;
+          result_deadline_at=now()+interval '36 hours',reminder_sent_at=null,no_show_checked_at=null,
+          player_1_base_team_snapshot=coalesce(player_1_base_team_snapshot,
+            (select c.name from public.players p left join public.clubs c on c.id=p.club_id where p.id=next_fixture.player_1)),
+          player_2_base_team_snapshot=coalesce(player_2_base_team_snapshot,
+            (select c.name from public.players p left join public.clubs c on c.id=p.club_id where p.id=next_fixture.player_2))
+      where id=next_fixture.id and status='scheduled' and preparation_started_at is null;
       update public.tournaments set status='in_progress' where id=tournament.id;
       insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
       select participant_id,'fixture_published','Your next Arena fixture is ready','Your 12-hour preparation period has started. Contact your opponent through the Instagram link on the fixture page.','/tournament/fixtures.html',next_fixture.id
