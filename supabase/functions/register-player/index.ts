@@ -100,7 +100,11 @@ Deno.serve(async (req: Request) => {
       : message === "Authentication required." || message === "Invalid or expired session." ? 401
       : message === "Verify your email before continuing." ? 403
       : 500;
-    console.error("register-player request failed", { status, message: message.slice(0, 500) });
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const errorCode = error && typeof error === "object" && "code" in error
+      ? String((error as { code?: unknown }).code ?? "unknown")
+      : "unknown";
+    console.error("register-player request failed", { status, error_name: errorName, error_code: errorCode });
     return jsonResponse({ error: status === 500 ? "Registration could not be completed. Please try again." : message }, status, origin);
   }
 });
