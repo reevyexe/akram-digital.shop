@@ -1,2 +1,40 @@
-// Countdown to the confirmed calendar date; exact kickoff time is still to be announced.
-(()=>{const target=document.documentElement.dataset.eventDate,out=document.getElementById('countdown');if(!out)return;const [y,m,d]=(target||'').split('-').map(Number);if(!y||!m||!d)return;const event=new Date(y,m-1,d);const tick=()=>{const today=new Date();today.setHours(0,0,0,0);const days=Math.max(0,Math.ceil((event-today)/86400000));const box=document.createElement('div');box.className='timebox';box.style.flex='1';const strong=document.createElement('strong');strong.textContent=String(days).padStart(2,'0');const label=document.createElement('span');label.textContent=days===0?'Kickoff day · time TBA':'Days until kickoff';box.append(strong,label);out.replaceChildren(box)};tick();const now=new Date();setTimeout(()=>{tick();setInterval(tick,86400000)},new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)-now)})();
+// Countdown to the scheduled tournament start. The published timestamp is an absolute instant.
+(() => {
+  const target = document.documentElement.dataset.eventDate;
+  const out = document.getElementById('countdown');
+  if (!out) return;
+  const targetTime = Date.parse(target || '');
+  if (!Number.isFinite(targetTime)) {
+    const box = document.createElement('div');
+    box.className = 'timebox';
+    box.style.flex = '1';
+    const strong = document.createElement('strong');
+    strong.textContent = '16 PLAYERS';
+    const label = document.createElement('span');
+    label.textContent = 'Start date announced when the quota is reached';
+    box.append(strong, label);
+    out.replaceChildren(box);
+    return;
+  }
+  const tick = () => {
+    const remaining = Math.max(0, targetTime - Date.now());
+    const days = Math.floor(remaining / 86400000);
+    const hours = Math.floor((remaining % 86400000) / 3600000);
+    const minutes = Math.floor((remaining % 3600000) / 60000);
+    const seconds = Math.floor((remaining % 60000) / 1000);
+    const parts = [['Days',days],['Hours',hours],['Minutes',minutes],['Seconds',seconds]];
+    out.replaceChildren(...parts.map(([label,value]) => {
+      const box = document.createElement('div');
+      box.className = 'timebox';
+      box.style.flex = '1';
+      const strong = document.createElement('strong');
+      strong.textContent = String(value).padStart(2,'0');
+      const caption = document.createElement('span');
+      caption.textContent = label;
+      box.append(strong,caption);
+      return box;
+    }));
+  };
+  tick();
+  window.setInterval(tick,1000);
+})();
