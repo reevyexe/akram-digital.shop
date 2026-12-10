@@ -144,7 +144,7 @@ begin
        (select p.display_name from public.players p where p.id=(qualifiers->'Group D'->>'first')::uuid),
        (select p.display_name from public.players p where p.id=(qualifiers->'Group C'->>'second')::uuid),
        (select c.name from public.players p left join public.clubs c on c.id=p.club_id where p.id=(qualifiers->'Group D'->>'first')::uuid),
-       (select c.name from public.players p left join public.clubs c on c.id=p.club_id where p.id=(qualifiers->'Group C'->>'second')::uuid)) ON CONFLICT DO NOTHING ON CONFLICT DO NOTHING;
+       (select c.name from public.players p left join public.clubs c on c.id=p.club_id where p.id=(qualifiers->'Group C'->>'second')::uuid)) ON CONFLICT DO NOTHING;
   end if;
 
   select count(*),coalesce(bool_and(status='confirmed'
@@ -179,7 +179,7 @@ begin
     left join public.clubs club1 on club1.id=active1.club_id
     left join public.players active2 on active2.id=p.p2
     left join public.archived_players archived2 on archived2.id=p.a2
-    left join public.clubs club2 on club2.id=active2.club_id ON CONFLICT DO NOTHING ON CONFLICT DO NOTHING;
+    left join public.clubs club2 on club2.id=active2.club_id ON CONFLICT DO NOTHING;
   end if;
 
   select count(*),coalesce(bool_and(status='confirmed'
@@ -204,7 +204,7 @@ begin
     left join public.players active2 on active2.id=b.winner_player_id
     left join public.archived_players archived2 on archived2.id=b.winner_player_id_archived
     left join public.clubs club2 on club2.id=active2.club_id
-    where a.tournament_id=p_tournament_id and a.stage='semi_final' and a.match_number=1 ON CONFLICT DO NOTHING ON CONFLICT DO NOTHING;
+    where a.tournament_id=p_tournament_id and a.stage='semi_final' and a.match_number=1 ON CONFLICT DO NOTHING;
   end if;
 
   select winner_player_id,winner_player_id_archived into first_id,second_archived
