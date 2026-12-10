@@ -1,5 +1,7 @@
 name: Build 10k Reevyexe fact cards
 on:
+  schedule:
+    - cron: '30 6 * * *'
   workflow_dispatch:
   push:
     paths:
