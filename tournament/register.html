@@ -32,7 +32,17 @@
     try { localStorage.setItem("rxy_pending_profile", JSON.stringify(details)); }
     catch { /* The player can re-enter details after signing in if storage is unavailable. */ }
   };
-    if (rawInstagramUrl && !instagramUrl) { say("Enter a valid HTTPS Instagram profile link, such as https://www.instagram.com/username/.", true); return; }
+  const normalizeInstagramProfile = (value) => {
+    if (!value) return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "https:" || !["instagram.com", "www.instagram.com"].includes(url.hostname.toLowerCase())) return null;
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (parts.length !== 1 || !/^[A-Za-z0-9._]{1,30}$/.test(parts[0])) return null;
+      return "https://www.instagram.com/" + parts[0] + "/";
+    } catch { return null; }
+  };
+  const clearPending = () => {
     try { localStorage.removeItem("rxy_pending_profile"); } catch {}
   };
 
@@ -87,7 +97,8 @@
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const rawInstagramUrl = document.getElementById("instagram-url").value.trim();\n    const instagramUrl = normalizeInstagramProfile(rawInstagramUrl);
+    const rawInstagramUrl = document.getElementById("instagram-url").value.trim();
+    const instagramUrl = normalizeInstagramProfile(rawInstagramUrl);
     const accepted = document.getElementById("rules-accepted").checked;
     const details = {
       display_name: document.getElementById("display-name").value.trim(),
@@ -101,8 +112,8 @@
 
     if (!details.club_id) { say("Choose your base team.", true); return; }
     if (!accepted) { say("Read and accept the tournament rules before registering.", true); return; }
-    if (!/^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]+\/?$/i.test(instagramUrl)) {
-      say("Enter a valid public Instagram profile link.", true);
+    if (rawInstagramUrl && !instagramUrl) {
+      say("Enter a valid HTTPS Instagram profile link, such as https://www.instagram.com/username/.", true);
       return;
     }
 
