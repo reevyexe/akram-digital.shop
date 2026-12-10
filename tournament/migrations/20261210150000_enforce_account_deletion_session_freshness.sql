@@ -101,7 +101,7 @@ set search_path to ''
 as $function$
   select private.has_active_session() and exists (
     select 1 from public.tournament_admins a
-    where a.user_id = (select auth.uid()) and a.role in ('owner', 'admin')
+    where a.user_id = (select auth.uid()) and a.role = 'owner'
   );
 $function$;
 
@@ -114,7 +114,7 @@ set search_path to ''
 as $function$
   select private.has_active_session() and exists (
     select 1 from public.tournament_admins a
-    where a.user_id = (select auth.uid()) and a.role in ('owner', 'admin', 'referee')
+    where a.user_id = (select auth.uid()) and a.role = 'owner'
   );
 $function$;
 
