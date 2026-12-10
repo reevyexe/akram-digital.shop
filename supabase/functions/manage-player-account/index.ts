@@ -114,7 +114,7 @@ Deno.serve(async (req: Request) => {
       .from("tournament_admins").select("role").eq("user_id", targetId).maybeSingle();
     if (targetRoleError) throw targetRoleError;
     if (targetRole) {
-      return respond({ error: "Owner and administrator accounts are protected from profile deletion." }, 403, origin);
+      return respond({ error: "Arena staff accounts are protected from profile deletion." }, 403, origin);
     }
 
     stage = "check_audit_history";
