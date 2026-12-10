@@ -91,120 +91,48 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "review_result") {
-      const reportId = String(body.report_id||"");
-      const decision = String(body.decision||"");
-      const {data:report,error:reportError}=await admin.from("match_reports").select("*").eq("id",reportId).maybeSingle();
-      if(reportError)throw reportError;if(!report||report.status!=="pending")return corsError("This screenshot is no longer awaiting review.",409,origin);
-      const {data:match,error:matchError}=await admin.from("matches").select("*").eq("id",report.match_id).maybeSingle();
-      if(matchError)throw matchError;if(!match)return corsError("The fixture could not be found.",404,origin);
-      if(decision==="reject"){
-        const {error:re}=await admin.from("match_reports").update({status:"rejected",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",reportId);
-        if(re)throw re;
-        const {error:me}=await admin.from("matches").update({status:"scheduled",reported_by:null,screenshot_submitted_at:null,next_fixture_due_at:null,preparation_started_at:new Date().toISOString(),result_deadline_at:new Date(Date.now()+36*3600000).toISOString(),reminder_sent_at:null,no_show_checked_at:null}).eq("id",match.id);
-        if(me)throw me;
-        await writeAudit(admin,user.id,"reject_match_evidence","match",match.id,{report_id:reportId,reason:String(body.reason||"Evidence rejected")});
-        await notifyPlayers(admin,[match.player_1,match.player_2],"match_evidence_rejected","Screenshot needs a new submission","The submitted screenshot was not accepted. Check the fixture and submit valid evidence.","/tournament/fixtures.html",match.id);
-        return jsonResponse({success:true,message:"Evidence rejected. The fixture is ready for a new submission."},200,origin);
-      }
-      if(!["approve","edit"].includes(decision))return corsError("Choose approve, edit or reject.",400,origin);
-      const score1=decision==="edit"?Number(body.score_1):Number(report.proposed_score_1);
-      const score2=decision==="edit"?Number(body.score_2):Number(report.proposed_score_2);
-      const effectivePlayer1=match.player_1||match.player_1_archived_id;
-      const effectivePlayer2=match.player_2||match.player_2_archived_id;
-      if(!Number.isInteger(score1)||!Number.isInteger(score2)||score1<0||score2<0||score1>99||score2>99)return corsError("Enter valid non-negative scores.",400,origin);
-      let winnerId:string|null=null,winnerArchivedId:string|null=null;
-      if(score1>score2){if(match.player_1)winnerId=match.player_1;else winnerArchivedId=match.player_1_archived_id;}
-      else if(score2>score1){if(match.player_2)winnerId=match.player_2;else winnerArchivedId=match.player_2_archived_id;}
-      else if(match.stage!=="group") {
-        const supplied=String(decision==="edit"?body.winner_player_id:report.proposed_winner_player_id||"");
-        if(supplied!==effectivePlayer1&&supplied!==effectivePlayer2)return corsError("A tied score requires the verified winner after extra time and penalties.",400,origin);
-        if(supplied===match.player_1||supplied===match.player_2)winnerId=supplied;else winnerArchivedId=supplied;
-      }
-      if(decision==="edit"||match.score_1!==score1||match.score_2!==score2){
-        const {error:ae}=await admin.from("match_result_audit").insert({
-          match_id:match.id,admin_user_id:user.id,old_score_1:match.score_1,old_score_2:match.score_2,
-          new_score_1:score1,new_score_2:score2,reason:String(body.reason||"Administrator result review").slice(0,1000)
-        });
-        if(ae)throw ae;
-      }
-      const {error:me}=await admin.from("matches").update({
-        score_1:score1,score_2:score2,status:"confirmed",confirmed_at:new Date().toISOString(),
-        winner_player_id:winnerId,winner_player_id_archived:winnerArchivedId,is_surrender:body.is_surrender===true,
-        next_fixture_due_at:match.next_fixture_due_at||new Date(Date.now()+12*3600000).toISOString()
-      }).eq("id",match.id);
-      if(me)throw me;
-      const {error:re}=await admin.from("match_reports").update({status:"approved",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("id",reportId);
-      if(re)throw re;
-      await writeAudit(admin,user.id,decision==="edit"?"edit_match_result":"approve_match_result","match",match.id,{report_id:reportId,score_1:score1,score_2:score2,reason:String(body.reason||"")});
-      await notifyPlayers(admin,[match.player_1,match.player_2],"match_result_confirmed","Match result confirmed",`The verified result is ${score1}–${score2}. Your tournament statistics and group table have been updated.`,"/tournament/fixtures.html",match.id);
-      return jsonResponse({success:true,score_1:score1,score_2:score2,winner_player_id:winnerId},200,origin);
+      const reportId=String(body.report_id||"");
+      const decision=String(body.decision||"");
+      if(!reportId)return corsError("A screenshot report is required.",400,origin);
+      const payload={report_id:reportId,decision,score_1:body.score_1,score_2:body.score_2,
+        winner_player_id:body.winner_player_id||null,is_surrender:body.is_surrender===true,
+        reason:String(body.reason||"Administrator result review").slice(0,1000)};
+      const {data:transition,error:transitionError}=await admin.rpc("admin_transition_match",{
+        p_admin_id:user.id,p_action:"review_result",p_payload:payload
+      });
+      if(transitionError)throw transitionError;
+      if(!transition?.success)return corsError(transition?.message||"The result could not be updated.",transition?.status||409,origin);
+      return jsonResponse(transition,200,origin);
     }
 
     if (action === "resolve_fixture") {
-      const matchId=String(body.match_id||"");
-      const {data:match,error:matchError}=await admin.from("matches").select("*").eq("id",matchId).maybeSingle();
-      if(matchError)throw matchError;if(!match)return corsError("Fixture not found.",404,origin);
-      const score1=Number(body.score_1),score2=Number(body.score_2);
-      if(!Number.isInteger(score1)||!Number.isInteger(score2)||score1<0||score2<0||score1>99||score2>99)return corsError("Enter valid non-negative scores.",400,origin);
-      const effectivePlayer1=match.player_1||match.player_1_archived_id,effectivePlayer2=match.player_2||match.player_2_archived_id;
-      let winnerId:string|null=null,winnerArchivedId:string|null=null;
-      if(score1>score2){if(match.player_1)winnerId=match.player_1;else winnerArchivedId=match.player_1_archived_id;}
-      else if(score2>score1){if(match.player_2)winnerId=match.player_2;else winnerArchivedId=match.player_2_archived_id;}
-      else if(body.no_show_resolution==="both_absent"){
-        if(score1!==0||score2!==0)return corsError("A both-absent fixture must be recorded as 0–0.",400,origin);
-      }else if(match.stage!=="group") {
-        const supplied=String(body.winner_player_id||"");
-        if(supplied!==effectivePlayer1&&supplied!==effectivePlayer2)return corsError("A tied score requires the player who won after extra time and penalties.",400,origin);
-        if(supplied===match.player_1||supplied===match.player_2)winnerId=supplied;else winnerArchivedId=supplied;
-      }
-      const reason=String(body.reason||"Administrator fixture decision").slice(0,1000);
-      const {error:ae}=await admin.from("match_result_audit").insert({
-        match_id:match.id,admin_user_id:user.id,old_score_1:match.score_1,old_score_2:match.score_2,
-        new_score_1:score1,new_score_2:score2,reason
-      });if(ae)throw ae;
-      const {error:me}=await admin.from("matches").update({
-        score_1:score1,score_2:score2,status:body.cancelled===true?"cancelled":"confirmed",
-        confirmed_at:new Date().toISOString(),winner_player_id:winnerId,winner_player_id_archived:winnerArchivedId,
-        is_surrender:body.is_surrender===true,
-        no_show_resolution:body.no_show_resolution||"admin_decision",
-        next_fixture_due_at:new Date(Date.now()+12*3600000).toISOString()
-      }).eq("id",match.id);if(me)throw me;
-      const {error:pendingReportsError}=await admin.from("match_reports").update({status:"rejected",reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq("match_id",match.id).eq("status","pending");if(pendingReportsError)throw pendingReportsError;
-      await writeAudit(admin,user.id,"resolve_fixture","match",match.id,{score_1:score1,score_2:score2,reason,no_show_resolution:body.no_show_resolution||null});
-      await notifyPlayers(admin,[match.player_1,match.player_2],"fixture_resolved","Fixture decision recorded",`The administrator recorded the fixture decision: ${score1}–${score2}.`,"/tournament/fixtures.html",match.id);
-      return jsonResponse({success:true},200,origin);
+      const payload={match_id:String(body.match_id||""),score_1:body.score_1,score_2:body.score_2,
+        winner_player_id:body.winner_player_id||null,no_show_resolution:body.no_show_resolution||null,
+        cancelled:body.cancelled===true,is_surrender:body.is_surrender===true,
+        reason:String(body.reason||"Administrator fixture decision").slice(0,1000)};
+      const {data:transition,error:transitionError}=await admin.rpc("admin_transition_match",{
+        p_admin_id:user.id,p_action:"resolve_fixture",p_payload:payload
+      });
+      if(transitionError)throw transitionError;
+      if(!transition?.success)return corsError(transition?.message||"The fixture could not be resolved.",transition?.status||409,origin);
+      return jsonResponse(transition,200,origin);
     }
 
     if (action === "publish_next_fixture") {
-      const {data:tournament,error:te}=await admin.from("tournaments").select("id,scheduled_start_at").in("status",["registration_closed","in_progress"]).order("created_at").limit(1).maybeSingle();
-      if(te)throw te;if(!tournament)return corsError("There is no drawn tournament ready for fixtures.",409,origin);
-      if(!tournament.scheduled_start_at)return corsError("Set the tournament start date before publishing the first fixture.",409,origin);
-      if(new Date(tournament.scheduled_start_at).getTime()>Date.now())return corsError("The scheduled tournament start time has not arrived yet.",409,origin);
-      const {data:pending,error:pe}=await admin.from("matches").select("id").eq("tournament_id",tournament.id).eq("status","reported").limit(1);
-      if(pe)throw pe;if(pending?.length)return corsError("Review the submitted screenshot before publishing another fixture.",409,origin);
-      const {data:active,error:activeError}=await admin.from("matches").select("id").eq("tournament_id",tournament.id).eq("status","scheduled").not("preparation_started_at","is",null).limit(1);
-      if(activeError)throw activeError;if(active?.length)return corsError("The currently published fixture must be completed or resolved before another is published.",409,origin);
-      const {data:due,error:de}=await admin.from("matches").select("next_fixture_due_at").eq("tournament_id",tournament.id).not("next_fixture_due_at","is",null).order("next_fixture_due_at",{ascending:false}).limit(1).maybeSingle();
-      if(de)throw de;if(due?.next_fixture_due_at&&new Date(due.next_fixture_due_at).getTime()>Date.now())return corsError("The 12-hour waiting period has not finished yet.",409,origin);
-      const {data:next,error:ne}=await admin.from("matches").select("*").eq("tournament_id",tournament.id).eq("status","scheduled").is("preparation_started_at",null).order("created_at").limit(1).maybeSingle();
-      if(ne)throw ne;if(!next)return corsError("There are no unpublished fixtures remaining.",404,origin);
-      const now=new Date(),deadline=new Date(now.getTime()+36*3600000);
-      const {data:teams,error:teamError}=await admin.from("arena_player_directory").select("id,base_team_name").in("id",[next.player_1,next.player_2]);
-      if(teamError)throw teamError;
-      const teamMap=Object.fromEntries((teams||[]).map((p:any)=>[p.id,p.base_team_name]));
-      const {data:published,error:ue}=await admin.from("matches").update({
-        scheduled_at:now.toISOString(),preparation_started_at:now.toISOString(),result_deadline_at:deadline.toISOString(),
-        player_1_base_team_snapshot:next.player_1_base_team_snapshot||teamMap[next.player_1]||null,
-        player_2_base_team_snapshot:next.player_2_base_team_snapshot||teamMap[next.player_2]||null
-      }).eq("id",next.id).eq("status","scheduled").is("preparation_started_at",null).select("*").maybeSingle();
-      if(ue)throw ue;if(!published)return corsError("Another scheduler action already published this fixture. Refresh and try again.",409,origin);
-      const {error:tournamentUpdateError}=await admin.from("tournaments").update({status:"in_progress"}).eq("id",tournament.id);if(tournamentUpdateError)throw tournamentUpdateError;
-      await notifyPlayers(admin,[next.player_1,next.player_2],"fixture_published","Your next Arena fixture is ready","Your 12-hour preparation period has started. Contact your opponent using the Instagram links on the fixture page.","/tournament/fixtures.html",next.id);
+      const {data:tournament,error:te}=await admin.from("tournaments").select("id")
+        .in("status",["registration_closed","in_progress"]).order("created_at").limit(1).maybeSingle();
+      if(te)throw te;
+      if(!tournament)return corsError("There is no drawn tournament ready for fixtures.",409,origin);
+      const {data:published,error:publishError}=await admin.rpc("publish_next_arena_fixture",{
+        p_admin_id:user.id,p_tournament_id:tournament.id
+      });
+      if(publishError)throw publishError;
+      if(!published?.success)return corsError(published?.message||"The next fixture could not be published.",published?.status||409,origin);
+      const fixture=published.fixture;
       let emailSent=false;
-      try { emailSent=await sendFixtureEmail(admin,[next.player_1,next.player_2],published); }
+      try { emailSent=await sendFixtureEmail(admin,[fixture.player_1,fixture.player_2],fixture); }
       catch(emailError) { console.error("fixture email delivery failed",{message:safeError(emailError)}); }
-      await writeAudit(admin,user.id,"publish_fixture","match",next.id,{preparation_started_at:now.toISOString(),result_deadline_at:deadline.toISOString()});
-      return jsonResponse({success:true,fixture:published,email_sent:emailSent},200,origin);
+      return jsonResponse({success:true,fixture,email_sent:emailSent},200,origin);
     }
 
     if (action === "pin_post") {
@@ -232,8 +160,9 @@ Deno.serve(async (req: Request) => {
           const targetId = target && "author_id" in target ? target.author_id : target && "created_by" in target ? target.created_by : null;
           if(!targetId)return corsError("The content author could not be found.",404,origin);
           if(decision==="warn"){
-            const {data:player,error:playerError}=await admin.from("players").select("warning_count").eq("id",targetId).single();if(playerError)throw playerError;
-            const {error:warningUpdateError}=await admin.from("players").update({warning_count:(player.warning_count||0)+1}).eq("id",targetId);if(warningUpdateError)throw warningUpdateError;
+            const {data:warningCount,error:warningUpdateError}=await admin.rpc("increment_player_warning",{p_player_id:targetId});
+            if(warningUpdateError)throw warningUpdateError;
+            if(warningCount===null)return corsError("The player is no longer eligible for a warning.",404,origin);
             await notifyPlayers(admin,[targetId],"community_warning","Arena community warning","A community moderator has issued a warning about content that did not follow the Arena rules.","/tournament/hub.html",report.content_id);
           }else{
             const {error:banError}=await admin.from("players").update({is_banned:true,banned_at:new Date().toISOString(),ban_reason:String(body.reason||"Community rules violation").slice(0,500),status:"disqualified"}).eq("id",targetId);
@@ -252,14 +181,15 @@ Deno.serve(async (req: Request) => {
     if (action === "player_action") {
       const targetId=String(body.player_id||""),decision=String(body.decision||"");
       if(!targetId||!["warn","ban","delete"].includes(decision))return corsError("Choose a player and a valid action.",400,origin);
-      const {data:target,error:targetError}=await admin.from("players").select("id,display_name,warning_count").eq("id",targetId).maybeSingle();
+      const {data:target,error:targetError}=await admin.from("players").select("id,display_name").eq("id",targetId).maybeSingle();
       if(targetError)throw targetError;if(!target)return corsError("Player not found.",404,origin);
       if(decision==="delete"&&roleRow.role!=="owner")return corsError("Only the Arena owner can delete player accounts.",403,origin);
       if(decision==="delete"&&String(body.confirm_display_name||"")!==target.display_name)return corsError("Type the exact player name to confirm account deletion.",400,origin);
       const {data:targetAdmin,error:targetAdminError}=await admin.from("tournament_admins").select("role").eq("user_id",targetId).maybeSingle();
       if(targetAdminError)throw targetAdminError;if(targetAdmin)return corsError("Administrator accounts are protected from player actions.",403,origin);
       if(decision==="warn"){
-        const {error}=await admin.from("players").update({warning_count:(target.warning_count||0)+1}).eq("id",targetId);if(error)throw error;
+        const {data:warningCount,error}=await admin.rpc("increment_player_warning",{p_player_id:targetId});if(error)throw error;
+        if(warningCount===null)return corsError("The player is no longer eligible for a warning.",404,origin);
         await notifyPlayers(admin,[targetId],"arena_warning","Reevyexe Arena warning",String(body.reason||"Please review the Arena rules."),"/tournament/rules.html",targetId);
       }else if(decision==="ban"){
         const {error}=await admin.from("players").update({is_banned:true,banned_at:new Date().toISOString(),ban_reason:String(body.reason||"Administrator decision").slice(0,500),status:"disqualified"}).eq("id",targetId);if(error)throw error;
