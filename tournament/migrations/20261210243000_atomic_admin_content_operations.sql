@@ -68,7 +68,7 @@ BEGIN
    RETURN jsonb_build_object('success',false,'status',400,'message','A poll requires between 2 and 5 options.');
   END IF;
   SELECT count(*) INTO option_count FROM jsonb_array_elements(p_payload->'options');
-  IF char_length(question_text)<5 OR char_length(question_text)>500 OR option_count<2 OR option_count>5
+  IF char_length(question_text)<5 OR char_length(question_text)>240 OR option_count<2 OR option_count>5
      OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p_payload->'options') x(value)
        WHERE char_length(btrim(value))<1 OR char_length(btrim(value))>120)
      OR (SELECT count(DISTINCT lower(btrim(value))) FROM jsonb_array_elements_text(p_payload->'options') x(value))<>option_count THEN
