@@ -24,14 +24,32 @@
 .tactical-status{font-size:12px;color:var(--muted);margin-top:9px;min-height:17px}
 .tactical-settings select:disabled,.role-row select:disabled{opacity:.8}
 @media(max-width:760px){.tactical-layout{grid-template-columns:1fr}.tactical-pitch{max-width:480px;width:100%;margin:auto}.tactical-roster{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.tactical-layout{display:block;margin-top:12px}
+.tactical-pitch-column{max-width:430px;margin:0 auto}
+.tactical-pitch{max-height:520px}
+.tactical-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:14px;text-align:left}
+.tactical-details{margin-top:13px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0d1728}
+.tactical-details[hidden],.tactical-readonly-summary[hidden]{display:none!important}
+.tactical-details .tactical-settings{margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tactical-readonly-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:13px}
+.tactical-summary-item{padding:10px;border:1px solid var(--line);border-radius:9px;background:#17243a}
+.tactical-summary-item span{display:block;font-size:10px;color:var(--muted);text-transform:uppercase}
+.tactical-summary-item strong{display:block;margin-top:3px;font-size:13px}
+.tactical-roster:empty{display:none}
+@media(max-width:760px){.tactical-details .tactical-settings{grid-template-columns:1fr}.tactical-readonly-summary{grid-template-columns:1fr}}
 </style></head><body>
 <header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="community.html">Players</a><a href="cards.html">Favourite Player</a><a href="friends.html">Friends</a><a href="rules.html">Rules</a><a class="back" href="../">Back to Shop</a></nav></div></header>
 <main class="wrap app-main"><div class="profile-shell"><div class="profile-layout"><div class="profile-main"><section class="profile-hero" id="hero"><span class="eyebrow">ARENA PLAYER PROFILE</span><h1 class="profile-name" id="player-name">Loading player…</h1><span id="owner-badge" class="site-owner-badge" hidden>✓ SITE OWNER</span><p class="profile-sub" id="player-sub"></p><div id="champion"></div><div class="profile-actions" id="social-actions"></div></section><div class="profile-grid" id="stats"></div><section class="profile-section" id="football-identity">
 <div class="tactical-head"><div><span class="eyebrow">FOOTBALL IDENTITY</span><h2 class="tactical-title"><span id="tactical-formation-heading">4-1-2-3</span> <span>· User</span></h2><p class="profile-sub">Preferred formation and tactical approach</p></div><span class="social-pill">TACTICAL PROFILE</span></div>
 <div class="tactical-layout">
-<div><div class="tactical-pitch" id="tactical-pitch" aria-label="User's football formation">
+<div class="tactical-pitch-column"><div class="tactical-pitch" id="tactical-pitch" aria-label="User's football formation">
 <svg viewBox="0 0 400 488" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="white" stroke-width="1.5" opacity=".72"><rect x="12" y="12" width="376" height="464"/><line x1="12" y1="244" x2="388" y2="244"/><circle cx="200" cy="244" r="48"/><circle cx="200" cy="244" r="2" fill="white"/><rect x="105" y="12" width="190" height="68"/><rect x="150" y="12" width="100" height="25"/><path d="M160 80 Q200 112 240 80"/><rect x="105" y="408" width="190" height="68"/><rect x="150" y="451" width="100" height="25"/><path d="M160 408 Q200 376 240 408"/></g></svg>
-<div id="tactical-dots"></div></div><p class="tactical-help" id="tactical-help">Yellow dots show the saved player positions. The goalkeeper stays fixed.</p><div class="tactical-roster" id="tactical-roster"></div></div>
+<div id="tactical-dots"></div></div><p class="tactical-help" id="tactical-help">Yellow dots show the saved player positions. The goalkeeper stays fixed.</p></div>
+</div>
+<button class="btn secondary tactical-toggle" id="tactical-toggle" type="button" aria-expanded="false">Tactical profile <span aria-hidden="true">＋</span></button>
+<div class="tactical-details" id="tactical-details" hidden>
+<div class="tactical-roster" id="tactical-roster"></div>
 <div class="tactical-settings" id="tactical-settings">
 <div class="tactical-control"><label for="tactic-formation">Formation</label><select id="tactic-formation"><option>4-1-2-3</option><option>4-2-1-3</option><option>4-2-3-1</option><option>4-3-3</option><option>4-4-2</option><option>3-4-3</option><option>3-5-2</option><option>5-3-2</option></select></div>
 <div class="tactical-control"><label for="tactic-attacking">Attacking style</label><select id="tactic-attacking"><option>Possession Game</option><option>Quick Counter</option><option>Long Ball Counter</option><option>Out Wide</option><option>Long Ball</option></select></div>
@@ -43,8 +61,10 @@
 <div class="tactical-control"><label for="tactic-line">Defensive line height</label><div class="tactical-range-label"><span>Deep</span><strong id="tactic-line-value">50</strong><span>High</span></div><input id="tactic-line" type="range" min="0" max="100" value="50"></div>
 <div class="tactical-control"><label for="tactic-compact">Compactness</label><div class="tactical-range-label"><span>Spread</span><strong id="tactic-compact-value">60</strong><span>Compact</span></div><input id="tactic-compact" type="range" min="0" max="100" value="60"></div>
 <div class="tactical-control"><label for="tactic-range">Support range</label><div class="tactical-range-label"><span>Close</span><strong id="tactic-range-value">45</strong><span>Far</span></div><input id="tactic-range" type="range" min="0" max="100" value="45"></div>
-</div></div>
+</div>
+<div class="tactical-readonly-summary" id="tactical-readonly-summary" hidden></div>
 <div class="tactical-actions" id="tactical-actions"></div><p class="tactical-status" id="tactical-status" role="status"></p>
+</div>
 </section>
 <section class="profile-section"><h2>Achievements</h2><div id="achievements" class="achievement-list"></div></section><section class="profile-section"><h2>Arena career</h2><p id="record" class="empty">Only confirmed results count across all visible tournaments.</p></section><section class="profile-section"><h2>Rivalry record</h2><div id="rivalry-record" class="empty">Rivalries are available between accepted friends.</div></section></div></div>
 <p id="status" class="app-status" role="status"></p><div class="actions"><a class="btn secondary" href="community.html">Find players</a><a class="btn secondary" href="friends.html">My friends</a><a class="btn secondary" href="./">Arena homepage</a></div></div></main><footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="./">Arena homepage</a></footer>
@@ -87,22 +107,33 @@ const controls={attacking_style:'tactic-attacking',build_up:'tactic-buildup',att
 Object.entries(controls).forEach(([key,elid])=>{$(elid).value=tactics[key]||defaultTactics[key];$(elid).disabled=!canEdit;$(elid).addEventListener('change',()=>{tactics[key]=$(elid).value})});
 [['defensive_line','tactic-line'],['compactness','tactic-compact'],['support_range','tactic-range']].forEach(([key,elid])=>{const el=$(elid),out=$(elid+'-value');el.value=tactics[key];out.textContent=el.value;el.disabled=!canEdit;el.addEventListener('input',()=>{tactics[key]=Number(el.value);out.textContent=el.value})});
 $('tactic-formation').disabled=!canEdit;$('tactic-formation').addEventListener('change',()=>{formation=$('tactic-formation').value;$('tactical-formation-heading').textContent=formation});
-$('tactical-help').textContent=canEdit?'Drag yellow dots to adjust positions. Use the role selectors to move a player from DMF to CMF, for example. The goalkeeper is fixed.':'Saved player positions and tactical preferences. Only the profile owner can edit this setup.';
+$('tactical-help').textContent=canEdit?'Your saved formation is shown here. Open Tactical profile below to edit it.':'This is '+p.display_name+'’s preferred formation. Open Tactical profile below to view their tactical preferences.';
+const tacticalDetails=$('tactical-details'),tacticalToggle=$('tactical-toggle');
+function closeTacticalDetails(){tacticalDetails.hidden=true;tacticalToggle.setAttribute('aria-expanded','false');tacticalToggle.innerHTML='Tactical profile <span aria-hidden="true">＋</span>'}
+tacticalToggle.addEventListener('click',()=>{const opening=tacticalDetails.hidden;tacticalDetails.hidden=!opening;tacticalToggle.setAttribute('aria-expanded',String(opening));tacticalToggle.innerHTML=opening?'Tactical profile <span aria-hidden="true">−</span>':'Tactical profile <span aria-hidden="true">＋</span>'});
 function renderTactical(){
  const dots=$('tactical-dots'),roster=$('tactical-roster');dots.replaceChildren();roster.replaceChildren();
  positions.forEach((pos,index)=>{
   const dot=document.createElement('div');dot.className='tactical-dot'+(pos.role==='GK'?' keeper':'');dot.textContent=pos.role;dot.style.left=pos.x+'%';dot.style.top=pos.y+'%';dot.setAttribute('aria-label',pos.role+' position');
   if(canEdit&&pos.role!=='GK'){let moving=false;dot.addEventListener('pointerdown',e=>{moving=true;dot.setPointerCapture(e.pointerId)});dot.addEventListener('pointermove',e=>{if(!moving)return;const r=$('tactical-pitch').getBoundingClientRect();pos.x=Math.max(5,Math.min(95,Math.round((e.clientX-r.left)/r.width*100)));pos.y=Math.max(5,Math.min(95,Math.round((e.clientY-r.top)/r.height*100)));dot.style.left=pos.x+'%';dot.style.top=pos.y+'%'});dot.addEventListener('pointerup',()=>moving=false);dot.addEventListener('pointercancel',()=>moving=false)}
   dots.append(dot);
-  const row=document.createElement('div');row.className='role-row';const label=document.createElement('label');label.textContent='Position '+(index+1);const select=document.createElement('select');roleOptions.forEach(role=>select.add(new Option(role,role)));select.value=pos.role;select.disabled=!canEdit||pos.role==='GK';select.addEventListener('change',()=>{pos.role=select.value;renderTactical()});row.append(label,select);roster.append(row);
+  const row=document.createElement('div');row.className='role-row';const label=document.createElement('label');label.textContent='Position '+(index+1);
+  if(canEdit){const select=document.createElement('select');roleOptions.forEach(role=>select.add(new Option(role,role)));select.value=pos.role;select.disabled=pos.role==='GK';select.addEventListener('change',()=>{pos.role=select.value;renderTactical()});row.append(label,select)}else{const value=document.createElement('strong');value.textContent=pos.role;row.append(label,value)}roster.append(row);
  });
 }
 renderTactical();
 if(canEdit){
- const save=document.createElement('button');save.className='btn';save.type='button';save.textContent='Save football identity';save.addEventListener('click',async()=>{save.disabled=true;setTacticalStatus('Saving your formation and tactics…');try{const payload={user_id:id,formation,positions,tactics,updated_at:new Date().toISOString()};const {error}=await db.from('player_tactical_profiles').upsert(payload,{onConflict:'user_id'});if(error)throw error;setTacticalStatus('Your football identity has been saved.');}catch(e){setTacticalStatus(e.message||'Could not save your tactical profile.')}finally{save.disabled=false}});$('tactical-actions').append(save);
+ const save=document.createElement('button');save.className='btn';save.type='button';save.textContent='Save football identity';save.addEventListener('click',async()=>{save.disabled=true;setTacticalStatus('Saving your formation and tactics…');try{const payload={user_id:id,formation,positions,tactics,updated_at:new Date().toISOString()};const {error}=await db.from('player_tactical_profiles').upsert(payload,{onConflict:'user_id'});if(error)throw error;setTacticalStatus('Your football identity has been saved.');closeTacticalDetails();}catch(e){setTacticalStatus(e.message||'Could not save your tactical profile.')}finally{save.disabled=false}});$('tactical-actions').append(save);
  const reset=document.createElement('button');reset.className='btn secondary';reset.type='button';reset.textContent='Reset positions';reset.addEventListener('click',()=>{positions=defaultPositions.map(x=>({...x}));formation='4-1-2-3';$('tactic-formation').value=formation;$('tactical-formation-heading').textContent=formation;tactics={...defaultTactics};Object.entries(controls).forEach(([k,v])=>$(v).value=tactics[k]);[['defensive_line','tactic-line'],['compactness','tactic-compact'],['support_range','tactic-range']].forEach(([k,v])=>{$(v).value=tactics[k];$(v+'-value').textContent=tactics[k]});renderTactical();setTacticalStatus('Sample setup restored. Save to publish it to your profile.')});$('tactical-actions').append(reset);
- setTacticalStatus(tacticalRow?'Your saved football identity. You can edit and save changes.':'Choose your setup, then save it to your profile.');
-}else{const note=document.createElement('span');note.className='tactical-readonly';note.textContent='View-only · Only the profile owner can edit this setup.';$('tactical-actions').append(note);if(!tacticalRow)setTacticalStatus('This player has not saved a preferred formation yet.')}
+ setTacticalStatus(tacticalRow?'Your saved football identity. Open Tactical profile to edit it.':'Choose your setup, then save it to your profile.');
+}else{
+ $('tactical-settings').hidden=true;$('tactical-roster').hidden=true;
+ const summary=$('tactical-readonly-summary');summary.hidden=false;
+ const items=[['Attacking style',tactics.attacking_style],['Build-up',tactics.build_up],['Attacking area',tactics.attacking_area],['Defensive style',tactics.defensive_style],['Pressing',tactics.pressing],['Attacking support',tactics.attacking_support],['Defensive line',tactics.defensive_line+'/100'],['Compactness',tactics.compactness+'/100'],['Support range',tactics.support_range+'/100']];
+ summary.replaceChildren(...items.map(([label,value])=>{const item=document.createElement('div');item.className='tactical-summary-item';const l=document.createElement('span');l.textContent=label;const v=document.createElement('strong');v.textContent=value;item.append(l,v);return item}));
+ const note=document.createElement('span');note.className='tactical-readonly';note.textContent='View-only · This is the account owner’s saved tactical preference.';$('tactical-actions').append(note);
+ if(!tacticalRow)setTacticalStatus('This player has not saved a preferred tactical setup yet.')
+}
 
 const accepted=(fr.data||[]).filter(x=>x.status==='accepted');const friendIds=accepted.map(x=>x.user_low===id?x.user_high:x.user_low);
 if(friendIds.length){const {data:rp,error:re}=await db.from('players').select('id,display_name').in('id',friendIds);if(re)throw re;const {data:rm,error:rme}=await db.from('rivalries').select('id,user_low,user_high').or('user_low.eq.'+id+',user_high.eq.'+id);if(rme)throw rme;const rivalIds=(rm||[]).map(x=>x.user_low===id?x.user_high:x.user_low);$('rivalry-record').replaceChildren(...(rp||[]).map(x=>{const row=document.createElement('div');row.className='friend-row';const a=document.createElement('a');a.href='profile.html?id='+encodeURIComponent(x.id);a.textContent=x.display_name;const tag=document.createElement('span');tag.className='social-pill';tag.textContent=rivalIds.includes(x.id)?'Rival':'Friend';let hw=0,hd=0,hl=0;for(const m of mr.data||[]){const other=m.player_1===id?m.player_2:m.player_1;if(other!==x.id)continue;const mine=m.player_1===id?m.score_1:m.score_2,theirs=m.player_1===id?m.score_2:m.score_1;if(mine==null||theirs==null)continue;if(mine>theirs)hw++;else if(mine===theirs)hd++;else hl++}const stats=document.createElement('small');stats.className='profile-sub';stats.textContent='Head-to-head: '+hw+'W · '+hd+'D · '+hl+'L';row.append(a,tag,stats);return row}))}
