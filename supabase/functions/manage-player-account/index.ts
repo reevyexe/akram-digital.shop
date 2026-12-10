@@ -125,6 +125,19 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "This account has retained administrator audit records and cannot be deleted." }, 409, origin);
     }
 
+    if (!deletingSomeoneElse) {
+      stage = "revoke_self_sessions";
+      const { error: revokeError } = await verifier.auth.signOut();
+      if (revokeError) {
+        console.error("manage-player-account session revocation failed", {
+          stage, code: revokeError.code ?? "unknown",
+        });
+        return respond({
+          error: "Your sessions could not be revoked, so the account was not deleted. Please try again.",
+        }, 503, origin);
+      }
+    }
+
     stage = "delete_auth_user";
     const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
     if (deleteError) {
