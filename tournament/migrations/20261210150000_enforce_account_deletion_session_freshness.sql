@@ -137,3 +137,25 @@ as $function$
         and viewer.is_banned is false
     );
 $function$;
+
+create or replace function public.is_active_auth_session(
+  p_session_id uuid,
+  p_user_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select exists (
+    select 1
+    from auth.sessions s
+    where s.id = p_session_id
+      and s.user_id = p_user_id
+      and (s.not_after is null or s.not_after > statement_timestamp())
+  );
+$function$;
+
+revoke all on function public.is_active_auth_session(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.is_active_auth_session(uuid, uuid) to service_role;
