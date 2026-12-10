@@ -75,6 +75,7 @@ alter table public.matches
       ('player_1_surrender','player_2_surrender','both_absent','admin_decision'));
 
 alter table public.match_reports
+  add column if not exists proposed_winner_player_id uuid references public.players(id) on delete set null,
   add column if not exists screenshot_path text,
   add column if not exists submitted_at timestamptz not null default now(),
   add column if not exists ai_review_status text not null default 'not_configured',
@@ -151,7 +152,7 @@ revoke select on public.players from anon, authenticated;
 grant select (id,tournament_id,display_name,club_id,group_id,status,created_at,availability_status)
   on public.players to anon,authenticated;
 revoke update on public.players from authenticated;
-grant update (display_name,club_id,instagram_url,availability_status)
+grant update (display_name,instagram_url,availability_status)
   on public.players to authenticated;
 
 create table if not exists public.match_result_audit (
@@ -329,6 +330,10 @@ create policy "participants can submit match reports" on public.match_reports
       where m.id = match_id
         and m.status = 'scheduled'
         and ((m.player_1 = (select auth.uid())) or (m.player_2 = (select auth.uid())))
+        and (
+          (proposed_score_1 <> proposed_score_2 and proposed_winner_player_id is null)
+          or (proposed_score_1 = proposed_score_2 and proposed_winner_player_id in (m.player_1,m.player_2))
+        )
     )
   );
 grant select,insert on public.match_reports to authenticated;
@@ -542,16 +547,22 @@ grant select,insert,update,delete on public.admin_inbox to authenticated;
 grant select,insert on public.match_result_audit to authenticated;
 grant select,update on public.arena_notifications to authenticated;
 
--- Derive career totals from confirmed matches; no manually maintained duplicate counters.
+-- Derive career totals from confirmed matches; penalty winners and both-absent fixtures are handled explicitly.
 create or replace view public.player_tournament_stats
 with (security_invoker = false)
 as
 with appearances as (
-  select coalesce(m.player_1,m.player_1_archived_id) as player_id,m.tournament_id,m.score_1 as gf,m.score_2 as ga
-  from public.matches m where m.status='confirmed' and coalesce(m.player_1,m.player_1_archived_id) is not null
+  select coalesce(m.player_1,m.player_1_archived_id) as player_id,m.tournament_id,
+         m.score_1 as gf,m.score_2 as ga,
+         coalesce(m.winner_player_id,m.winner_player_id_archived) as winner_id,m.no_show_resolution
+  from public.matches m
+  where m.status='confirmed' and coalesce(m.player_1,m.player_1_archived_id) is not null
   union all
-  select coalesce(m.player_2,m.player_2_archived_id) as player_id,m.tournament_id,m.score_2 as gf,m.score_1 as ga
-  from public.matches m where m.status='confirmed' and coalesce(m.player_2,m.player_2_archived_id) is not null
+  select coalesce(m.player_2,m.player_2_archived_id) as player_id,m.tournament_id,
+         m.score_2 as gf,m.score_1 as ga,
+         coalesce(m.winner_player_id,m.winner_player_id_archived) as winner_id,m.no_show_resolution
+  from public.matches m
+  where m.status='confirmed' and coalesce(m.player_2,m.player_2_archived_id) is not null
 ),
 participants as (
   select p.id,p.display_name from public.players p
@@ -560,9 +571,12 @@ participants as (
 )
 select p.id as player_id,p.display_name,
        count(a.player_id)::integer as matches_played,
-       count(*) filter (where a.gf>a.ga)::integer as wins,
-       count(*) filter (where a.gf=a.ga)::integer as draws,
-       count(*) filter (where a.gf<a.ga)::integer as losses,
+       count(*) filter (where a.no_show_resolution is distinct from 'both_absent'
+         and (a.winner_id=p.id or (a.winner_id is null and a.gf>a.ga)))::integer as wins,
+       count(*) filter (where a.no_show_resolution is distinct from 'both_absent'
+         and a.winner_id is null and a.gf=a.ga)::integer as draws,
+       count(*) filter (where a.no_show_resolution is distinct from 'both_absent'
+         and (a.winner_id is not null and a.winner_id<>p.id or a.winner_id is null and a.gf<a.ga))::integer as losses,
        coalesce(sum(a.gf),0)::integer as goals_scored,
        coalesce(sum(a.ga),0)::integer as goals_conceded,
        (coalesce(sum(a.gf),0)-coalesce(sum(a.ga),0))::integer as goal_difference
@@ -662,8 +676,10 @@ begin
         end loop;
       end loop;
 
-      insert into public.matches(tournament_id,group_id,player_1,player_2,stage,match_number,status)
-      select new.tournament_id,pairs.group_id,pairs.player_1,pairs.player_2,'group',pairs.match_number,'scheduled'
+      insert into public.matches(tournament_id,group_id,player_1,player_2,stage,match_number,status,
+                                 player_1_base_team_snapshot,player_2_base_team_snapshot)
+      select new.tournament_id,pairs.group_id,pairs.player_1,pairs.player_2,'group',pairs.match_number,'scheduled',
+             c1.name,c2.name
       from (
         select g.id as group_id,p1.id as player_1,p2.id as player_2,
                row_number() over (partition by g.id order by random())::integer as match_number
@@ -671,7 +687,11 @@ begin
         join public.players p1 on p1.group_id = g.id
         join public.players p2 on p2.group_id = g.id and p1.id < p2.id
         where g.tournament_id = new.tournament_id
-      ) pairs;
+      ) pairs
+      join public.players p1 on p1.id=pairs.player_1
+      join public.players p2 on p2.id=pairs.player_2
+      left join public.clubs c1 on c1.id=p1.club_id
+      left join public.clubs c2 on c2.id=p2.club_id;
 
       update public.tournaments
       set draw_at = coalesce(draw_at,now())
@@ -773,15 +793,19 @@ create trigger match_reports_after_submit
 after insert on public.match_reports
 for each row execute function private.on_match_report_submitted();
 
--- Group standings are derived only from confirmed group-stage results.
+-- Group tables use the verified winner (including penalties); both-absent fixtures award no points.
 create or replace view public.arena_group_standings
 with (security_invoker = false)
 as
 with sides as (
-  select m.group_id,coalesce(m.player_1,m.player_1_archived_id) as player_id,m.score_1 as gf,m.score_2 as ga
+  select m.group_id,coalesce(m.player_1,m.player_1_archived_id) as player_id,
+         m.score_1 as gf,m.score_2 as ga,
+         coalesce(m.winner_player_id,m.winner_player_id_archived) as winner_id,m.no_show_resolution
   from public.matches m where m.stage='group' and m.status='confirmed' and m.group_id is not null
   union all
-  select m.group_id,coalesce(m.player_2,m.player_2_archived_id) as player_id,m.score_2 as gf,m.score_1 as ga
+  select m.group_id,coalesce(m.player_2,m.player_2_archived_id) as player_id,
+         m.score_2 as gf,m.score_1 as ga,
+         coalesce(m.winner_player_id,m.winner_player_id_archived) as winner_id,m.no_show_resolution
   from public.matches m where m.stage='group' and m.status='confirmed' and m.group_id is not null
 ),
 participants as (
@@ -791,13 +815,20 @@ participants as (
 )
 select p.tournament_id,p.group_id,g.name as group_name,p.id as player_id,p.display_name,p.status,
        count(s.player_id)::integer as played,
-       count(*) filter (where s.gf>s.ga)::integer as wins,
-       count(*) filter (where s.gf=s.ga)::integer as draws,
-       count(*) filter (where s.gf<s.ga)::integer as losses,
+       count(*) filter (where s.no_show_resolution is distinct from 'both_absent'
+         and (s.winner_id=p.id or (s.winner_id is null and s.gf>s.ga)))::integer as wins,
+       count(*) filter (where s.no_show_resolution is distinct from 'both_absent'
+         and s.winner_id is null and s.gf=s.ga)::integer as draws,
+       count(*) filter (where s.no_show_resolution is distinct from 'both_absent'
+         and (s.winner_id is not null and s.winner_id<>p.id or s.winner_id is null and s.gf<s.ga))::integer as losses,
        coalesce(sum(s.gf),0)::integer as goals_for,
        coalesce(sum(s.ga),0)::integer as goals_against,
        (coalesce(sum(s.gf),0)-coalesce(sum(s.ga),0))::integer as goal_difference,
-       coalesce(sum(case when s.gf>s.ga then 3 when s.gf=s.ga then 1 else 0 end),0)::integer as points
+       coalesce(sum(case
+         when s.winner_id=p.id then 3
+         when s.winner_id is null and s.no_show_resolution is distinct from 'both_absent' and s.gf=s.ga then 1
+         when s.winner_id is null and s.no_show_resolution is distinct from 'both_absent' and s.gf>s.ga then 3
+         else 0 end),0)::integer as points
 from participants p
 join public.groups g on g.id=p.group_id
 left join sides s on s.player_id=p.id and s.group_id=p.group_id
@@ -838,13 +869,14 @@ begin
 
       select count(*) into tie_count
       from (
-        select rank() over(order by points desc,goal_difference desc,goals_for desc) as qualification_rank
+        select rank() over(order by points desc,goal_difference desc,goals_for desc) as qualification_rank,
+               count(*) over(partition by points,goal_difference,goals_for) as tied_count
         from public.arena_group_standings
         where tournament_id=p_tournament_id and group_name=group_names[group_index] and status in ('registered','active','waitlisted')
       ) ranked
-      where qualification_rank <= 2;
+      where qualification_rank <= 2 and tied_count > 1;
 
-      if group_size<2 or tie_count>2 then
+      if group_size<>4 or tie_count>0 then
         if not exists(select 1 from public.admin_inbox where category='system' and status='open' and reference_id=p_tournament_id and title='Group qualification needs review') then
           insert into public.admin_inbox(category,title,body,reference_id)
           values('system','Group qualification needs review',
@@ -1045,7 +1077,9 @@ begin
       where participant_id is not null;
     elsif present_count = 0 then
       update public.matches
-      set status = 'cancelled',no_show_resolution = 'both_absent',no_show_checked_at = now()
+      set score_1=0,score_2=0,status='confirmed',confirmed_at=now(),
+          winner_player_id=null,no_show_resolution='both_absent',no_show_checked_at=now(),
+          next_fixture_due_at=now()+interval '12 hours'
       where id = fixture.id;
       perform private.record_player_inactivity(fixture.player_1,fixture.id);
       perform private.record_player_inactivity(fixture.player_2,fixture.id);
@@ -1134,7 +1168,7 @@ begin
   select user_id into system_admin from public.tournament_admins where role='owner' order by created_at limit 1;
 
   insert into public.archived_players(id,tournament_id,group_id,display_name,base_team_name,status,created_at,archive_reason)
-  values(old.id,old.tournament_id,old.group_id,old.display_name,team_name,'withdrawn',old.created_at,'account_deleted')
+  values(old.id,old.tournament_id,old.group_id,old.display_name,team_name,old.status,old.created_at,'account_deleted')
   on conflict(id) do nothing;
 
   update public.tournaments set champion_player_id_archived=old.id where champion_player_id=old.id;
