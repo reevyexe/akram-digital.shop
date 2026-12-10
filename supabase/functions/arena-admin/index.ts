@@ -21,6 +21,15 @@ async function notifyPlayers(admin: any, ids: string[], eventType: string, title
   if (error) throw error;
 }
 
+async function runAdminOperation(admin:any,userId:string,action:string,payload:Json,origin:string|null,status=200):Promise<Response>{
+  const {data,error}=await admin.rpc("admin_manage_operation",{
+    p_admin_id:userId,p_action:action,p_payload:payload
+  });
+  if(error)throw error;
+  if(!data?.success)return corsError(data?.message||"The administrator operation could not be completed.",data?.status||409,origin);
+  return jsonResponse(data,status,origin);
+}
+
 async function sendFixtureEmail(admin: any, playerIds: string[], fixture: any) {
   const key = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("RESEND_FROM_EMAIL");
@@ -137,10 +146,8 @@ Deno.serve(async (req: Request) => {
 
     if (action === "pin_post") {
       const postId=String(body.post_id||""),pinned=body.pinned===true;
-      const {error}=await admin.from("community_posts").update({is_pinned:pinned,pinned_at:pinned?new Date().toISOString():null,pinned_by:pinned?user.id:null}).eq("id",postId);
-      if(error)throw error;
-      await writeAudit(admin,user.id,pinned?"pin_community_post":"unpin_community_post","community_post",postId);
-      return jsonResponse({success:true},200,origin);
+      if(!postId)return corsError("Choose a community post.",400,origin);
+      return await runAdminOperation(admin,user.id,"pin_post",{post_id:postId,pinned},origin);
     }
 
     if (action === "moderation_decision") {
@@ -281,44 +288,33 @@ Deno.serve(async (req: Request) => {
 
     if (action === "publish_announcement" || action === "publish_newsletter") {
       const title=String(body.title||"").trim(),content=String(body.body||"").trim();
-      if(title.length<3||content.length<1)return corsError("A title and body are required.",400,origin);
-      const table=action==="publish_announcement"?"official_announcements":"arena_newsletters";
-      const {data:item,error}=await admin.from(table).insert({author_id:user.id,title,body:content,published_at:body.publish===false?null:new Date().toISOString()}).select("*").single();
-      if(error)throw error;
-      await writeAudit(admin,user.id,action,table,item.id,{title,published:body.publish!==false});
-      return jsonResponse({success:true,item},201,origin);
+      const operation=action;
+      return await runAdminOperation(admin,user.id,operation,{
+        title,body:content,publish:body.publish!==false
+      },origin,201);
     }
 
     if (action === "create_official_poll") {
-      const question=String(body.question||"").trim(),options=Array.isArray(body.options)?body.options.map((x:unknown)=>String(x).trim()).filter(Boolean):[];
-      if(question.length<5||options.length<2||options.length>5)return corsError("Enter a question and between 2 and 5 options.",400,origin);
-      const {data:poll,error}=await admin.from("community_polls").insert({
-        created_by:user.id,question,is_official:true,is_closed:false,published_at:body.publish===false?null:new Date().toISOString()
-      }).select("*").single();
-      if(error)throw error;
-      const {error:optionError}=await admin.from("community_poll_options").insert(options.map((option_text:string,sort_order:number)=>({poll_id:poll.id,option_text,sort_order})));
-      if(optionError){const {error:cleanupError}=await admin.from("community_polls").delete().eq("id",poll.id);if(cleanupError)console.error("official poll cleanup failed",cleanupError);throw optionError;}
-      await writeAudit(admin,user.id,"create_official_poll","community_poll",poll.id,{question});
-      return jsonResponse({success:true,poll},201,origin);
+      const question=String(body.question||"").trim();
+      const options=Array.isArray(body.options)?body.options.map((x:unknown)=>String(x).trim()):[];
+      return await runAdminOperation(admin,user.id,"create_official_poll",{
+        question,options,publish:body.publish!==false
+      },origin,201);
     }
 
     if (action === "resolve_inbox") {
       const inboxId=String(body.inbox_id||""),status=String(body.status||"resolved");
-      if(!["resolved","dismissed","in_review"].includes(status))return corsError("Invalid inbox status.",400,origin);
-      const {error}=await admin.from("admin_inbox").update({status,resolved_at:status==="resolved"||status==="dismissed"?new Date().toISOString():null,resolved_by:user.id}).eq("id",inboxId);
-      if(error)throw error;
-      await writeAudit(admin,user.id,"resolve_admin_inbox","admin_inbox",inboxId,{status});
-      return jsonResponse({success:true},200,origin);
+      if(!inboxId)return corsError("Choose an inbox item.",400,origin);
+      return await runAdminOperation(admin,user.id,"resolve_inbox",{inbox_id:inboxId,status},origin);
     }
 
     if (action === "set_tournament_start") {
       const tournamentId=String(body.tournament_id||""),startAt=String(body.scheduled_start_at||"");
       const date=new Date(startAt);
       if(!tournamentId||!Number.isFinite(date.getTime()))return corsError("Choose a valid tournament start date and time.",400,origin);
-      const {error}=await admin.from("tournaments").update({scheduled_start_at:date.toISOString(),starts_on:date.toISOString().slice(0,10),timezone:"Africa/Algiers"}).eq("id",tournamentId);
-      if(error)throw error;
-      await writeAudit(admin,user.id,"set_tournament_start","tournament",tournamentId,{scheduled_start_at:date.toISOString()});
-      return jsonResponse({success:true,scheduled_start_at:date.toISOString()},200,origin);
+      return await runAdminOperation(admin,user.id,"set_tournament_start",{
+        tournament_id:tournamentId,scheduled_start_at:date.toISOString()
+      },origin);
     }
 
     return corsError("Unknown administrator action.",400,origin);
