@@ -220,6 +220,13 @@ Deno.serve(async (req: Request) => {
         reason:result.reason||"AI moderation review",ai_status:"pending",
         ai_summary:result.summary,admin_decision:null
       }).select("id").single();
+      if(reportError?.code==="23505"){
+        const {data:existing,error:existingError}=await admin.from("moderation_reports")
+          .select("id,ai_status,admin_decision").eq("content_type",contentType).eq("content_id",contentId)
+          .eq("reported_by",user.id).in("ai_status",["pending","actioned"]).maybeSingle();
+        if(existingError)throw existingError;
+        if(existing)return jsonResponse({success:true,status:existing.admin_decision==="automatic_first_warning"?"automatic_first_warning":"administrator_review",report_id:existing.id},200,origin);
+      }
       if(reportError)throw reportError;
       const adminMessage=(player?.display_name||"A player")+" · "+contentType+" · "+result.severity+"\n"+result.summary+"\nReason: "+result.reason;
       if(autoFirst){
