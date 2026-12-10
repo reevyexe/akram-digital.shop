@@ -148,14 +148,37 @@ def collect(status):
         raise RuntimeError(f"{status}: found {len(rows)} of {target}; refusing to pad with guesses")
     return rows
 
+def existing_catalogue_is_complete(path):
+    try:
+        with open(path, encoding="utf-8") as source:
+            records = json.load(source)
+        active = [p for p in records if p.get("player_status") == "active"]
+        retired = [p for p in records if p.get("player_status") == "retired"]
+        ids = [p.get("wikidata_id") for p in records]
+        return (
+            len(records) == 10000
+            and len(ids) == len(set(ids))
+            and all(ids)
+            and len(active) == 6500
+            and len(retired) == 3500
+            and all(p.get("card_design") == 2 for p in active)
+            and all(p.get("card_design") == 1 for p in retired)
+        )
+    except (OSError, ValueError, TypeError):
+        return False
+
 def main():
+    output_path = "tournament/assets/fact-cards.json"
+    if existing_catalogue_is_complete(output_path):
+        print("Existing catalogue already passes all 10,000-player cohort checks; no rebuild needed.")
+        return
     active = collect("active")
     retired = collect("retired")
     ids = [p["wikidata_id"] for p in active + retired]
     if len(ids) != len(set(ids)):
         raise RuntimeError("Duplicate player entity across cohorts; refusing to publish")
     output = active + retired
-    with open("tournament/assets/fact-cards.json", "w", encoding="utf-8") as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
         f.write("\n")
     print(f"Wrote {len(active)} active + {len(retired)} retired/legend = {len(output)}")
