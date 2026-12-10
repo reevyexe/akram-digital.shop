@@ -129,20 +129,24 @@ Deno.serve(async (req: Request) => {
     const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
     if (deleteError) {
       console.error("manage-player-account delete rejected", {
-        stage, code: deleteError.code, message: deleteError.message,
+        stage, code: deleteError.code ?? "unknown",
       });
       return respond({
         error: "The account could not be fully removed. Related records may need review before deletion.",
       }, 409, origin);
     }
 
-    return respond({ success: true, deleted_user_id: targetId, self_deleted: !deletingSomeoneElse }, 200, origin);
+    return respond({ success: true, self_deleted: !deletingSomeoneElse }, 200, origin);
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    console.error("manage-player-account failed", { stage, message: detail });
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const errorCode = error && typeof error === "object" && "code" in error
+      ? String((error as { code?: unknown }).code ?? "unknown")
+      : "unknown";
+    // Keep internal diagnostics useful without logging database messages or exposing
+    // internal execution stages to the caller.
+    console.error("manage-player-account failed", { stage, errorName, errorCode });
     return respond({
       error: "Account deletion failed. Please try again or contact the site owner.",
-      stage,
     }, 500, origin);
   }
 });
