@@ -6,6 +6,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
+$repoRootFull = [IO.Path]::GetFullPath($repoRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
 $configPath = Join-Path $repoRoot "supabase/config.toml"
 $baselinePath = Join-Path $repoRoot ".local/arena-schema-baseline.sql"
 $testRoot = Join-Path $repoRoot ".local/arena-migration-test"
@@ -42,14 +43,22 @@ Copy-Item -LiteralPath $baselinePath -Destination (Join-Path $migrationsDir "200
 
 $index = 1
 foreach ($migrationPath in $Migration) {
-    $resolved = Resolve-Path -LiteralPath (Join-Path $repoRoot $migrationPath) -ErrorAction Stop
-    if ([IO.Path]::GetExtension($resolved.Path) -ne ".sql") {
-        throw "Not a SQL migration: $migrationPath"
+    $candidatePath = [IO.Path]::GetFullPath((Join-Path $repoRoot $migrationPath))
+    if (-not $candidatePath.StartsWith($repoRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Migration path must stay inside the repository: $migrationPath"
+    }
+    $resolved = Resolve-Path -LiteralPath $candidatePath -ErrorAction Stop
+    $resolvedPath = [IO.Path]::GetFullPath($resolved.Path)
+    if (-not $resolvedPath.StartsWith($repoRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Resolved migration path must stay inside the repository: $migrationPath"
+    }
+    if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf) -or [IO.Path]::GetExtension($resolvedPath) -ne ".sql") {
+        throw "Not a SQL migration file: $migrationPath"
     }
     $indexText = $index.ToString("D6")
-    $safeName = [IO.Path]::GetFileNameWithoutExtension($resolved.Path) -replace '[^A-Za-z0-9_-]', '_'
+    $safeName = [IO.Path]::GetFileNameWithoutExtension($resolvedPath) -replace '[^A-Za-z0-9_-]', '_'
     $destination = Join-Path $migrationsDir ("20000101{0}_test_{1}.sql" -f $indexText, $safeName)
-    Copy-Item -LiteralPath $resolved.Path -Destination $destination
+    Copy-Item -LiteralPath $resolvedPath -Destination $destination
     $index++
 }
 
