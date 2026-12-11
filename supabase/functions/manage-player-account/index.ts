@@ -57,15 +57,6 @@ Deno.serve(async (req: Request) => {
     if (!caller.email_confirmed_at) {
       return respond({ error: "Verify your email before managing an account." }, 403, origin);
     }
-    // getUser(token) above validates this token with Supabase Auth and returns
-    // the authoritative user record. last_sign_in_at is not refreshed by routine
-    // access-token refreshes, so it can enforce a recent interactive sign-in.
-    const lastSignInAt = caller.last_sign_in_at ? Date.parse(caller.last_sign_in_at) : Number.NaN;
-    const signInAgeMs = Date.now() - lastSignInAt;
-    if (!Number.isFinite(lastSignInAt) || signInAgeMs < -60_000 || signInAgeMs > 10 * 60_000) {
-      return respond({ error: "For security, sign in again before deleting an account." }, 403, origin);
-    }
-
     stage = "parse_request";
     const body = await req.json().catch(() => ({}));
     const targetId = typeof body.target_user_id === "string" && body.target_user_id.trim()
@@ -77,6 +68,16 @@ Deno.serve(async (req: Request) => {
 
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId)) {
       return respond({ error: "Choose a valid player account." }, 400, origin);
+    }
+
+    // Self-deletion is confirmed by the exact profile name. Removing another
+    // player's account remains restricted to a recently reauthenticated owner.
+    if (targetId !== caller.id) {
+      const lastSignInAt = caller.last_sign_in_at ? Date.parse(caller.last_sign_in_at) : Number.NaN;
+      const signInAgeMs = Date.now() - lastSignInAt;
+      if (!Number.isFinite(lastSignInAt) || signInAgeMs < -60_000 || signInAgeMs > 10 * 60_000) {
+        return respond({ error: "For security, sign in again before removing another player's account." }, 403, origin);
+      }
     }
 
     stage = "create_admin_client";
