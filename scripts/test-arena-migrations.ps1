@@ -89,9 +89,9 @@ try {
 finally {
     if ($startAttempted) {
         Write-Host "Stopping the isolated local Supabase stack..."
-        supabase stop
+        supabase stop --no-backup
         if ($LASTEXITCODE -ne 0) {
-            Write-Warning "supabase stop returned exit code $LASTEXITCODE. Check Docker Desktop for the local containers."
+            Write-Warning "supabase stop --no-backup returned exit code $LASTEXITCODE. Check Docker Desktop for the disposable local containers and volumes."
         }
     }
     Pop-Location
