@@ -105,6 +105,7 @@ SELECT ok(
     WHERE polrelid='storage.objects'::regclass
       AND polname='uploader_remove_unlinked_evidence'
       AND polcmd='d'
+      AND has_table_privilege('authenticated','storage.objects','DELETE')
       AND position('arena-match-evidence' in lower(pg_get_expr(polqual,polrelid))) > 0
       AND position('auth.uid' in lower(pg_get_expr(polqual,polrelid))) > 0
       AND position('private.has_active_session' in lower(pg_get_expr(polqual,polrelid))) > 0
