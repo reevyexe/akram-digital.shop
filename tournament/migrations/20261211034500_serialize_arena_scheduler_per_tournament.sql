@@ -31,6 +31,7 @@ begin
       and m.screenshot_submitted_at is null
       and m.reminder_sent_at is null
       and m.preparation_started_at + interval '6 hours' <= now()
+    for update skip locked
   loop
     insert into public.arena_notifications(user_id,event_type,title,body,href,reference_id)
     select participant_id,'fixture_reminder','Fixture reminder','Your Arena fixture is waiting. Submit the match screenshot after the match.','/tournament/fixtures.html',fixture.id
