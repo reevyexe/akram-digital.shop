@@ -39,6 +39,9 @@ $configText = Get-Content -LiteralPath $configPath -Raw
 $testProjectId = "arena-test-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
 $configText = $configText -replace '(?m)^project_id\s*=\s*"[^"]+"\s*$', ('project_id = "' + $testProjectId + '"')
 [System.IO.File]::WriteAllText($testConfigPath, $configText, [System.Text.UTF8Encoding]::new($false))
+$seedPath = Join-Path $testRoot "supabase/seed.sql"
+$emptySeed = "-- Empty seed: migration tests use schema only." + [Environment]::NewLine
+[System.IO.File]::WriteAllText($seedPath, $emptySeed, [System.Text.UTF8Encoding]::new($false))
 Copy-Item -LiteralPath $baselinePath -Destination (Join-Path $migrationsDir "20000101000000_arena_schema_baseline.sql")
 
 $index = 1
