@@ -20,6 +20,11 @@ ALTER TABLE public.match_reports
 GRANT INSERT (ai_processing_consent_version)
   ON public.match_reports TO authenticated;
 
+-- The fixtures page displays whether AI review was consented to; expose only
+-- the version marker, not the server-generated consent timestamp.
+GRANT SELECT (ai_processing_consent_version)
+  ON public.match_reports TO authenticated;
+
 -- The existing permissive participant policy still controls who may submit.
 -- This restrictive policy allows either manual review (no consent) or an
 -- explicit, versioned attestation that both participants agreed to AI review.
