@@ -1,6 +1,6 @@
-# Reevyexe Arena: Free-plan local database testing
+# Reevyexe Arena: Local database testing
 
-This workflow tests Arena SQL migrations on an isolated Supabase stack running on your computer. It does not require Supabase Preview Branches or a paid plan.
+This workflow tests Arena SQL migrations on an isolated Supabase stack running on your computer. It keeps schema replay separate from the live project and does not apply migrations to production.
 
 ## Safety boundaries
 
