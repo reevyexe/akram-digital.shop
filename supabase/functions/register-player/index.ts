@@ -1,7 +1,18 @@
 import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser, safeError, escapeHtml } from "../_shared/http.ts";
 
 const RULES_VERSION = "arena-season-1-v1";
-const INSTAGRAM_PROFILE = /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]+\/?$/i;
+function normalizeInstagramProfile(value: string): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port || !["instagram.com", "www.instagram.com"].includes(url.hostname.toLowerCase())) return null;
+    const match = url.pathname.match(/^\/([A-Za-z0-9._]{1,30})\/?$/);
+    if (!match) return null;
+    return `https://www.instagram.com/${match[1]}/${url.search}`;
+  } catch {
+    return null;
+  }
+}
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
@@ -15,14 +26,18 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 40) : "";
     const clubId = typeof body.club_id === "string" ? body.club_id : "";
-    const instagramUrl = typeof body.instagram_url === "string" ? body.instagram_url.trim() : "";
+    if (body.instagram_url !== undefined && body.instagram_url !== null && typeof body.instagram_url !== "string") {
+      return jsonResponse({ error: "Instagram profile link must be a text URL or empty." }, 400, origin);
+    }
+    const rawInstagramUrl = typeof body.instagram_url === "string" ? body.instagram_url.trim() : "";
+    const instagramUrl = normalizeInstagramProfile(rawInstagramUrl);
     const accepted = body.rules_accepted === true;
     const rulesVersion = typeof body.rules_version === "string" ? body.rules_version : "";
 
     if (displayName.length < 2) return jsonResponse({ error: "Display name must be at least 2 characters." }, 400, origin);
     if (!user.email) return jsonResponse({ error: "Account email is unavailable." }, 400, origin);
     if (!clubId) return jsonResponse({ error: "Choose your base team." }, 400, origin);
-    if (!INSTAGRAM_PROFILE.test(instagramUrl)) return jsonResponse({ error: "Enter a valid public Instagram profile link." }, 400, origin);
+    if (rawInstagramUrl && !instagramUrl) return jsonResponse({ error: "Enter a valid public Instagram profile link." }, 400, origin);
     if (!accepted || rulesVersion !== RULES_VERSION) {
       return jsonResponse({ error: "Read and accept the current tournament rules before registering." }, 400, origin);
     }
