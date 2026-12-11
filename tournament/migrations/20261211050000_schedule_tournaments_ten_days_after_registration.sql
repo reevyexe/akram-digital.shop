@@ -95,15 +95,15 @@ $$;
 REVOKE ALL ON FUNCTION private.close_registration_when_full() FROM PUBLIC;
 
 -- Repair any already-closed tournament that lacks an automatic start time.
-UPDATE public.tournaments
-SET registration_closed_at = coalesce(registration_closed_at,now()),
-    scheduled_start_at = coalesce(registration_closed_at,now()) + interval '10 days'
-WHERE status = 'registration_closed'
-  AND scheduled_start_at IS DISTINCT FROM coalesce(registration_closed_at,now()) + interval '10 days'
-  AND max_players > 0
+UPDATE public.tournaments AS t
+SET registration_closed_at = coalesce(t.registration_closed_at,now()),
+    scheduled_start_at = coalesce(t.registration_closed_at,now()) + interval '10 days'
+WHERE t.status = 'registration_closed'
+  AND t.scheduled_start_at IS DISTINCT FROM coalesce(t.registration_closed_at,now()) + interval '10 days'
+  AND t.max_players > 0
   AND (
     SELECT count(*)
     FROM public.players p
-    WHERE p.tournament_id = public.tournaments.id
+    WHERE p.tournament_id = t.id
       AND p.status IN ('registered','active')
-  ) >= max_players;
+  ) >= t.max_players;
