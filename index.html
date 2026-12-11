@@ -115,6 +115,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .btn:hover { filter: brightness(1.08); }
 .btn.alt { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 .btn.alt:hover { background: var(--surface-2); filter: none; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-actions .btn { flex: 1 1 auto; }
 .disclose { margin-block-start: 28px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; max-width: 720px; }
 /* about + contact */
 .info { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-block-start: 36px; }
@@ -456,8 +458,13 @@ return categoryMatch && (!q || haystack.indexOf(q) !== -1);
 document.getElementById("grid").innerHTML = list.length ? list.map(function (p) {
 var isPartner = p.kind === "partner";
 var price = isPartner ? '<div class="price note">' + esc(t("priceAtPartner")) + '</div>' : '<div class="price note">' + esc(t("coming")) + '</div>';
+var saved = !!S.cart[p.id];
 var action = isPartner
-? '<a class="btn" href="' + esc(partnerUrl(p)) + '" target="_blank" rel="sponsored noopener noreferrer">' + esc(t("open")) + '</a>'
+? '<div class="card-actions"><a class="btn" href="' + esc(partnerUrl(p)) + '" target="_blank" rel="sponsored noopener noreferrer">' + esc(t("open")) + '</a>' +
+  (saved
+    ? '<button class="btn alt" type="button" disabled aria-disabled="true">' + esc(t("added")) + '</button>'
+    : '<button class="btn alt" type="button" data-act="add" data-id="' + esc(p.id) + '">' + esc(t("add")) + '</button>') +
+  '</div>'
 : '<button class="btn alt" type="button" disabled aria-disabled="true">' + esc(t("coming")) + '</button>';
 return '<article class="card ' + (isPartner ? 'partner' : 'coming') + '"><div class="tile"><span class="badge">' + esc(isPartner ? t("badgePartner") : t("badgeOwn")) + '</span>' + icon(p.icon) + '</div>' +
 '<div class="body"><h3>' + esc(p[S.lang].n) + '</h3><p>' + esc(p[S.lang].d) + '</p>' + price + action + '</div></article>';
@@ -482,7 +489,7 @@ html += '<div class="line-item"><div><div class="nm">' + esc(item.p[S.lang].n) +
 var providers = items.filter(function (i) { return i.p.kind === "partner"; });
 if (providers.length) {
 html += '<div><p class="sec-title">' + esc(t("partnerOffers")) + '</p>' + providers.map(function (item) {
-return '<div class="partner-row"><div><b>' + esc(item.p[S.lang].n) + '</b><small>' + esc(t("priceAtPartner")) + '</small></div><a class="btn alt" href="' + esc(partnerUrl(item.p)) + '" target="_blank" rel="sponsored noopener noreferrer">' + esc(t("open")) + '</a></div>';
+return '<div class="partner-row"><div><b>' + esc(item.p[S.lang].n) + '</b><small>' + esc(t("priceAtPartner")) + '</small></div><a class="btn alt" href="' + esc(partnerUrl(item.p)) + '" target="_blank" rel="sponsored noopener noreferrer">' + esc(t("open")) + '</a><button class="link-rm" type="button" data-act="rm" data-id="' + esc(item.p.id) + '">' + esc(t("remove")) + '</button></div>';
 }).join("") + '</div>';
 }
 body.innerHTML = html;
@@ -558,14 +565,16 @@ if (action === "lang") { readFields(); S.lang = S.lang === "ar" ? "en" : "ar"; s
 else if (action === "filter") { S.filter = el.getAttribute("data-v"); renderTabs(); renderGrid(); }
 else if (action === "add") {
 S.cart = cleanCart(S.cart);
-if ((S.cart[id] || 0) >= 99) return toast(t("maxQty"));
-S.cart[id] = (S.cart[id] || 0) + 1; save("ads_cart", S.cart); renderCart(); toast(t("added"));
+var product = productById(id);
+if (!product || product.kind !== "partner") return;
+if (S.cart[id]) return toast(t("added"));
+S.cart[id] = 1; save("ads_cart", S.cart); renderCart(); renderGrid(); toast(t("added"));
 } else if (action === "inc") {
 if ((S.cart[id] || 0) >= 99) return toast(t("maxQty"));
 readFields(); S.cart[id] = (S.cart[id] || 0) + 1; save("ads_cart", S.cart); renderCart();
 } else if (action === "dec") {
 readFields(); S.cart[id] = Math.max(0, (S.cart[id] || 0) - 1); if (!S.cart[id]) delete S.cart[id]; save("ads_cart", S.cart); renderCart();
-} else if (action === "rm") { readFields(); delete S.cart[id]; save("ads_cart", S.cart); renderCart(); }
+} else if (action === "rm") { readFields(); delete S.cart[id]; save("ads_cart", S.cart); renderCart(); renderGrid(); }
 else if (action === "cart") openCart();
 else if (action === "close") closeAll();
 else if (action === "wa-send") {
