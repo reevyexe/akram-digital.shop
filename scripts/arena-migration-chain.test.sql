@@ -1,7 +1,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(23);
+SELECT plan(24);
 
 SELECT ok(
   EXISTS (
@@ -97,6 +97,16 @@ SELECT ok(
       AND NOT polpermissive
   ),
   'match evidence storage has the restrictive active-session policy'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_policy
+    WHERE polrelid='storage.objects'::regclass
+      AND polname='uploader_remove_unlinked_evidence'
+      AND polcmd='d'
+  ),
+  'participants can delete only their own unlinked evidence uploads'
 );
 
 SELECT ok(
