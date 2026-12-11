@@ -8,6 +8,7 @@ FOR DELETE
 TO authenticated
 USING (
   bucket_id = 'arena-match-evidence'
+  AND (SELECT private.has_active_session())
   AND split_part(name, '/', 2) = (SELECT auth.uid())::text
   AND split_part(name, '/', 3) <> ''
   AND split_part(name, '/', 4) = ''
