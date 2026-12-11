@@ -40,7 +40,11 @@ as $function$
   select exists (
     select 1
     from auth.sessions s
-    where s.id = nullif((select auth.jwt())->>'session_id', '')::uuid
+    where s.id = case
+      when ((select auth.jwt())->>'session_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        then ((select auth.jwt())->>'session_id')::uuid
+      else null::uuid
+    end
       and s.user_id = (select auth.uid())
       and (s.not_after is null or s.not_after > statement_timestamp())
   );
@@ -208,6 +212,8 @@ $function$;
 
 -- Match evidence uses its own RLS policies; add the same session boundary there.
 -- Other storage buckets, if added later, retain their existing access rules.
+drop policy if exists require_active_auth_session_for_match_evidence on storage.objects;
+
 create policy require_active_auth_session_for_match_evidence
   on storage.objects as restrictive
   for all to authenticated
