@@ -2,7 +2,10 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
-    [string[]]$Migration
+    [string[]]$Migration,
+
+    [Parameter()]
+    [switch]$SkipSmokeTests
 )
 
 $ErrorActionPreference = "Stop"
@@ -67,6 +70,27 @@ foreach ($migrationPath in $Migration) {
     }
 }
 
+$expectedMigrationNames = @(
+    "20261211000200_enforce_account_deletion_session_freshness.sql",
+    "20261211000300_wait_for_no_show_review_before_bracket.sql",
+    "20261211001000_add_ai_review_claim_lease.sql",
+    "20261211001600_record_ai_evidence_consent.sql",
+    "20261211001800_allow_cleanup_of_unlinked_match_evidence.sql",
+    "20261211034500_serialize_arena_scheduler_per_tournament.sql",
+    "20261211050000_schedule_tournaments_ten_days_after_registration.sql"
+)
+if (-not $SkipSmokeTests) {
+    $actualMigrationNames = @($resolvedMigrations | ForEach-Object { $_.Name })
+    if ($actualMigrationNames.Count -ne $expectedMigrationNames.Count) {
+        throw "The pgTAP smoke suite requires the complete seven-migration chain. Use -SkipSmokeTests only for a single-migration replay."
+    }
+    for ($i = 0; $i -lt $expectedMigrationNames.Count; $i++) {
+        if ($actualMigrationNames[$i] -ne $expectedMigrationNames[$i]) {
+            throw "The pgTAP smoke suite requires the complete ordered chain. Expected $($expectedMigrationNames[$i]) at position $($i + 1), received $($actualMigrationNames[$i])."
+        }
+    }
+}
+
 $configText = Get-Content -LiteralPath $configPath -Raw
 $projectIdPattern = '(?m)^project_id\s*=\s*"[^"]+"\s*$'
 if ($configText -notmatch $projectIdPattern) {
@@ -121,13 +145,19 @@ try {
         throw "Local migration replay failed with exit code $LASTEXITCODE."
     }
 
-    Write-Host "Running pgTAP migration-chain smoke tests..."
-    supabase test db
-    if ($LASTEXITCODE -ne 0) {
-        throw "supabase test db failed with exit code $LASTEXITCODE."
+    if ($SkipSmokeTests) {
+        Write-Warning "pgTAP smoke tests were explicitly skipped; only SQL replay was checked."
+        Write-Host "PASS: selected migration(s) replayed successfully on the local database."
     }
+    else {
+        Write-Host "Running pgTAP migration-chain smoke tests..."
+        supabase test db
+        if ($LASTEXITCODE -ne 0) {
+            throw "supabase test db failed with exit code $LASTEXITCODE."
+        }
 
-    Write-Host "PASS: migrations replayed and all pgTAP migration-chain checks passed."
+        Write-Host "PASS: complete migration chain replayed and all pgTAP checks passed."
+    }
 }
 finally {
     if ($startAttempted) {
