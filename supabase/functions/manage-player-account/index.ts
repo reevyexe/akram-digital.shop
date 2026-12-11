@@ -57,7 +57,6 @@ Deno.serve(async (req: Request) => {
     if (!caller.email_confirmed_at) {
       return respond({ error: "Verify your email before managing an account." }, 403, origin);
     }
-
     stage = "parse_request";
     const body = await req.json().catch(() => ({}));
     const targetId = typeof body.target_user_id === "string" && body.target_user_id.trim()
@@ -137,7 +136,7 @@ Deno.serve(async (req: Request) => {
       .from("tournament_admins").select("role").eq("user_id", targetId).maybeSingle();
     if (targetRoleError) throw targetRoleError;
     if (targetRole) {
-      return respond({ error: "Owner and administrator accounts are protected from profile deletion." }, 403, origin);
+      return respond({ error: "Arena staff accounts are protected from profile deletion." }, 403, origin);
     }
 
     stage = "check_audit_history";
@@ -146,19 +145,6 @@ Deno.serve(async (req: Request) => {
     if (auditError) throw auditError;
     if (auditRows?.length) {
       return respond({ error: "This account has retained administrator audit records and cannot be deleted." }, 409, origin);
-    }
-
-    if (!deletingSomeoneElse) {
-      stage = "revoke_self_sessions";
-      const { error: revokeError } = await verifier.auth.signOut();
-      if (revokeError) {
-        console.error("manage-player-account session revocation failed", {
-          stage, code: revokeError.code ?? "unknown",
-        });
-        return respond({
-          error: "Your sessions could not be revoked, so the account was not deleted. Please try again.",
-        }, 503, origin);
-      }
     }
 
     if (!deletingSomeoneElse) {
