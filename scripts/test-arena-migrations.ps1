@@ -42,6 +42,7 @@ $configText = $configText -replace '(?m)^project_id\s*=\s*"[^"]+"\s*$', ('projec
 Copy-Item -LiteralPath $baselinePath -Destination (Join-Path $migrationsDir "20000101000000_arena_schema_baseline.sql")
 
 $index = 1
+$previousVersion = $null
 foreach ($migrationPath in $Migration) {
     $candidatePath = [IO.Path]::GetFullPath((Join-Path $repoRoot $migrationPath))
     if (-not $candidatePath.StartsWith($repoRootFull, [StringComparison]::OrdinalIgnoreCase)) {
@@ -55,6 +56,15 @@ foreach ($migrationPath in $Migration) {
     if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf) -or [IO.Path]::GetExtension($resolvedPath) -ne ".sql") {
         throw "Not a SQL migration file: $migrationPath"
     }
+    $migrationFileName = [IO.Path]::GetFileName($resolvedPath)
+    if ($migrationFileName -notmatch '^(?<version>\d{14})_') {
+        throw "Migration filename must start with a 14-digit version: $migrationFileName"
+    }
+    $version = [Int64]$Matches.version
+    if ($null -ne $previousVersion -and $version -le $previousVersion) {
+        throw "Migrations must be supplied in strictly increasing version order: $migrationFileName"
+    }
+    $previousVersion = $version
     $indexText = $index.ToString("D6")
     $safeName = [IO.Path]::GetFileNameWithoutExtension($resolvedPath) -replace '[^A-Za-z0-9_-]', '_'
     $destination = Join-Path $migrationsDir ("20000101{0}_test_{1}.sql" -f $indexText, $safeName)
