@@ -36,8 +36,133 @@ $migrationsDir = Join-Path $testRoot "supabase/migrations"
 New-Item -ItemType Directory -Path $migrationsDir -Force | Out-Null
 $testConfigPath = Join-Path $testRoot "supabase/config.toml"
 $configText = Get-Content -LiteralPath $configPath -Raw
+if ($configText -notmatch '(?m)^project_id\s*=\s*"[^"]+"\s*[System.IO.File]::WriteAllText($testConfigPath, $configText, [System.Text.UTF8Encoding]::new($false))
+$seedPath = Join-Path $testRoot "supabase/seed.sql"
+$emptySeed = "-- Empty seed: migration tests use schema only." + [Environment]::NewLine
+[System.IO.File]::WriteAllText($seedPath, $emptySeed, [System.Text.UTF8Encoding]::new($false))
+Copy-Item -LiteralPath $baselinePath -Destination (Join-Path $migrationsDir "20000101000000_arena_schema_baseline.sql")
+
+$index = 1
+$previousVersion = $null
+foreach ($migrationPath in $Migration) {
+    $candidatePath = [IO.Path]::GetFullPath((Join-Path $repoRoot $migrationPath))
+    if (-not $candidatePath.StartsWith($repoRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Migration path must stay inside the repository: $migrationPath"
+    }
+    $resolved = Resolve-Path -LiteralPath $candidatePath -ErrorAction Stop
+    $resolvedPath = [IO.Path]::GetFullPath($resolved.Path)
+    if (-not $resolvedPath.StartsWith($repoRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Resolved migration path must stay inside the repository: $migrationPath"
+    }
+    if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf) -or [IO.Path]::GetExtension($resolvedPath) -ne ".sql") {
+        throw "Not a SQL migration file: $migrationPath"
+    }
+    $migrationFileName = [IO.Path]::GetFileName($resolvedPath)
+    if ($migrationFileName -notmatch '^(?<version>\d{14})_') {
+        throw "Migration filename must start with a 14-digit version: $migrationFileName"
+    }
+    $version = [Int64]$Matches.version
+    if ($null -ne $previousVersion -and $version -le $previousVersion) {
+        throw "Migrations must be supplied in strictly increasing version order: $migrationFileName"
+    }
+    $previousVersion = $version
+    $indexText = $index.ToString("D6")
+    $safeName = [IO.Path]::GetFileNameWithoutExtension($resolvedPath) -replace '[^A-Za-z0-9_-]', '_'
+    $destination = Join-Path $migrationsDir ("20000101{0}_test_{1}.sql" -f $indexText, $safeName)
+    Copy-Item -LiteralPath $resolvedPath -Destination $destination
+    $index++
+}
+
+Push-Location $testRoot
+$startAttempted = $false
+try {
+    Write-Host "Starting isolated local Supabase stack..."
+    $startAttempted = $true
+    supabase start
+    if ($LASTEXITCODE -ne 0) { throw "supabase start failed with exit code $LASTEXITCODE." }
+
+    Write-Host "Rebuilding the LOCAL database from the private baseline and selected migrations..."
+    supabase db reset
+    if ($LASTEXITCODE -ne 0) { throw "Local migration replay failed with exit code $LASTEXITCODE." }
+
+    Write-Host "PASS: selected migration(s) replayed successfully on the local database."
+}
+finally {
+    if ($startAttempted) {
+        Write-Host "Stopping the isolated local Supabase stack..."
+        supabase stop --no-backup
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "supabase stop --no-backup returned exit code $LASTEXITCODE. Check Docker Desktop for the disposable local containers and volumes."
+        }
+    }
+    Pop-Location
+}
+) {
+    throw "supabase/config.toml does not contain a standard project_id entry. Re-run supabase init and retry."
+}
 $testProjectId = "arena-test-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
-$configText = $configText -replace '(?m)^project_id\s*=\s*"[^"]+"\s*$', ('project_id = "' + $testProjectId + '"')
+$configText = $configText -replace '(?m)^project_id\s*=\s*"[^"]+"\s*[System.IO.File]::WriteAllText($testConfigPath, $configText, [System.Text.UTF8Encoding]::new($false))
+$seedPath = Join-Path $testRoot "supabase/seed.sql"
+$emptySeed = "-- Empty seed: migration tests use schema only." + [Environment]::NewLine
+[System.IO.File]::WriteAllText($seedPath, $emptySeed, [System.Text.UTF8Encoding]::new($false))
+Copy-Item -LiteralPath $baselinePath -Destination (Join-Path $migrationsDir "20000101000000_arena_schema_baseline.sql")
+
+$index = 1
+$previousVersion = $null
+foreach ($migrationPath in $Migration) {
+    $candidatePath = [IO.Path]::GetFullPath((Join-Path $repoRoot $migrationPath))
+    if (-not $candidatePath.StartsWith($repoRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Migration path must stay inside the repository: $migrationPath"
+    }
+    $resolved = Resolve-Path -LiteralPath $candidatePath -ErrorAction Stop
+    $resolvedPath = [IO.Path]::GetFullPath($resolved.Path)
+    if (-not $resolvedPath.StartsWith($repoRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Resolved migration path must stay inside the repository: $migrationPath"
+    }
+    if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf) -or [IO.Path]::GetExtension($resolvedPath) -ne ".sql") {
+        throw "Not a SQL migration file: $migrationPath"
+    }
+    $migrationFileName = [IO.Path]::GetFileName($resolvedPath)
+    if ($migrationFileName -notmatch '^(?<version>\d{14})_') {
+        throw "Migration filename must start with a 14-digit version: $migrationFileName"
+    }
+    $version = [Int64]$Matches.version
+    if ($null -ne $previousVersion -and $version -le $previousVersion) {
+        throw "Migrations must be supplied in strictly increasing version order: $migrationFileName"
+    }
+    $previousVersion = $version
+    $indexText = $index.ToString("D6")
+    $safeName = [IO.Path]::GetFileNameWithoutExtension($resolvedPath) -replace '[^A-Za-z0-9_-]', '_'
+    $destination = Join-Path $migrationsDir ("20000101{0}_test_{1}.sql" -f $indexText, $safeName)
+    Copy-Item -LiteralPath $resolvedPath -Destination $destination
+    $index++
+}
+
+Push-Location $testRoot
+$startAttempted = $false
+try {
+    Write-Host "Starting isolated local Supabase stack..."
+    $startAttempted = $true
+    supabase start
+    if ($LASTEXITCODE -ne 0) { throw "supabase start failed with exit code $LASTEXITCODE." }
+
+    Write-Host "Rebuilding the LOCAL database from the private baseline and selected migrations..."
+    supabase db reset
+    if ($LASTEXITCODE -ne 0) { throw "Local migration replay failed with exit code $LASTEXITCODE." }
+
+    Write-Host "PASS: selected migration(s) replayed successfully on the local database."
+}
+finally {
+    if ($startAttempted) {
+        Write-Host "Stopping the isolated local Supabase stack..."
+        supabase stop --no-backup
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "supabase stop --no-backup returned exit code $LASTEXITCODE. Check Docker Desktop for the disposable local containers and volumes."
+        }
+    }
+    Pop-Location
+}
+, ('project_id = "' + $testProjectId + '"')
 [System.IO.File]::WriteAllText($testConfigPath, $configText, [System.Text.UTF8Encoding]::new($false))
 $seedPath = Join-Path $testRoot "supabase/seed.sql"
 $emptySeed = "-- Empty seed: migration tests use schema only." + [Environment]::NewLine
