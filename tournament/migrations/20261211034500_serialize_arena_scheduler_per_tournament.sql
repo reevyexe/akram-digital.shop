@@ -165,7 +165,8 @@ begin
     from public.matches m
     where m.tournament_id=tournament.id and m.status='scheduled'
       and m.preparation_started_at is null
-      and m.player_1 is not null and m.player_2 is not null
+      and coalesce(m.player_1,m.player_1_archived_id) is not null
+      and coalesce(m.player_2,m.player_2_archived_id) is not null
     order by case m.stage when 'group' then 1 when 'quarter_final' then 2 when 'semi_final' then 3 else 4 end,
              m.match_number nulls last,m.created_at
     limit 1
