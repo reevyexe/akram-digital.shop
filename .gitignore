@@ -1,0 +1,11 @@
+# Local-only database snapshots and test workspaces
+.local/
+
+# Supabase CLI machine state
+supabase/.temp/
+supabase/.branches/
+
+# Local environment files
+.env
+.env.*
+!.env.example
