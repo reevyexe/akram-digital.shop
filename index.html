@@ -568,7 +568,9 @@ S.cart = cleanCart(S.cart);
 var product = productById(id);
 if (!product || product.kind !== "partner") return;
 if (S.cart[id]) return toast(t("added"));
-S.cart[id] = 1; save("ads_cart", S.cart); renderCart(); renderGrid(); toast(t("added"));
+S.cart[id] = 1; save("ads_cart", S.cart); renderCart();
+el.disabled = true; el.setAttribute("aria-disabled", "true"); el.textContent = t("added");
+toast(t("added"));
 } else if (action === "inc") {
 if ((S.cart[id] || 0) >= 99) return toast(t("maxQty"));
 readFields(); S.cart[id] = (S.cart[id] || 0) + 1; save("ads_cart", S.cart); renderCart();
