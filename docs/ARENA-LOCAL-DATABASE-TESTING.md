@@ -35,7 +35,7 @@ This workflow tests Arena SQL migrations on an isolated Supabase stack running o
 
    ```powershell
    New-Item -ItemType Directory -Force .local | Out-Null
-   supabase db dump --linked --schema public,private --file .local/arena-schema-baseline.sql
+   supabase db dump --linked --schema public,private -f .local/arena-schema-baseline.sql
    ```
 
    `db dump` is schema-only by default and excludes Supabase-managed schemas such as Auth and Storage. This command reads the linked database; it does not apply migrations. Keep the snapshot local and refresh it when the production schema changes.
