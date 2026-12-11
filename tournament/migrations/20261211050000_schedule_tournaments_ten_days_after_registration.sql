@@ -41,10 +41,7 @@ BEGIN
   UPDATE public.tournaments
   SET status = 'registration_closed',
       registration_closed_at = coalesce(registration_closed_at,now()),
-      scheduled_start_at = coalesce(
-        scheduled_start_at,
-        coalesce(registration_closed_at,now()) + interval '10 days'
-      )
+      scheduled_start_at = coalesce(registration_closed_at,now()) + interval '10 days'
   WHERE id = NEW.tournament_id AND status = 'registration_open';
 
   -- The first Arena tournament is a 16-player competition: draw once, then lock groups.
@@ -99,7 +96,7 @@ REVOKE ALL ON FUNCTION private.close_registration_when_full() FROM PUBLIC;
 
 -- Repair any already-closed tournament that lacks an automatic start time.
 UPDATE public.tournaments
-SET scheduled_start_at = coalesce(registration_closed_at,now()) + interval '10 days'
+SET registration_closed_at = coalesce(registration_closed_at,now()),
+    scheduled_start_at = coalesce(registration_closed_at,now()) + interval '10 days'
 WHERE status = 'registration_closed'
-  AND scheduled_start_at IS NULL
-  AND registration_closed_at IS NOT NULL;
+  AND scheduled_start_at IS DISTINCT FROM coalesce(registration_closed_at,now()) + interval '10 days';
