@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "scripts/test-arena-migrations.ps1"
+      - "scripts/arena-migration-chain.test.sql"
       - ".github/workflows/arena-migration-script-check.yml"
   push:
     branches: [main]
@@ -35,3 +36,12 @@ jobs:
           if ($errors.Count -gt 0) {
             $errors | Format-List | Out-String | Write-Error
           }
+
+          $testPath = Join-Path $PWD "scripts/arena-migration-chain.test.sql"
+          $testContent = Get-Content -LiteralPath $testPath -Raw
+          $plan = [regex]::Match($testContent, '(?im)^\s*SELECT\s+plan\((\d+)\);')
+          $assertionCount = [regex]::Matches($testContent, '(?im)^\s*SELECT\s+ok\(').Count
+          if (-not $plan.Success -or [int]$plan.Groups[1].Value -ne $assertionCount) {
+            throw "pgTAP plan does not match assertion count ($assertionCount)."
+          }
+          Write-Host "Validated pgTAP plan: $assertionCount assertions."
