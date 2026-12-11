@@ -105,8 +105,11 @@ SELECT ok(
     WHERE polrelid='storage.objects'::regclass
       AND polname='uploader_remove_unlinked_evidence'
       AND polcmd='d'
+      AND position('arena-match-evidence' in lower(pg_get_expr(polqual,polrelid))) > 0
+      AND position('auth.uid' in lower(pg_get_expr(polqual,polrelid))) > 0
+      AND position('match_reports' in lower(pg_get_expr(polqual,polrelid))) > 0
   ),
-  'participants can delete only their own unlinked evidence uploads'
+  'evidence deletion is limited to the uploader and objects not linked to reports'
 );
 
 SELECT ok(
