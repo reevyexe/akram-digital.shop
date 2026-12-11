@@ -36,45 +36,45 @@ SELECT ok(
 );
 
 SELECT ok(
-  to_regprocedure('public.is_active_auth_session(uuid,uuid)') IS NOT NULL,
+  to_regprocedure('public.is_active_auth_session(uuid,uuid)')::oid IS NOT NULL,
   'active-session verification function exists'
 );
 
 SELECT ok(
-  NOT has_function_privilege('anon', to_regprocedure('public.is_active_auth_session(uuid,uuid)'), 'EXECUTE')
-  AND NOT has_function_privilege('authenticated', to_regprocedure('public.is_active_auth_session(uuid,uuid)'), 'EXECUTE')
-  AND has_function_privilege('service_role', to_regprocedure('public.is_active_auth_session(uuid,uuid)'), 'EXECUTE'),
+  NOT has_function_privilege('anon', to_regprocedure('public.is_active_auth_session(uuid,uuid)')::oid, 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', to_regprocedure('public.is_active_auth_session(uuid,uuid)')::oid, 'EXECUTE')
+  AND has_function_privilege('service_role', to_regprocedure('public.is_active_auth_session(uuid,uuid)')::oid, 'EXECUTE'),
   'active-session verification is service-role only'
 );
 
 SELECT ok(
-  to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)') IS NOT NULL,
+  to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid IS NOT NULL,
   'recent-session verification function exists'
 );
 
 SELECT ok(
-  NOT has_function_privilege('anon', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)'), 'EXECUTE')
-  AND NOT has_function_privilege('authenticated', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)'), 'EXECUTE')
-  AND has_function_privilege('service_role', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)'), 'EXECUTE'),
+  NOT has_function_privilege('anon', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid, 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid, 'EXECUTE')
+  AND has_function_privilege('service_role', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid, 'EXECUTE'),
   'recent-session verification is service-role only'
 );
 
 SELECT ok(
-  to_regprocedure('private.has_active_session()') IS NOT NULL
-  AND NOT has_function_privilege('anon', to_regprocedure('private.has_active_session()'), 'EXECUTE')
-  AND has_function_privilege('authenticated', to_regprocedure('private.has_active_session()'), 'EXECUTE'),
+  to_regprocedure('private.has_active_session()')::oid IS NOT NULL
+  AND NOT has_function_privilege('anon', to_regprocedure('private.has_active_session()')::oid, 'EXECUTE')
+  AND has_function_privilege('authenticated', to_regprocedure('private.has_active_session()')::oid, 'EXECUTE'),
   'RLS session helper is available only to authenticated callers and service role'
 );
 
 SELECT ok(
-  to_regprocedure('public.claim_arena_ai_review(uuid)') IS NOT NULL,
+  to_regprocedure('public.claim_arena_ai_review(uuid)')::oid IS NOT NULL,
   'AI review lease claim function exists'
 );
 
 SELECT ok(
-  NOT has_function_privilege('anon', to_regprocedure('public.claim_arena_ai_review(uuid)'), 'EXECUTE')
-  AND NOT has_function_privilege('authenticated', to_regprocedure('public.claim_arena_ai_review(uuid)'), 'EXECUTE')
-  AND has_function_privilege('service_role', to_regprocedure('public.claim_arena_ai_review(uuid)'), 'EXECUTE'),
+  NOT has_function_privilege('anon', to_regprocedure('public.claim_arena_ai_review(uuid)')::oid, 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', to_regprocedure('public.claim_arena_ai_review(uuid)')::oid, 'EXECUTE')
+  AND has_function_privilege('service_role', to_regprocedure('public.claim_arena_ai_review(uuid)')::oid, 'EXECUTE'),
   'AI review lease claim is service-role only'
 );
 
