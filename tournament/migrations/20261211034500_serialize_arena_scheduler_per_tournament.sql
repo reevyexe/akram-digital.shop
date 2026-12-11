@@ -144,6 +144,16 @@ begin
     end if;
 
     perform private.advance_arena_bracket(tournament.id);
+    -- An inbox item being resolved is not a fixture decision. Require the
+    -- owner-only resolve_fixture transition to stamp this durable marker.
+    if exists (
+      select 1 from public.matches m
+      where m.tournament_id=tournament.id
+        and m.no_show_resolution='both_absent'
+        and m.no_show_reviewed_at is null
+    ) then
+      continue;
+    end if;
     if exists (select 1 from public.matches m where m.tournament_id=tournament.id and m.status='reported') then
       continue;
     end if;
