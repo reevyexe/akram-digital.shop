@@ -50,12 +50,12 @@ foreach ($migrationPath in $Migration) {
 }
 
 Push-Location $testRoot
-$started = $false
+$startAttempted = $false
 try {
     Write-Host "Starting isolated local Supabase stack..."
+    $startAttempted = $true
     supabase start
     if ($LASTEXITCODE -ne 0) { throw "supabase start failed with exit code $LASTEXITCODE." }
-    $started = $true
 
     Write-Host "Rebuilding the LOCAL database from the private baseline and selected migrations..."
     supabase db reset
@@ -64,7 +64,7 @@ try {
     Write-Host "PASS: selected migration(s) replayed successfully on the local database."
 }
 finally {
-    if ($started) {
+    if ($startAttempted) {
         Write-Host "Stopping the isolated local Supabase stack..."
         supabase stop
         if ($LASTEXITCODE -ne 0) {
