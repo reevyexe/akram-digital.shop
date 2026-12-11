@@ -40,24 +40,25 @@ This workflow tests Arena SQL migrations on an isolated Supabase stack running o
 
    `db dump` is schema-only by default and excludes Supabase-managed schemas such as Auth and Storage. This command reads the linked database; it does not apply migrations. Keep the snapshot local and refresh it when the production schema changes.
 
-## Test a migration
+## Test the complete pending Arena migration chain
 
-Check out the PR branch containing the migration, then run from the repository root:
-
-```powershell
-.\scripts\test-arena-migrations.ps1 -Migration "tournament/migrations/<migration-file>.sql"
-```
-
-To test a sequence of dependent migrations, pass them in chronological order:
+The combined review branch `test-arena-migrations-integrated` contains the six pending SQL migrations in dependency order, plus this test script. Use it to test the complete chain together rather than testing dependent migrations separately.
 
 ```powershell
-.\scripts\test-arena-migrations.ps1 -Migration @(
-  "tournament/migrations/<first-migration>.sql",
-  "tournament/migrations/<second-migration>.sql"
+git fetch origin
+git switch --track origin/test-arena-migrations-integrated
+
+.\\scripts\\test-arena-migrations.ps1 -Migration @(
+  "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql",
+  "tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql",
+  "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql",
+  "tournament/migrations/20261211001600_record_ai_evidence_consent.sql",
+  "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql",
+  "tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql"
 )
 ```
 
-The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. A successful run proves that the SQL can be applied against that snapshot; it does not replace application-level, concurrency, RLS, or multi-user tests.
+For an individual migration, pass its path alone. The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. A successful run proves that the SQL can be applied against that snapshot; it does not replace application-level, concurrency, RLS, or multi-user tests.
 
 ## Important limitations
 
