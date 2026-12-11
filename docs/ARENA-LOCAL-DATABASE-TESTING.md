@@ -67,6 +67,12 @@ For an individual migration, pass its path alone. The script builds a disposable
 - The repository currently stores Arena migrations in `tournament/migrations/`, not the standard `supabase/migrations/` directory. The test script deliberately copies only the selected files into a temporary standard Supabase migration directory; it does not move or rewrite the repository's migration history.
 - This local workflow is not an automatic GitHub PR check. The private baseline is intentionally not uploaded to GitHub. CI can be added later using a sanitized, non-sensitive schema fixture.
 
+## Migration history boundary
+
+At the time of this review, the live Supabase project reports 51 applied migration versions while the repository contains 41 SQL migration files. Some applied versions do not have a matching source file/version in the repository, and some repository files are not recorded under the same version/name in production.
+
+This workflow therefore starts from a private schema-only snapshot of the current production schema and tests only the selected pending migrations on top of it. It is **not** a complete from-zero installation or an authoritative reconstruction of historical migration SQL. Do not use this workflow as permission to run `supabase db push` against production. Historical migration reconciliation remains separate work.
+
 ## References
 
 - [Supabase local development workflow](https://supabase.com/docs/guides/local-development/cli-workflows)
