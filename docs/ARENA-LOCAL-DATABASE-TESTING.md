@@ -59,7 +59,13 @@ git switch --track origin/test-arena-migrations-integrated
 )
 ```
 
-For an individual migration, pass its path alone. The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. A successful run proves that the SQL can be applied against that snapshot and that the 24 schema/privilege smoke checks pass. It does not replace application-level, concurrency, or multi-user behavior tests.
+For an individual migration, pass its path with `-SkipSmokeTests`; this explicitly performs SQL replay only and does not run the 24-check suite:
+
+```powershell
+.\\scripts\\test-arena-migrations.ps1 -Migration "tournament/migrations/<migration-file>.sql" -SkipSmokeTests
+```
+
+The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. The complete seven-migration chain is required for the 24 schema/privilege smoke checks. Those checks do not replace application-level, concurrency, or multi-user behavior tests.
 
 ## Important limitations
 
