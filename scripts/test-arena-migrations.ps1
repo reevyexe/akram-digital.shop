@@ -40,6 +40,13 @@ if ($configText -notmatch '(?m)^project_id\s*=\s*"[^"]+"\s*[System.IO.File]::Wri
 $seedPath = Join-Path $testRoot "supabase/seed.sql"
 $emptySeed = "-- Empty seed: migration tests use schema only." + [Environment]::NewLine
 [System.IO.File]::WriteAllText($seedPath, $emptySeed, [System.Text.UTF8Encoding]::new($false))
+$testsDir = Join-Path $testRoot "supabase/tests"
+New-Item -ItemType Directory -Path $testsDir -Force | Out-Null
+$testSource = Join-Path $repoRoot "scripts/arena-migration-chain.test.sql"
+if (-not (Test-Path -LiteralPath $testSource -PathType Leaf)) {
+    throw "The pgTAP migration-chain test file is missing: $testSource"
+}
+Copy-Item -LiteralPath $testSource -Destination (Join-Path $testsDir "arena-migration-chain.test.sql")
 Copy-Item -LiteralPath $baselinePath -Destination (Join-Path $migrationsDir "20000101000000_arena_schema_baseline.sql")
 
 $index = 1
@@ -85,7 +92,11 @@ try {
     supabase db reset
     if ($LASTEXITCODE -ne 0) { throw "Local migration replay failed with exit code $LASTEXITCODE." }
 
-    Write-Host "PASS: selected migration(s) replayed successfully on the local database."
+    Write-Host "Running pgTAP migration-chain smoke tests..."
+    supabase test db
+    if ($LASTEXITCODE -ne 0) { throw "supabase test db failed with exit code $LASTEXITCODE." }
+
+    Write-Host "PASS: migrations replayed and all pgTAP migration-chain checks passed."
 }
 finally {
     if ($startAttempted) {
