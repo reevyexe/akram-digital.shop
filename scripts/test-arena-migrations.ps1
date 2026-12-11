@@ -42,7 +42,7 @@ foreach ($migrationPath in $Migration) {
     if ([IO.Path]::GetExtension($resolved.Path) -ne ".sql") {
         throw "Not a SQL migration: $migrationPath"
     }
-    $indexText = $index.ToString("D4")
+    $indexText = $index.ToString("D6")
     $safeName = [IO.Path]::GetFileNameWithoutExtension($resolved.Path) -replace '[^A-Za-z0-9_-]', '_'
     $destination = Join-Path $migrationsDir ("20000101{0}_test_{1}.sql" -f $indexText, $safeName)
     Copy-Item -LiteralPath $resolved.Path -Destination $destination
