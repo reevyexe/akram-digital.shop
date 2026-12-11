@@ -7,7 +7,7 @@ This workflow tests Arena SQL migrations on an isolated Supabase stack running o
 - The production project is used only to export a **schema-only** snapshot. The dump command does not export table data by default.
 - The snapshot stays in `.local/`, which is git-ignored. Never commit or upload it.
 - The test script copies the snapshot and only the migration files you select into a temporary Supabase workspace.
-- That workspace has no linked-project metadata. The script runs `supabase start`, then the default local `supabase db reset`, and finally `supabase stop --no-backup` to remove the disposable test database volumes; it never runs `db push`, `db reset --linked`, `apply_migration`, or any production write.
+- That workspace has no linked-project metadata. The script runs `supabase start`, the default local `supabase db reset`, `supabase test db` for the 23 pgTAP smoke checks, and finally `supabase stop --no-backup` to remove disposable test database volumes; it never runs `db push`, `db reset --linked`, `apply_migration`, or any production write.
 - Do not put production users, match evidence, secrets, API keys, or database passwords into test fixtures.
 
 ## One-time setup (Windows)
@@ -58,7 +58,7 @@ git switch --track origin/test-arena-migrations-integrated
 )
 ```
 
-For an individual migration, pass its path alone. The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. A successful run proves that the SQL can be applied against that snapshot; it does not replace application-level, concurrency, RLS, or multi-user tests.
+For an individual migration, pass its path alone. The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. A successful run proves that the SQL can be applied against that snapshot and that the 23 schema/privilege smoke checks pass. It does not replace application-level, concurrency, or multi-user behavior tests.
 
 ## Important limitations
 
