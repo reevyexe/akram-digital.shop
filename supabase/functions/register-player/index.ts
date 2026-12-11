@@ -8,7 +8,7 @@ function normalizeInstagramProfile(value: string): string | null {
     if (url.protocol !== "https:" || url.username || url.password || url.port || !["instagram.com", "www.instagram.com"].includes(url.hostname.toLowerCase())) return null;
     const match = url.pathname.match(/^\/([A-Za-z0-9._]{1,30})\/?$/);
     if (!match) return null;
-    return `https://www.instagram.com/${match[1]}/`;
+    return `https://www.instagram.com/${match[1]}/${url.search}`;
   } catch {
     return null;
   }
