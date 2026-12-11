@@ -176,15 +176,17 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({success:true,status:"uncertain",administrator_approval_required:true},200,origin);
       }
       const scoreMatches=result.visible_score_1===proposed1&&result.visible_score_2===proposed2;
-      const clear=result.screenshot_clear&&result.is_efootball_result&&scoreMatches&&result.team_1_matches_base&&result.team_2_matches_base&&result.confidence>=0.8;
-      const status=clear?"clear":(result.confidence>=0.8&&(!result.team_1_matches_base||!result.team_2_matches_base||!scoreMatches)?"flagged":"uncertain");
+      const confidence=typeof result.confidence==="number"&&Number.isFinite(result.confidence)&&result.confidence>=0&&result.confidence<=1
+        ? result.confidence : null;
+      const clear=confidence!==null&&result.screenshot_clear&&result.is_efootball_result&&scoreMatches&&result.team_1_matches_base&&result.team_2_matches_base&&confidence>=0.8;
+      const status=clear?"clear":(confidence!==null&&confidence>=0.8&&(!result.team_1_matches_base||!result.team_2_matches_base||!scoreMatches)?"flagged":"uncertain");
       const notes=[
         "AI visual review only — administrator approval is still required.",
         "Visible teams: "+(result.visible_team_1||"unclear")+" / "+(result.visible_team_2||"unclear"),
         "Visible score: "+String(result.visible_score_1??"?")+"–"+String(result.visible_score_2??"?"),
         "Submitted score: "+proposed1+"–"+proposed2,
         "Visible match statistics: "+(result.visible_match_statistics||"not readable"),
-        "Confidence: "+result.confidence,
+        "Confidence: "+(confidence===null?"invalid (treated as uncertain)":confidence),
         "Summary: "+result.summary,
         "Issues: "+(result.issues||[]).join("; ")
       ].join("\n");
