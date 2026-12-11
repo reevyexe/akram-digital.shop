@@ -190,3 +190,94 @@ begin
 end;
 $function$
 ;
+
+
+-- Serialize participant check-ins and screenshot submissions with deadline
+-- processing. RLS checks remain in place; these triggers close the race where a
+-- request passes a statement-time policy just before the scheduler resolves the
+-- fixture, then commits after the fixture has already been marked confirmed.
+CREATE OR REPLACE FUNCTION private.lock_match_attendance_window()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  fixture public.matches%ROWTYPE;
+  checked_at timestamptz;
+BEGIN
+  SELECT * INTO fixture
+  FROM public.matches
+  WHERE id = NEW.match_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'This fixture is no longer accepting check-ins.'
+      USING ERRCODE = '23514';
+  END IF;
+
+  checked_at := clock_timestamp();
+  IF fixture.status IS DISTINCT FROM 'scheduled'
+     OR fixture.preparation_started_at IS NULL
+     OR fixture.result_deadline_at IS NULL
+     OR checked_at < fixture.preparation_started_at + interval '12 hours'
+     OR checked_at >= fixture.result_deadline_at
+     OR NEW.player_id IS DISTINCT FROM fixture.player_1
+        AND NEW.player_id IS DISTINCT FROM fixture.player_2 THEN
+    RAISE EXCEPTION 'This fixture is outside its check-in window.'
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.lock_match_attendance_window() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS lock_match_attendance_window ON public.match_attendance;
+CREATE TRIGGER lock_match_attendance_window
+BEFORE INSERT ON public.match_attendance
+FOR EACH ROW
+EXECUTE FUNCTION private.lock_match_attendance_window();
+
+CREATE OR REPLACE FUNCTION private.lock_match_report_submission_window()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  fixture public.matches%ROWTYPE;
+  submitted_at timestamptz;
+BEGIN
+  SELECT * INTO fixture
+  FROM public.matches
+  WHERE id = NEW.match_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'This fixture is no longer accepting match evidence.'
+      USING ERRCODE = '23514';
+  END IF;
+
+  submitted_at := clock_timestamp();
+  IF fixture.status IS DISTINCT FROM 'scheduled'
+     OR fixture.preparation_started_at IS NULL
+     OR fixture.result_deadline_at IS NULL
+     OR submitted_at < fixture.preparation_started_at + interval '12 hours'
+     OR submitted_at >= fixture.result_deadline_at
+     OR NEW.submitted_by IS DISTINCT FROM fixture.player_1
+        AND NEW.submitted_by IS DISTINCT FROM fixture.player_2 THEN
+    RAISE EXCEPTION 'This fixture is outside its evidence-submission window.'
+      USING ERRCODE = '23514';
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.lock_match_report_submission_window() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS lock_match_report_submission_window ON public.match_reports;
+CREATE TRIGGER lock_match_report_submission_window
+BEFORE INSERT ON public.match_reports
+FOR EACH ROW
+EXECUTE FUNCTION private.lock_match_report_submission_window();
