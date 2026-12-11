@@ -107,6 +107,7 @@ SELECT ok(
       AND polcmd='d'
       AND position('arena-match-evidence' in lower(pg_get_expr(polqual,polrelid))) > 0
       AND position('auth.uid' in lower(pg_get_expr(polqual,polrelid))) > 0
+      AND position('private.has_active_session' in lower(pg_get_expr(polqual,polrelid))) > 0
       AND position('match_reports' in lower(pg_get_expr(polqual,polrelid))) > 0
   ),
   'evidence deletion is limited to the uploader and objects not linked to reports'
