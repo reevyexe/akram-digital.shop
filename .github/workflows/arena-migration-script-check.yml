@@ -5,6 +5,7 @@ on:
     paths:
       - "scripts/test-arena-migrations.ps1"
       - "scripts/arena-migration-chain.test.sql"
+      - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - ".github/workflows/arena-migration-script-check.yml"
   push:
     branches: [main]
