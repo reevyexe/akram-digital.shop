@@ -15,7 +15,6 @@ $repoRootFull = [IO.Path]::GetFullPath($repoRoot).TrimEnd([IO.Path]::DirectorySe
 $configPath = Join-Path $repoRoot "supabase/config.toml"
 $baselinePath = Join-Path $repoRoot ".local/arena-schema-baseline.sql"
 $testSource = Join-Path $repoRoot "scripts/arena-migration-chain.test.sql"
-$testRoot = Join-Path $repoRoot ".local/arena-migration-test"
 
 if (-not (Get-Command supabase -ErrorAction SilentlyContinue)) {
     throw "Supabase CLI is not installed. See https://supabase.com/docs/guides/local-development/cli/getting-started"
@@ -36,7 +35,7 @@ if ($Migration.Count -eq 0) {
     throw "Supply at least one migration path."
 }
 
-# Validate every selected migration before replacing any previous disposable workspace.
+# Validate every selected migration before creating a fresh, isolated disposable workspace.
 $resolvedMigrations = @()
 $previousVersion = $null
 foreach ($migrationPath in $Migration) {
@@ -99,15 +98,20 @@ if ($configText -notmatch $projectIdPattern) {
     throw "supabase/config.toml does not contain a standard project_id entry. Re-run supabase init and retry."
 }
 $testProjectId = "arena-test-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+$testWorkspaceId = [guid]::NewGuid().ToString("N")
+$testRoot = Join-Path $repoRoot (".local/arena-migration-test-" + $testWorkspaceId)
 $projectIdRegex = [regex]::new($projectIdPattern)
 $configText = $projectIdRegex.Replace($configText, ('project_id = "' + $testProjectId + '"'), 1)
 
+# Use a unique workspace for this run. Never reuse or delete a pre-existing
+# directory: it may contain files owned by the user or another process.
+if (Test-Path -LiteralPath $testRoot) {
+    throw "Refusing to reuse an existing test workspace: $testRoot"
+}
+New-Item -ItemType Directory -Path $testRoot | Out-Null
+
 # The temporary workspace has no linked-project metadata. All database commands
 # below therefore target only this disposable local Supabase stack.
-if (Test-Path -LiteralPath $testRoot) {
-    Remove-Item -LiteralPath $testRoot -Recurse -Force
-}
-
 $migrationsDir = Join-Path $testRoot "supabase/migrations"
 $testsDir = Join-Path $testRoot "supabase/tests"
 New-Item -ItemType Directory -Path $migrationsDir, $testsDir -Force | Out-Null
@@ -170,4 +174,17 @@ finally {
         }
     }
     Pop-Location
+
+    # Delete only the uniquely named directory created above. Verify both its
+    # .local parent and generated name before recursive removal.
+    $localRootFull = [IO.Path]::GetFullPath((Join-Path $repoRoot ".local")).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    $testRootFull = [IO.Path]::GetFullPath($testRoot)
+    $expectedWorkspaceName = "arena-migration-test-" + $testWorkspaceId
+    if (-not $testRootFull.StartsWith($localRootFull, [StringComparison]::OrdinalIgnoreCase) -or
+        [IO.Path]::GetFileName($testRootFull) -ne $expectedWorkspaceName) {
+        throw "Refusing to remove a workspace outside the generated .local test directory."
+    }
+    if (Test-Path -LiteralPath $testRoot -PathType Container) {
+        Remove-Item -LiteralPath $testRoot -Recurse -Force
+    }
 }
