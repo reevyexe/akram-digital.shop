@@ -1,0 +1,113 @@
+name: Club Reservation Trigger PostgreSQL Integration
+
+on:
+  pull_request:
+    paths:
+      - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
+      - "scripts/club-reservation-trigger-ci-setup.sql"
+      - "scripts/club-reservation-trigger-ci-tests.sql"
+      - ".github/workflows/club-reservation-trigger-integration.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
+      - "scripts/club-reservation-trigger-ci-setup.sql"
+      - "scripts/club-reservation-trigger-ci-tests.sql"
+      - ".github/workflows/club-reservation-trigger-integration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: arena_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d arena_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/arena_test
+      PGPASSWORD: postgres
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Apply fixture and migration twice
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/club-reservation-trigger-ci-setup.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
+
+      - name: Verify grants, RLS, trigger events, and row behavior
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/club-reservation-trigger-ci-tests.sql
+
+      - name: Verify concurrent deletes cannot leave a stale reservation
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO public.clubs (id)
+          VALUES ('00000000-0000-4000-8000-000000003001');
+
+          INSERT INTO public.players (id, club_id, status)
+          VALUES
+            ('00000000-0000-4000-8000-000000004001', '00000000-0000-4000-8000-000000003001', 'registered'),
+            ('00000000-0000-4000-8000-000000004002', '00000000-0000-4000-8000-000000003001', 'active');
+          SQL
+
+          PGAPPNAME=club-reservation-holder psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL' &
+          BEGIN;
+          DELETE FROM public.players
+          WHERE id = '00000000-0000-4000-8000-000000004001';
+          SELECT pg_sleep(2);
+          COMMIT;
+          SQL
+          holder_pid=$!
+
+          holder_ready=false
+          for attempt in $(seq 1 40); do
+            if [ "$(psql "$DATABASE_URL" -Atqc "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name='club-reservation-holder' AND state='active' AND query LIKE '%pg_sleep(2)%')")" = "t" ]; then
+              holder_ready=true
+              break
+            fi
+            sleep 0.1
+          done
+
+          if [ "$holder_ready" != "true" ]; then
+            kill "$holder_pid" 2>/dev/null || true
+            wait "$holder_pid" || true
+            echo "The first transaction did not reach its lock-holding pause."
+            exit 1
+          fi
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DELETE FROM public.players WHERE id='00000000-0000-4000-8000-000000004002'"
+          wait "$holder_pid"
+
+          reserved=$(psql "$DATABASE_URL" -Atqc "SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000003001'")
+          if [ "$reserved" != "f" ]; then
+            echo "Concurrent final-player deletes left is_reserved=$reserved; expected false."
+            exit 1
+          fi
+
+          echo "PASS: concurrent deletes leave the club reservation released."
