@@ -127,6 +127,11 @@ CREATE POLICY "club reservation trigger updates reservation flag"
   USING (true)
   WITH CHECK (true);
 
+-- Re-acquire temporary membership before replacing the function. On a
+-- replay, the dedicated role already owns the function, so the migration
+-- executor must be able to SET ROLE to that owner before CREATE OR REPLACE.
+GRANT arena_club_reservation_trigger TO CURRENT_USER;
+
 CREATE OR REPLACE FUNCTION public.sync_club_reservation()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -235,10 +240,7 @@ BEGIN
 END;
 $function_acl$;
 
--- The migration executor must be able to SET ROLE to transfer ownership.
--- Remove the temporary membership immediately after the transfer.
-GRANT arena_club_reservation_trigger TO CURRENT_USER;
-
+-- Transfer ownership while the migration executor has temporary membership.
 ALTER FUNCTION public.sync_club_reservation()
   OWNER TO arena_club_reservation_trigger;
 
