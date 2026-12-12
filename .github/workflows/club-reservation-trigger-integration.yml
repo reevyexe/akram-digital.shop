@@ -317,7 +317,22 @@ jobs:
             EXISTS (SELECT 1 FROM pg_namespace n, r WHERE n.nspowner=r.oid) AS owns_schema,
             EXISTS (SELECT 1 FROM pg_type t, r WHERE t.typowner=r.oid) AS owns_type,
             EXISTS (SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a, r WHERE a.grantee=r.oid) AS has_relation_acl,
-            EXISTS (SELECT 1 FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(a.attacl) x, r WHERE x.grantee=r.oid AND NOT (n.nspname='public' AND ((c.relname='players' AND a.attname IN ('club_id','status') AND x.privilege_type='SELECT') OR (c.relname='clubs' AND a.attname='id' AND x.privilege_type='SELECT') OR (c.relname='clubs' AND a.attname='is_reserved' AND x.privilege_type='UPDATE'))) AS has_unexpected_column_acl,
+            EXISTS (
+              SELECT 1
+              FROM pg_attribute a
+              JOIN pg_class c ON c.oid=a.attrelid
+              JOIN pg_namespace n ON n.oid=c.relnamespace
+              CROSS JOIN LATERAL aclexplode(a.attacl) x, r
+              WHERE x.grantee=r.oid
+                AND NOT (
+                  n.nspname='public'
+                  AND (
+                    (c.relname='players' AND a.attname IN ('club_id','status') AND x.privilege_type='SELECT')
+                    OR (c.relname='clubs' AND a.attname='id' AND x.privilege_type='SELECT')
+                    OR (c.relname='clubs' AND a.attname='is_reserved' AND x.privilege_type='UPDATE')
+                  )
+                )
+            ) AS has_unexpected_column_acl,
             EXISTS (SELECT 1 FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) x, r WHERE x.grantee=r.oid AND NOT (n.nspname='public' AND x.privilege_type='USAGE')) AS has_unexpected_schema_acl,
             EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) x, r WHERE x.grantee=r.oid AND NOT (p.oid=to_regprocedure('public.sync_club_reservation()') AND x.privilege_type='EXECUTE')) AS has_unexpected_function_acl
           ;
