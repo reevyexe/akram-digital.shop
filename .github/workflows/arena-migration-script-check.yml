@@ -142,6 +142,11 @@ jobs:
               raise SystemExit("Arena migration runner must guarantee workspace cleanup even if stack shutdown or location restoration fails")
           workspace_setup = powershell_source.index("# Use a unique workspace for this run")
           workspace_try = powershell_source.index("try {", workspace_setup)
+          workspace_collision_guard = powershell_source.index("if (Test-Path -LiteralPath $testRoot)", workspace_setup)
+          workspace_collision_throw = powershell_source.index("Refusing to reuse an existing test workspace", workspace_setup)
+          workspace_created_default = powershell_source.index("$workspaceCreated = $false", workspace_setup)
+          if not workspace_created_default < workspace_try < workspace_collision_guard < workspace_collision_throw < workspace_create:
+              raise SystemExit("Arena migration runner must reject a pre-existing workspace before creating or claiming it")
           workspace_create = powershell_source.index("New-Item -ItemType Directory -Path $testRoot", workspace_setup)
           workspace_push = powershell_source.index("Push-Location $testRoot", workspace_setup)
           workspace_create_flag = powershell_source.index("$workspaceCreated = $true", workspace_setup)
