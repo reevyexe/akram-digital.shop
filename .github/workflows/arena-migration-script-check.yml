@@ -126,6 +126,8 @@ jobs:
               "$testWorkspaceId",
               "Refusing to reuse an existing test workspace",
               "$expectedWorkspaceName",
+              "$locationPushed = $true",
+              "if ($locationPushed)",
               "Refusing to remove a workspace outside the generated .local test directory",
           )
           missing_contract = [marker for marker in required_script_contract if marker not in powershell_source]
@@ -134,6 +136,14 @@ jobs:
           if re.search(r"(?im)^\s*supabase\s+(?:db\s+push|migration\s+repair)\b", powershell_source):
               raise SystemExit("Arena migration test script must never mutate remote migration state")
 
+          workspace_setup = powershell_source.index("# Use a unique workspace for this run")
+          workspace_try = powershell_source.index("try {", workspace_setup)
+          workspace_create = powershell_source.index("New-Item -ItemType Directory -Path $testRoot", workspace_setup)
+          workspace_push = powershell_source.index("Push-Location $testRoot", workspace_setup)
+          if not workspace_try < workspace_create < workspace_push:
+              raise SystemExit("Arena migration workspace setup must be inside its cleanup-protected try/finally")
+          if "$locationPushed = $true" not in powershell_source or "if ($locationPushed)" not in powershell_source:
+              raise SystemExit("Arena migration runner must only pop a location it successfully pushed")
           if 'Join-Path $repoRoot ".local/arena-migration-test"' in powershell_source:
               raise SystemExit("Arena migration runner must not reuse the shared fixed test directory")
           normalized_powershell = " ".join(powershell_source.split())
