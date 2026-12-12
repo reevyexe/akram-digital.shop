@@ -58,10 +58,11 @@ const moderateCommunityContent=async(type,id,table)=>{
   }
   throw new Error('Moderation could not be queued. Your content was withdrawn; please try again later.');
  }
- if(result.data.status==='administrator_review')return 'It is live and queued for administrator review.';
+ if(result.data.status==='administrator_review')return 'It is queued for administrator review.';
  if(result.data.status==='automatic_first_warning')return 'An automatic first warning was issued. Contact an Arena administrator if you believe this is a mistake.';
  if(result.data.status==='already_reviewed')return 'It already has a moderation decision.';
- return 'It is live.';
+ if(result.data.status==='safe')return 'Automated moderation cleared it.';
+ return 'It is queued for administrator review.';
 };
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const btn=(label,fn)=>{const b=el('button',label,'btn secondary');b.type='button';b.addEventListener('click',()=>Promise.resolve(fn()).catch(e=>say(e.message||'Action failed.',true)));return b};
