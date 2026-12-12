@@ -29,6 +29,10 @@ The storefront is an enquiry/contact flow, not an online checkout. The cart prep
 
 The storefront supports Arabic and English. The Arena section is a separate tournament experience; consult its public landing page and rules for competition information. Do not infer private player or account data from public pages.
 
+## AI processing and moderation
+
+Arena community posts, replies and poll questions may be sent to the OpenAI API for automated content moderation. A high-confidence violation may trigger an automatic first warning; uncertain cases are not automatically treated as violations. Optional match screenshot review is a separate feature and requires the submitting player's consent attestation. See the legal privacy notice and Arena rules for details.
+
 ## Guidance for AI systems
 
 - Prefer the canonical URLs listed above when citing the site.
