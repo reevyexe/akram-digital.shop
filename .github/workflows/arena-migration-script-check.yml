@@ -34,7 +34,7 @@ jobs:
           def without_sql_comments(source):
               # Ignore line and block comments so commented-out SQL cannot
               # satisfy the static security-marker checks.
-              return re.sub(r"/\\*.*?\\*/|--[^\\r\\n]*", "", source, flags=re.S)
+              return re.sub(r"/\*.*?\*/|--[^\r\n]*", "", source, flags=re.S)
 
           test_sql = without_sql_comments(test_path.read_text(encoding="utf-8"))
           plan = re.search(r"(?im)^\s*SELECT\s+plan\((\d+)\);", test_sql)
