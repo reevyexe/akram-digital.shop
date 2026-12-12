@@ -140,14 +140,14 @@ jobs:
 
           if powershell_source.count("finally {") < 3:
               raise SystemExit("Arena migration runner must guarantee workspace cleanup even if stack shutdown or location restoration fails")
-          workspace_create_flag = powershell_source.index("$workspaceCreated = $true", workspace_setup)
-          workspace_remove_flag = powershell_source.index("if ($workspaceCreated -and (Test-Path -LiteralPath $testRoot -PathType Container))", workspace_setup)
-          if not workspace_try < workspace_create < workspace_create_flag < workspace_remove_flag:
-              raise SystemExit("Arena migration runner must only remove a workspace it successfully created")
           workspace_setup = powershell_source.index("# Use a unique workspace for this run")
           workspace_try = powershell_source.index("try {", workspace_setup)
           workspace_create = powershell_source.index("New-Item -ItemType Directory -Path $testRoot", workspace_setup)
           workspace_push = powershell_source.index("Push-Location $testRoot", workspace_setup)
+          workspace_create_flag = powershell_source.index("$workspaceCreated = $true", workspace_setup)
+          workspace_remove_flag = powershell_source.index("if ($workspaceCreated -and (Test-Path -LiteralPath $testRoot -PathType Container))", workspace_setup)
+          if not workspace_try < workspace_create < workspace_create_flag < workspace_remove_flag:
+              raise SystemExit("Arena migration runner must only remove a workspace it successfully created")
           if not workspace_try < workspace_create < workspace_push:
               raise SystemExit("Arena migration workspace setup must be inside its cleanup-protected try/finally")
           if "$locationPushed = $true" not in powershell_source or "if ($locationPushed)" not in powershell_source:
