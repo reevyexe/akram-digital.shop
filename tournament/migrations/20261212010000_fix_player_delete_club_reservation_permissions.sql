@@ -100,7 +100,7 @@ BEGIN
         AND acl.privilege_type = 'EXECUTE'
       )
   ) THEN
-    RAISE EXCEPTION 'Existing arena_club_reservation_trigger role is not least-privilege.';
+    RAISE EXCEPTION 'Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or direct ACLs.';
   END IF;
 END;
 $role$;
