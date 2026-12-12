@@ -105,8 +105,21 @@ BEGIN
     CROSS JOIN LATERAL aclexplode(p.proacl) acl
     WHERE acl.grantee = role_oid
       AND NOT (p.oid = function_oid AND acl.privilege_type = 'EXECUTE')
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid
+    CROSS JOIN LATERAL aclexplode(a.attacl) acl
+    WHERE acl.grantee = role_oid
+      AND acl.is_grantable
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_namespace n
+    CROSS JOIN LATERAL aclexplode(n.nspacl) acl
+    WHERE acl.grantee = role_oid
+      AND acl.is_grantable
   ) THEN
-    RAISE EXCEPTION 'Trigger owner has unrelated direct object privileges';
+    RAISE EXCEPTION 'Trigger owner has unrelated direct object privileges or grant options';
   END IF;
 
   -- Reproduce the exact compound predicate from assertion 28 in the
