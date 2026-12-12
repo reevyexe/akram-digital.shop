@@ -107,11 +107,13 @@ $configText = $projectIdRegex.Replace($configText, ('project_id = "' + $testProj
 # directory: it may contain files owned by the user or another process.
 $startAttempted = $false
 $locationPushed = $false
+$workspaceCreated = $false
 try {
     if (Test-Path -LiteralPath $testRoot) {
         throw "Refusing to reuse an existing test workspace: $testRoot"
     }
     New-Item -ItemType Directory -Path $testRoot | Out-Null
+    $workspaceCreated = $true
 
     # The temporary workspace has no linked-project metadata. All database
     # commands below therefore target only this disposable local Supabase stack.
@@ -193,7 +195,7 @@ finally {
                 [IO.Path]::GetFileName($testRootFull) -ne $expectedWorkspaceName) {
                 throw "Refusing to remove a workspace outside the generated .local test directory."
             }
-            if (Test-Path -LiteralPath $testRoot -PathType Container) {
+            if ($workspaceCreated -and (Test-Path -LiteralPath $testRoot -PathType Container)) {
                 Remove-Item -LiteralPath $testRoot -Recurse -Force
             }
         }
