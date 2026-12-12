@@ -508,6 +508,8 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Exercise overlapping Arena scheduler invocations
+        run: bash scripts/arena-scheduler-concurrency-ci.sh
       - name: Verify future public tables receive restrictive session RLS
         run: |
           set -euo pipefail
