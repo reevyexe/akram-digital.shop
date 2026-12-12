@@ -61,8 +61,8 @@ jobs:
           assertions = len(re.findall(r"(?im)^\s*SELECT\s+ok\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
               raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
-          if assertions != 41:
-              raise SystemExit(f"Expected 41 Arena assertions, found {assertions}")
+          if assertions != 42:
+              raise SystemExit(f"Expected 42 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
@@ -82,6 +82,19 @@ jobs:
               raise SystemExit("Arena migration chain is incomplete: " + ", ".join(missing_migrations))
           if expected_migrations != sorted(expected_migrations):
               raise SystemExit("Arena migration chain is not in strict filename order")
+
+          session_migration = Path("tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql").read_text(encoding="utf-8")
+          required_session_policy_contract = (
+              "private.ensure_active_session_policy",
+              "Unexpected pre-existing require_active_auth_session policy",
+              "polpermissive",
+              "polcmd",
+              "polroles",
+              "private.has_active_session",
+          )
+          missing_session_policy_contract = [marker for marker in required_session_policy_contract if marker not in session_migration]
+          if missing_session_policy_contract:
+              raise SystemExit("Active-session policy hardening is missing: " + ", ".join(missing_session_policy_contract))
 
           integration_workflow = Path(".github/workflows/club-reservation-trigger-integration.yml").read_text(encoding="utf-8")
           if integration_workflow.count("image: postgres:17.12") != 3:
@@ -103,8 +116,9 @@ jobs:
               "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
               "arena-migration-ci-baseline.sql",
-              "Execute all 41 pgTAP assertions",
-              "all 41 Arena pgTAP assertions executed and passed",
+              "Execute all 42 pgTAP assertions",
+              "PASS: migration rejected a polluted active-session policy.",
+              "all 42 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
