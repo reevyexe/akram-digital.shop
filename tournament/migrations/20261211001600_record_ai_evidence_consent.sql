@@ -39,6 +39,41 @@ CREATE POLICY match_report_ai_consent_choice
     (ai_processing_consent_version = '2026-12-10-v1' AND ai_processing_consent_at IS NOT NULL)
   );
 
+CREATE POLICY match_report_winner_submits
+  ON public.match_reports AS RESTRICTIVE
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (
+      SELECT 1
+      FROM public.matches AS m
+      WHERE m.id = match_reports.match_id
+        AND (
+          (
+            match_reports.proposed_score_1 > match_reports.proposed_score_2
+            AND m.player_1 = (SELECT auth.uid())
+          )
+          OR (
+            match_reports.proposed_score_2 > match_reports.proposed_score_1
+            AND m.player_2 = (SELECT auth.uid())
+          )
+          OR (
+            match_reports.proposed_score_1 = match_reports.proposed_score_2
+            AND m.stage = 'group'
+            AND (
+              m.player_1 = (SELECT auth.uid())
+              OR m.player_2 = (SELECT auth.uid())
+            )
+          )
+          OR (
+            match_reports.proposed_score_1 = match_reports.proposed_score_2
+            AND m.stage <> 'group'
+            AND match_reports.proposed_winner_player_id = (SELECT auth.uid())
+            AND match_reports.proposed_winner_player_id IN (m.player_1, m.player_2)
+          )
+        )
+    )
+  );
+
 CREATE OR REPLACE FUNCTION private.enforce_match_report_ai_consent()
 RETURNS trigger
 LANGUAGE plpgsql
