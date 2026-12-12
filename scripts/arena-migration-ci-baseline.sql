@@ -257,11 +257,11 @@ CREATE TABLE public.admin_inbox (
 CREATE OR REPLACE FUNCTION public.rls_auto_enable()
 RETURNS event_trigger
 LANGUAGE plpgsql
-AS $
+AS $rls_stub$
 BEGIN
   NULL;
 END;
-$;
+$rls_stub$;
 
 CREATE EVENT TRIGGER ensure_rls
 ON ddl_command_end
