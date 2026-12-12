@@ -1,3 +1,4 @@
+-- Executed by both the private local-baseline runner and the synthetic data-free CI baseline.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
@@ -300,6 +301,37 @@ SELECT ok(
 );
 
 
+-- Emit each assertion-28 input separately so a failed compound check is diagnosable.
+SELECT diag(
+  'club reservation trigger security: ' || jsonb_build_object(
+    'security_definer', p.prosecdef,
+    'owner', pg_get_userbyid(p.proowner),
+    'anon_execute', has_function_privilege('anon', p.oid, 'EXECUTE'),
+    'authenticated_execute', has_function_privilege('authenticated', p.oid, 'EXECUTE'),
+    'service_role_execute', has_function_privilege('service_role', p.oid, 'EXECUTE'),
+    'supabase_auth_admin_execute', has_function_privilege('supabase_auth_admin', p.oid, 'EXECUTE'),
+    'role_exists', r.oid IS NOT NULL,
+    'role_can_login', r.rolcanlogin,
+    'role_superuser', r.rolsuper,
+    'role_create_role', r.rolcreaterole,
+    'role_create_db', r.rolcreatedb,
+    'role_replication', r.rolreplication,
+    'role_bypass_rls', r.rolbypassrls,
+    'role_inherit', r.rolinherit,
+    'members_of_trigger_role', (
+      SELECT count(*) FROM pg_auth_members m WHERE m.roleid = r.oid
+    ),
+    'roles_trigger_role_belongs_to', (
+      SELECT count(*) FROM pg_auth_members m WHERE m.member = r.oid
+    )
+  )::text
+)
+FROM pg_proc p
+LEFT JOIN pg_roles r
+  ON r.rolname = 'arena_club_reservation_trigger'
+WHERE p.oid = 'public.sync_club_reservation()'::regprocedure;
+
+
 SELECT ok(
   (
     SELECT p.prosecdef
@@ -321,9 +353,71 @@ SELECT ok(
       AND NOT rolreplication
       AND NOT rolbypassrls
       AND NOT rolinherit
+      -- Only the trusted migration executor may retain the unavoidable
+      -- creator ADMIN grant; it must not inherit or SET ROLE to this owner.
       AND NOT EXISTS (
         SELECT 1 FROM pg_auth_members m
-        WHERE m.roleid = pg_roles.oid
+        WHERE m.member = pg_roles.oid
+           OR (
+             m.roleid = pg_roles.oid
+             AND (
+               m.member <> (SELECT oid FROM pg_roles WHERE rolname = current_user)
+               OR NOT m.admin_option
+               OR m.inherit_option
+               OR m.set_option
+             )
+           )
+      )
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM pg_shdepend d
+    WHERE d.refclassid = 'pg_authid'::regclass
+      AND d.refobjid = (SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
+      AND (
+        (d.deptype = 'o'
+          AND NOT (d.classid = 'pg_proc'::regclass AND d.objid = 'public.sync_club_reservation()'::regprocedure))
+        OR d.deptype = 'i'
+        OR (
+          d.deptype = 'r'
+          AND NOT (
+            d.classid = 'pg_policy'::regclass
+            AND d.objid IN (
+              SELECT p.oid
+              FROM pg_policy p
+              WHERE p.polname IN (
+                'club reservation trigger reads players',
+                'club reservation trigger reads club ids',
+                'club reservation trigger updates reservation flag'
+              )
+                AND p.polrelid IN ('public.players'::regclass, 'public.clubs'::regclass)
+            )
+          )
+        )
+        OR (
+          d.deptype = 'a'
+          AND NOT (
+            (d.classid = 'pg_namespace'::regclass
+              AND d.objid = 'public'::regnamespace AND d.objsubid = 0)
+            OR (d.classid = 'pg_class'::regclass
+              AND d.objid = 'public.players'::regclass
+              AND d.objsubid IN (
+                SELECT attnum FROM pg_attribute
+                WHERE attrelid='public.players'::regclass
+                  AND attname IN ('club_id','status') AND NOT attisdropped
+              ))
+            OR (d.classid = 'pg_class'::regclass
+              AND d.objid = 'public.clubs'::regclass
+              AND d.objsubid IN (
+                SELECT attnum FROM pg_attribute
+                WHERE attrelid='public.clubs'::regclass
+                  AND attname IN ('id','is_reserved') AND NOT attisdropped
+              ))
+            OR (d.classid = 'pg_proc'::regclass
+              AND d.objid = 'public.sync_club_reservation()'::regprocedure
+              AND d.objsubid = 0)
+          )
+        )
       )
   ),
   'club reservation trigger uses a non-login, non-bypass, non-inheriting owner with no client execute grant'
@@ -334,6 +428,9 @@ SELECT ok(
     SELECT p.proconfig @> ARRAY['search_path=""']
       AND position('public.clubs' in lower(pg_get_functiondef(p.oid))) > 0
       AND position('public.players' in lower(pg_get_functiondef(p.oid))) > 0
+      AND position('pg_advisory_xact_lock' in lower(pg_get_functiondef(p.oid))) > 0
+      AND position('club-reservation:' in lower(pg_get_functiondef(p.oid))) > 0
+      AND position('order by lock_key, c.id' in lower(pg_get_functiondef(p.oid))) > 0
     FROM pg_proc p
     WHERE p.oid = 'public.sync_club_reservation()'::regprocedure
   )
@@ -349,6 +446,21 @@ SELECT ok(
   AND has_column_privilege('arena_club_reservation_trigger', 'public.clubs', 'id', 'SELECT')
   AND has_column_privilege('arena_club_reservation_trigger', 'public.clubs', 'is_reserved', 'UPDATE')
   AND NOT has_table_privilege('arena_club_reservation_trigger', 'public.clubs', 'UPDATE')
+  AND NOT EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid=a.attrelid
+    CROSS JOIN LATERAL aclexplode(a.attacl) acl
+    WHERE acl.grantee=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
+      AND acl.is_grantable
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM pg_namespace n
+    CROSS JOIN LATERAL aclexplode(n.nspacl) acl
+    WHERE acl.grantee=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
+      AND acl.is_grantable
+  )
   AND EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public'
