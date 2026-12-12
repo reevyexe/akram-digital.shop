@@ -62,6 +62,19 @@ BEGIN
     SELECT 1 FROM pg_catalog.pg_type t
     WHERE t.typowner = existing_role
   ) OR EXISTS (
+    -- Catch ownership of any catalog-tracked object class, including default
+    -- ACLs, extensions, event triggers, publications, and other objects not
+    -- covered by the explicit ownership checks above.
+    SELECT 1
+    FROM pg_catalog.pg_shdepend d
+    WHERE d.refclassid = 'pg_catalog.pg_authid'::regclass
+      AND d.refobjid = existing_role
+      AND d.deptype = 'o'
+      AND NOT (
+        d.classid = 'pg_catalog.pg_proc'::regclass
+        AND d.objid = to_regprocedure('public.sync_club_reservation()')
+      )
+  ) OR EXISTS (
     SELECT 1
     FROM pg_catalog.pg_class c
     CROSS JOIN LATERAL aclexplode(c.relacl) acl
@@ -100,8 +113,53 @@ BEGIN
         AND p.proowner = existing_role
         AND acl.privilege_type = 'EXECUTE'
       )
+  ) OR EXISTS (
+    -- pg_shdepend catches direct ACLs outside the explicit schema, column,
+    -- and function allowlist, including default and parameter ACLs.
+    SELECT 1
+    FROM pg_catalog.pg_shdepend d
+    WHERE d.refclassid = 'pg_catalog.pg_authid'::regclass
+      AND d.refobjid = existing_role
+      AND (
+        d.deptype = 'i'
+        OR (
+          d.deptype = 'a'
+          AND NOT (
+            (d.classid = 'pg_catalog.pg_namespace'::regclass
+              AND d.objid = 'public'::regnamespace
+              AND d.objsubid = 0)
+            OR (
+              d.classid = 'pg_catalog.pg_class'::regclass
+              AND d.objid = 'public.players'::regclass
+              AND d.objsubid IN (
+                SELECT a.attnum
+                FROM pg_catalog.pg_attribute a
+                WHERE a.attrelid = 'public.players'::regclass
+                  AND a.attname IN ('club_id', 'status')
+                  AND NOT a.attisdropped
+              )
+            )
+            OR (
+              d.classid = 'pg_catalog.pg_class'::regclass
+              AND d.objid = 'public.clubs'::regclass
+              AND d.objsubid IN (
+                SELECT a.attnum
+                FROM pg_catalog.pg_attribute a
+                WHERE a.attrelid = 'public.clubs'::regclass
+                  AND a.attname IN ('id', 'is_reserved')
+                  AND NOT a.attisdropped
+              )
+            )
+            OR (
+              d.classid = 'pg_catalog.pg_proc'::regclass
+              AND d.objid = to_regprocedure('public.sync_club_reservation()')
+              AND d.objsubid = 0
+            )
+          )
+        )
+      )
   ) THEN
-    RAISE EXCEPTION 'Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or direct ACLs on checked objects.';
+    RAISE EXCEPTION 'Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or catalog-tracked ACLs outside the allowlist.';
   END IF;
 END;
 $role$;
