@@ -493,6 +493,33 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Verify future public tables receive restrictive session RLS
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE TABLE public.arena_ci_future_table (id integer)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $verify$
+          BEGIN
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.arena_ci_future_table'::regclass) THEN
+              RAISE EXCEPTION 'The existing ensure_rls event trigger did not enable RLS on a future public table';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_policy
+              WHERE polrelid='public.arena_ci_future_table'::regclass
+                AND polname='require_active_auth_session'
+                AND NOT polpermissive
+                AND polcmd='*'
+                AND polroles @> ARRAY['authenticated'::regrole]
+                AND position('private.has_active_session' in lower(pg_get_expr(polqual,polrelid))) > 0
+                AND position('private.has_active_session' in lower(pg_get_expr(polwithcheck,polrelid))) > 0
+            ) THEN
+              RAISE EXCEPTION 'The ensure_rls event trigger did not add the restrictive active-session policy';
+            END IF;
+          END;
+          $verify$;
+          SQL
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DROP TABLE public.arena_ci_future_table"
+
       - name: Execute all 41 pgTAP assertions
         run: |
           set -euo pipefail
