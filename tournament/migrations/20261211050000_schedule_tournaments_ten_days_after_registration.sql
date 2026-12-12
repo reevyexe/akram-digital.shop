@@ -1,5 +1,5 @@
 -- Automatically schedule a full 16-player Arena tournament to start ten days
--- after registration closes. Keep any owner-selected start time unchanged.
+-- after registration closes; this rule overrides any earlier owner-selected start time.
 CREATE OR REPLACE FUNCTION private.close_registration_when_full()
 RETURNS trigger
 LANGUAGE plpgsql
