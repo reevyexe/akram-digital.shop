@@ -109,6 +109,40 @@ jobs:
           expect_guard_rejection "migration rejected current-database ownership."
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DATABASE arena_test OWNER TO postgres"
 
+          # Exercise every remaining ownership, role-attribute, and ACL guard.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE arena_club_reservation_trigger SUPERUSER LOGIN CREATEROLE CREATEDB REPLICATION INHERIT BYPASSRLS"
+          expect_guard_rejection "migration rejected unsafe trigger-owner role attributes."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE arena_club_reservation_trigger NOSUPERUSER NOLOGIN NOCREATEROLE NOCREATEDB NOREPLICATION NOINHERIT NOBYPASSRLS"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE public.arena_trigger_owned_table (id integer)"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER TABLE public.arena_trigger_owned_table OWNER TO arena_club_reservation_trigger"
+          expect_guard_rejection "migration rejected unrelated relation ownership."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP TABLE public.arena_trigger_owned_table"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE FUNCTION public.arena_trigger_owned_function() RETURNS integer LANGUAGE sql IMMUTABLE AS 'SELECT 1'"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER FUNCTION public.arena_trigger_owned_function() OWNER TO arena_club_reservation_trigger"
+          expect_guard_rejection "migration rejected unrelated function ownership."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP FUNCTION public.arena_trigger_owned_function()"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE TYPE public.arena_trigger_owned_type AS ENUM ('test')"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER TYPE public.arena_trigger_owned_type OWNER TO arena_club_reservation_trigger"
+          expect_guard_rejection "migration rejected unrelated type ownership."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP TYPE public.arena_trigger_owned_type"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT SELECT (id) ON public.players TO arena_club_reservation_trigger"
+          expect_guard_rejection "migration rejected an unexpected column-level ACL."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE SELECT (id) ON public.players FROM arena_club_reservation_trigger"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT CREATE ON SCHEMA public TO arena_club_reservation_trigger"
+          expect_guard_rejection "migration rejected an unexpected schema ACL."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE CREATE ON SCHEMA public FROM arena_club_reservation_trigger"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE FUNCTION public.arena_trigger_acl_function() RETURNS integer LANGUAGE sql IMMUTABLE AS 'SELECT 1'"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT EXECUTE ON FUNCTION public.arena_trigger_acl_function() TO arena_club_reservation_trigger"
+          expect_guard_rejection "migration rejected an unexpected function ACL."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE EXECUTE ON FUNCTION public.arena_trigger_acl_function() FROM arena_club_reservation_trigger"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP FUNCTION public.arena_trigger_acl_function()"
+
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
 
