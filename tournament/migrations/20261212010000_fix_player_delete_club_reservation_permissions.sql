@@ -15,20 +15,25 @@ BEGIN
     IF OLD.club_id IS NOT NULL THEN
       UPDATE public.clubs AS c
       SET is_reserved = EXISTS (
-        SELECT 1 FROM public.players AS p
-        WHERE p.club_id = OLD.club_id AND p.status IN ('registered', 'active')
+        SELECT 1
+        FROM public.players AS p
+        WHERE p.club_id = OLD.club_id
+          AND p.status IN ('registered', 'active')
       )
       WHERE c.id = OLD.club_id;
     END IF;
     RETURN OLD;
   END IF;
 
-  IF TG_OP = 'UPDATE' AND OLD.club_id IS NOT NULL
+  IF TG_OP = 'UPDATE'
+     AND OLD.club_id IS NOT NULL
      AND OLD.club_id IS DISTINCT FROM NEW.club_id THEN
     UPDATE public.clubs AS c
     SET is_reserved = EXISTS (
-      SELECT 1 FROM public.players AS p
-      WHERE p.club_id = OLD.club_id AND p.status IN ('registered', 'active')
+      SELECT 1
+      FROM public.players AS p
+      WHERE p.club_id = OLD.club_id
+        AND p.status IN ('registered', 'active')
     )
     WHERE c.id = OLD.club_id;
   END IF;
@@ -36,8 +41,10 @@ BEGIN
   IF NEW.club_id IS NOT NULL THEN
     UPDATE public.clubs AS c
     SET is_reserved = EXISTS (
-      SELECT 1 FROM public.players AS p
-      WHERE p.club_id = NEW.club_id AND p.status IN ('registered', 'active')
+      SELECT 1
+      FROM public.players AS p
+      WHERE p.club_id = NEW.club_id
+        AND p.status IN ('registered', 'active')
     )
     WHERE c.id = NEW.club_id;
   END IF;
