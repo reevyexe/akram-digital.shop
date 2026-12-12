@@ -58,12 +58,15 @@ SELECT public.register_arena_player_atomic(
   'arena-season-1-v1'
 );
 SQL
-  echo $!
+  REGISTRATION_PID=$!
 }
 
-pid_one=$(start_registration arena-registration-one "$player_one" "capacity-one@example.invalid" "Capacity One" /tmp/arena-registration-one.log)
-pid_two=$(start_registration arena-registration-two "$player_two" "capacity-two@example.invalid" "Capacity Two" /tmp/arena-registration-two.log)
-pid_three=$(start_registration arena-registration-three "$player_three" "capacity-three@example.invalid" "Capacity Three" /tmp/arena-registration-three.log)
+start_registration arena-registration-one "$player_one" "capacity-one@example.invalid" "Capacity One" /tmp/arena-registration-one.log
+pid_one=$REGISTRATION_PID
+start_registration arena-registration-two "$player_two" "capacity-two@example.invalid" "Capacity Two" /tmp/arena-registration-two.log
+pid_two=$REGISTRATION_PID
+start_registration arena-registration-three "$player_three" "capacity-three@example.invalid" "Capacity Three" /tmp/arena-registration-three.log
+pid_three=$REGISTRATION_PID
 
 waiting=0
 for _ in $(seq 1 100); do
