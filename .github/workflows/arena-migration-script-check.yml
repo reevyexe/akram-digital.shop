@@ -125,6 +125,10 @@ jobs:
               "m.admin_option",
               "m.set_option",
               "acl.is_grantable",
+              "pg_catalog.pg_shdepend",
+              "d.deptype = 'o'",
+              "d.deptype = 'a'",
+              "d.deptype = 'i'",
           )
           missing = [marker for marker in required if marker not in migration]
           if missing:
