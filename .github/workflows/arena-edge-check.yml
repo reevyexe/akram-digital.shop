@@ -30,3 +30,5 @@ jobs:
           deno check supabase/functions/arena-ai-review/index.ts
           deno check supabase/functions/register-player/index.ts
           deno check supabase/functions/verify-email/index.ts
+      - name: Test fail-closed community moderation decisions
+        run: deno test supabase/functions/_shared/community-moderation.test.ts
