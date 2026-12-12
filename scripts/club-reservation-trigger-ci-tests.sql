@@ -118,8 +118,41 @@ BEGIN
     CROSS JOIN LATERAL aclexplode(n.nspacl) acl
     WHERE acl.grantee = role_oid
       AND acl.is_grantable
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_shdepend d
+    WHERE d.refclassid = 'pg_authid'::regclass
+      AND d.refobjid = role_oid
+      AND (
+        (d.deptype = 'o'
+          AND NOT (d.classid = 'pg_proc'::regclass AND d.objid = function_oid))
+        OR d.deptype = 'i'
+        OR (
+          d.deptype = 'a'
+          AND NOT (
+            (d.classid = 'pg_namespace'::regclass
+              AND d.objid = 'public'::regnamespace AND d.objsubid = 0)
+            OR (d.classid = 'pg_class'::regclass
+              AND d.objid = 'public.players'::regclass
+              AND d.objsubid IN (
+                SELECT attnum FROM pg_attribute
+                WHERE attrelid='public.players'::regclass
+                  AND attname IN ('club_id','status') AND NOT attisdropped
+              ))
+            OR (d.classid = 'pg_class'::regclass
+              AND d.objid = 'public.clubs'::regclass
+              AND d.objsubid IN (
+                SELECT attnum FROM pg_attribute
+                WHERE attrelid='public.clubs'::regclass
+                  AND attname IN ('id','is_reserved') AND NOT attisdropped
+              ))
+            OR (d.classid = 'pg_proc'::regclass
+              AND d.objid = function_oid AND d.objsubid = 0)
+          )
+        )
+      )
   ) THEN
-    RAISE EXCEPTION 'Trigger owner has unrelated direct object privileges or grant options';
+    RAISE EXCEPTION 'Trigger owner has unrelated direct object privileges, grant options, or catalog dependencies';
   END IF;
 
   -- Reproduce the exact compound predicate from assertion 28 in the
