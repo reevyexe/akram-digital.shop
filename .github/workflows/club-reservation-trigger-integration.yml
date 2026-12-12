@@ -291,7 +291,7 @@ jobs:
           SQL
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          SET ROLE arena_migration_runner;
+          SET SESSION AUTHORIZATION arena_migration_runner;
           DO $executor_check$
           BEGIN
             IF current_user <> 'arena_migration_runner'
@@ -302,7 +302,7 @@ jobs:
           END;
           $executor_check$;
           \i tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
-          RESET ROLE;
+          RESET SESSION AUTHORIZATION;
           SQL
 
           psql "$DATABASE_URL" -x -v ON_ERROR_STOP=1 <<'SQL'
@@ -355,9 +355,9 @@ jobs:
           SQL
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          SET ROLE arena_migration_runner;
+          SET SESSION AUTHORIZATION arena_migration_runner;
           \i tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
-          RESET ROLE;
+          RESET SESSION AUTHORIZATION;
           SQL
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
