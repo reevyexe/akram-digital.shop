@@ -7,11 +7,11 @@
 <label>Email address<input id="email" type="email" autocomplete="email" required maxlength="254"></label>
 <label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" required></label>
 <label>Player display name<input id="display-name" type="text" maxlength="40" minlength="2" required></label>
-<label>Instagram profile link (visible to you and signed-in active Arena members)<input id="instagram-url" type="url" inputmode="url" autocomplete="url" placeholder="https://www.instagram.com/yourusername/" maxlength="300" required></label>
+<label>Instagram profile link (optional; visible to you and signed-in active Arena members)<input id="instagram-url" type="url" inputmode="url" autocomplete="url" placeholder="https://www.instagram.com/yourusername/" maxlength="300"></label>
 <label>Base team<select id="club-id" required><option value="">Loading clubs…</option></select></label>
 <label class="rules-acceptance" style="display:flex;align-items:flex-start;gap:10px;line-height:1.6"><input id="rules-accepted" type="checkbox" required style="margin-top:5px"> <span>I have read and agree to the <a href="rules.html" target="_blank" rel="noopener" style="color:var(--cyan)">Reevyexe Arena tournament rules</a>.</span></label>
 <div class="app-actions"><button class="btn" type="submit">Create account & profile</button><button class="btn secondary" type="button" id="resend-button">Resend verification email</button></div></form>
-<p id="register-status" class="app-status" role="status" aria-live="polite"></p><div id="verification-notice" hidden role="alertdialog" aria-modal="true" style="position:fixed;inset:0;z-index:9999;background:#07101eeF;display:grid;place-items:center;padding:20px"><section style="max-width:420px;background:#142238;border:1px solid #5de0ef;border-radius:18px;padding:26px;color:white"><h2>Check your email</h2><p>A verification email was sent to <strong id="verification-email"></strong>.</p><p>Open the link in that email to verify your address and continue registration. Check your spam or junk folder if it is not in your inbox.</p><button class="btn" type="button" onclick="document.getElementById('verification-notice').hidden=true">Got it</button></section></div><p class="muted">Season 1 is limited to 16 players. Email verification and acceptance of the tournament rules are required.</p><p><a href="profile.html" style="color:var(--cyan)">Already registered? Open your profile.</a></p></section></main>
+<p id="register-status" class="app-status" role="status" aria-live="polite"></p><div id="verification-notice" hidden role="alertdialog" aria-modal="true" style="position:fixed;inset:0;z-index:9999;background:#07101eeF;display:grid;place-items:center;padding:20px"><section style="max-width:420px;background:#142238;border:1px solid #5de0ef;border-radius:18px;padding:26px;color:white"><h2>Check your email</h2><p>A verification email was sent to <strong id="verification-email"></strong>.</p><p>Open the link in that email to verify your address and continue registration. Check your spam or junk folder if it is not in your inbox.</p><button class="btn" type="button" id="verification-dismiss">Got it</button></section></div><p class="muted">Season 1 is limited to 16 players. Email verification and acceptance of the tournament rules are required.</p><p><a href="profile.html" style="color:var(--cyan)">Already registered? Open your profile.</a></p></section></main>
 <footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="./">Arena homepage</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script>
 <script src="assets/tournament-auth-nav.js"></script>
@@ -24,16 +24,46 @@
     status.textContent = message;
     status.classList.toggle("error", isError);
   };
-  const pending = () => {
-    try { return JSON.parse(localStorage.getItem("rxy_pending_profile") || "null"); }
-    catch { return null; }
+  const pending = (accountEmail) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("rxy_pending_profile") || "null");
+      if (!saved || typeof saved !== "object" || typeof saved.email !== "string" || !saved.details) return null;
+      return saved.email.trim().toLowerCase() === String(accountEmail || "").trim().toLowerCase()
+        ? saved.details
+        : null;
+    } catch { return null; }
   };
-  const savePending = (details) => {
-    try { localStorage.setItem("rxy_pending_profile", JSON.stringify(details)); }
-    catch { /* The player can re-enter details after signing in if storage is unavailable. */ }
+  const savePending = (accountEmail, details) => {
+    try {
+      localStorage.setItem("rxy_pending_profile", JSON.stringify({
+        email: String(accountEmail || "").trim().toLowerCase(),
+        details
+      }));
+    } catch { /* The player can re-enter details after signing in if storage is unavailable. */ }
   };
-  const clearPending = () => {
-    try { localStorage.removeItem("rxy_pending_profile"); } catch {}
+  const normalizeInstagramProfile = (value) => {
+    if (!value) return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "https:" || url.username || url.password || url.port || !["instagram.com", "www.instagram.com"].includes(url.hostname.toLowerCase())) return null;
+      const match = url.pathname.match(/^\/([A-Za-z0-9._]{1,30})\/?$/);
+      if (!match) return null;
+      return "https://www.instagram.com/" + match[1] + "/" + url.search;
+    } catch { return null; }
+  };
+  const clearPending = (accountEmail) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("rxy_pending_profile") || "null");
+      if (!saved || typeof saved !== "object") return;
+      if (typeof saved.email !== "string") {
+        // Discard legacy unbound records; they cannot safely be associated with an account.
+        localStorage.removeItem("rxy_pending_profile");
+        return;
+      }
+      if (saved.email.trim().toLowerCase() === String(accountEmail || "").trim().toLowerCase()) {
+        localStorage.removeItem("rxy_pending_profile");
+      }
+    } catch {}
   };
 
   async function loadClubs() {
@@ -65,12 +95,12 @@
       .from("players").select("id").eq("id", session.user.id).maybeSingle();
     if (existingError) throw existingError;
     if (existing) {
-      clearPending();
+      clearPending(session.user.email);
       location.href = "profile.html?id=" + encodeURIComponent(existing.id);
       return;
     }
 
-    const details = detailsOverride || pending();
+    const details = detailsOverride || pending(session.user.email);
     if (!details) {
       say("You are signed in. Complete the player details below and submit to finish registration.");
       return;
@@ -81,13 +111,14 @@
     if (error) throw error;
     if (data?.error) throw new Error(data.error);
     if (!data?.player?.id) throw new Error("Registration could not be confirmed. Please try again.");
-    clearPending();
+    clearPending(session.user.email);
     location.href = "profile.html?id=" + encodeURIComponent(data.player.id);
   }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const instagramUrl = document.getElementById("instagram-url").value.trim();
+    const rawInstagramUrl = document.getElementById("instagram-url").value.trim();
+    const instagramUrl = normalizeInstagramProfile(rawInstagramUrl);
     const accepted = document.getElementById("rules-accepted").checked;
     const details = {
       display_name: document.getElementById("display-name").value.trim(),
@@ -101,8 +132,8 @@
 
     if (!details.club_id) { say("Choose your base team.", true); return; }
     if (!accepted) { say("Read and accept the tournament rules before registering.", true); return; }
-    if (!/^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]+\/?$/i.test(instagramUrl)) {
-      say("Enter a valid public Instagram profile link.", true);
+    if (rawInstagramUrl && !instagramUrl) {
+      say("Enter a valid HTTPS Instagram profile link, such as https://www.instagram.com/username/.", true);
       return;
     }
 
@@ -112,7 +143,7 @@
 
       if (session) {
         if (!session.user.email_confirmed_at) throw new Error("Verify your email before completing registration.");
-        savePending(details);
+        savePending(session.user.email, details);
         await finish(details);
         return;
       }
@@ -121,7 +152,7 @@
         say("Enter your email address and password to create an account.", true);
         return;
       }
-      savePending(details);
+      savePending(email, details);
       say("Creating account…");
       const { data, error } = await client.auth.signUp({
         email,
@@ -143,6 +174,10 @@
     } catch (error) {
       say(error.message || "Could not complete registration.", true);
     }
+  });
+
+  document.getElementById("verification-dismiss").addEventListener("click", () => {
+    document.getElementById("verification-notice").hidden = true;
   });
 
   document.getElementById("resend-button").addEventListener("click", async () => {
