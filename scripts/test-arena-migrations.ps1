@@ -168,27 +168,34 @@ try {
     }
 }
 finally {
-    if ($startAttempted) {
-        Write-Host "Stopping the isolated local Supabase stack and deleting its disposable volumes..."
-        supabase stop --no-backup
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning "supabase stop --no-backup returned exit code $LASTEXITCODE. Check Docker Desktop for disposable local containers and volumes."
+    try {
+        if ($startAttempted) {
+            Write-Host "Stopping the isolated local Supabase stack and deleting its disposable volumes..."
+            supabase stop --no-backup
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warning "supabase stop --no-backup returned exit code $LASTEXITCODE. Check Docker Desktop for disposable local containers and volumes."
+            }
         }
     }
-    if ($locationPushed) {
-        Pop-Location
-    }
-
-    # Delete only the uniquely named directory created above. Verify both its
-    # .local parent and generated name before recursive removal.
-    $localRootFull = [IO.Path]::GetFullPath((Join-Path $repoRoot ".local")).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-    $testRootFull = [IO.Path]::GetFullPath($testRoot)
-    $expectedWorkspaceName = "arena-migration-test-" + $testWorkspaceId
-    if (-not $testRootFull.StartsWith($localRootFull, [StringComparison]::OrdinalIgnoreCase) -or
-        [IO.Path]::GetFileName($testRootFull) -ne $expectedWorkspaceName) {
-        throw "Refusing to remove a workspace outside the generated .local test directory."
-    }
-    if (Test-Path -LiteralPath $testRoot -PathType Container) {
-        Remove-Item -LiteralPath $testRoot -Recurse -Force
+    finally {
+        try {
+            if ($locationPushed) {
+                Pop-Location
+            }
+        }
+        finally {
+            # Delete only the uniquely named directory created above. Verify
+            # both its .local parent and generated name before recursive removal.
+            $localRootFull = [IO.Path]::GetFullPath((Join-Path $repoRoot ".local")).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+            $testRootFull = [IO.Path]::GetFullPath($testRoot)
+            $expectedWorkspaceName = "arena-migration-test-" + $testWorkspaceId
+            if (-not $testRootFull.StartsWith($localRootFull, [StringComparison]::OrdinalIgnoreCase) -or
+                [IO.Path]::GetFileName($testRootFull) -ne $expectedWorkspaceName) {
+                throw "Refusing to remove a workspace outside the generated .local test directory."
+            }
+            if (Test-Path -LiteralPath $testRoot -PathType Container) {
+                Remove-Item -LiteralPath $testRoot -Recurse -Force
+            }
+        }
     }
 }
