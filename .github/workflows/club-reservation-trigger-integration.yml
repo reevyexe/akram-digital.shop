@@ -60,7 +60,7 @@ jobs:
             local status
             log_file="$(mktemp)"
             set +e
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql >"$log_file" 2>&1
+            psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql >"$log_file" 2>&1
             status=$?
             set -e
             if [ "$status" -eq 0 ]; then
@@ -143,8 +143,8 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE EXECUTE ON FUNCTION public.arena_trigger_acl_function() FROM arena_club_reservation_trigger"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP FUNCTION public.arena_trigger_acl_function()"
 
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
+          psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
+          psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
 
       - name: Verify grants, RLS, trigger events, and row behavior
         run: |
@@ -336,13 +336,17 @@ jobs:
             END IF;
           END;
           $executor_check$;
+          BEGIN;
           \i tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
+          COMMIT;
           RESET SESSION AUTHORIZATION;
           SQL
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           SET SESSION AUTHORIZATION arena_migration_runner;
+          BEGIN;
           \i tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
+          COMMIT;
           RESET SESSION AUTHORIZATION;
           SQL
 
