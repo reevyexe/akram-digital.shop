@@ -1,0 +1,141 @@
+-- Recreate the exact trigger event definition read from the live project.
+CREATE TRIGGER players_sync_club_reservation
+AFTER INSERT OR DELETE OR UPDATE OF club_id, status
+ON public.players
+FOR EACH ROW
+EXECUTE FUNCTION public.sync_club_reservation();
+
+DO $assertions$
+DECLARE
+  function_oid oid := 'public.sync_club_reservation()'::regprocedure;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p
+    WHERE p.oid = function_oid
+      AND p.prosecdef
+      AND pg_get_userbyid(p.proowner) = 'arena_club_reservation_trigger'
+      AND p.proconfig @> ARRAY['search_path=""']
+      AND position('for update' IN lower(pg_get_functiondef(p.oid))) > 0
+  ) THEN
+    RAISE EXCEPTION 'Trigger function security, owner, search_path, or serialization lock is incorrect';
+  END IF;
+
+  IF has_function_privilege('anon', function_oid, 'EXECUTE')
+     OR has_function_privilege('authenticated', function_oid, 'EXECUTE')
+     OR has_function_privilege('service_role', function_oid, 'EXECUTE')
+     OR has_function_privilege('supabase_auth_admin', function_oid, 'EXECUTE') THEN
+    RAISE EXCEPTION 'A client/service role can directly execute the trigger function';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_roles r
+    WHERE r.rolname = 'arena_club_reservation_trigger'
+      AND NOT r.rolcanlogin
+      AND NOT r.rolsuper
+      AND NOT r.rolcreaterole
+      AND NOT r.rolcreatedb
+      AND NOT r.rolreplication
+      AND NOT r.rolbypassrls
+      AND NOT r.rolinherit
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_auth_members m
+        WHERE m.roleid = r.oid OR m.member = r.oid
+      )
+  ) THEN
+    RAISE EXCEPTION 'Trigger owner role has unsafe attributes or memberships';
+  END IF;
+
+  IF NOT has_schema_privilege('arena_club_reservation_trigger', 'public', 'USAGE')
+     OR has_schema_privilege('arena_club_reservation_trigger', 'public', 'CREATE')
+     OR has_column_privilege('arena_club_reservation_trigger', 'public.players', 'club_id', 'SELECT') IS NOT TRUE
+     OR has_column_privilege('arena_club_reservation_trigger', 'public.players', 'status', 'SELECT') IS NOT TRUE
+     OR has_column_privilege('arena_club_reservation_trigger', 'public.clubs', 'id', 'SELECT') IS NOT TRUE
+     OR has_column_privilege('arena_club_reservation_trigger', 'public.clubs', 'is_reserved', 'UPDATE') IS NOT TRUE
+     OR has_table_privilege('arena_club_reservation_trigger', 'public.players', 'SELECT')
+     OR has_table_privilege('arena_club_reservation_trigger', 'public.clubs', 'UPDATE') THEN
+    RAISE EXCEPTION 'Trigger owner does not have the exact required schema/table-column privileges';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policy
+    WHERE polrelid = 'public.players'::regclass
+      AND polname = 'club reservation trigger reads players'
+      AND polcmd = 'r'
+      AND polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')]::oid[]
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_policy
+    WHERE polrelid = 'public.clubs'::regclass
+      AND polname = 'club reservation trigger reads club ids'
+      AND polcmd = 'r'
+      AND polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')]::oid[]
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_policy
+    WHERE polrelid = 'public.clubs'::regclass
+      AND polname = 'club reservation trigger updates reservation flag'
+      AND polcmd = 'w'
+      AND polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')]::oid[]
+  ) THEN
+    RAISE EXCEPTION 'Trigger owner RLS policies are missing or incorrectly scoped';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger t
+    WHERE t.tgrelid = 'public.players'::regclass
+      AND t.tgname = 'players_sync_club_reservation'
+      AND NOT t.tgisinternal
+      AND position('after insert or delete or update of club_id, status' IN lower(pg_get_triggerdef(t.oid, true))) > 0
+  ) THEN
+    RAISE EXCEPTION 'Player reservation trigger event definition is incorrect';
+  END IF;
+END;
+$assertions$;
+
+INSERT INTO public.clubs (id) VALUES
+  ('00000000-0000-4000-8000-000000001001'),
+  ('00000000-0000-4000-8000-000000001002');
+
+INSERT INTO public.players (id, club_id, status) VALUES
+  ('00000000-0000-4000-8000-000000002001', '00000000-0000-4000-8000-000000001001', 'registered'),
+  ('00000000-0000-4000-8000-000000002002', '00000000-0000-4000-8000-000000001001', 'active'),
+  ('00000000-0000-4000-8000-000000002003', '00000000-0000-4000-8000-000000001002', 'registered');
+
+DO $behavior$
+BEGIN
+  IF NOT (SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000001001')
+     OR NOT (SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000001002') THEN
+    RAISE EXCEPTION 'INSERT did not reserve clubs with registered/active players';
+  END IF;
+END;
+$behavior$;
+
+UPDATE public.players
+SET club_id = '00000000-0000-4000-8000-000000001002'
+WHERE id = '00000000-0000-4000-8000-000000002001';
+
+UPDATE public.players
+SET status = 'inactive'
+WHERE id = '00000000-0000-4000-8000-000000002002';
+
+DO $behavior$
+BEGIN
+  IF (SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000001001')
+     OR NOT (SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000001002') THEN
+    RAISE EXCEPTION 'UPDATE of club_id/status did not recalculate old and new clubs';
+  END IF;
+END;
+$behavior$;
+
+DELETE FROM public.players
+WHERE id = '00000000-0000-4000-8000-000000002001';
+
+DELETE FROM public.players
+WHERE id = '00000000-0000-4000-8000-000000002003';
+
+DO $behavior$
+BEGIN
+  IF (SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000001001')
+     OR (SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000001002') THEN
+    RAISE EXCEPTION 'DELETE did not release clubs after their last eligible player left';
+  END IF;
+END;
+$behavior$;
