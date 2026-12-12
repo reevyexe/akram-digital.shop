@@ -47,8 +47,9 @@ const db=window.arenaSupabase,$=id=>document.getElementById(id);let user=null,pl
 const say=(m,e=false)=>{$('hub-status').textContent=m;$('hub-status').classList.toggle('error',e)};
 const moderateCommunityContent=async(type,id,table)=>{
  const invoke=()=>db.functions.invoke('arena-ai-review',{body:{action:'review_community_content',content_type:type,content_id:id}});
- let result=await invoke();
- if(result.error){result=await invoke()}
+ let result;
+ try{result=await invoke()}catch(error){result={error}}
+ if(result.error){try{result=await invoke()}catch(error){result={error}}}
  if(result.error||!result.data?.success){
   const {data:removed,error:cleanupError}=await db.from(table).delete().eq('id',id).select('id').maybeSingle();
   if(cleanupError||!removed){
