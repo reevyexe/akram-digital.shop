@@ -87,6 +87,19 @@ jobs:
           checkout_pin = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
           if integration_workflow.count(checkout_pin) != 2:
               raise SystemExit("Both integration jobs must use the verified immutable actions/checkout v7.0.1 SHA")
+          required_integration_contract = (
+              "expect_guard_rejection",
+              "ALTER DEFAULT PRIVILEGES",
+              "GRANT SET ON PARAMETER",
+              "GRANT SELECT ON LARGE OBJECT",
+              "pg_default_acl",
+              "pg_parameter_acl",
+              "pg_largeobject_metadata",
+              "wait_event='advisory'",
+          )
+          missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
+          if missing_integration_contract:
+              raise SystemExit("PostgreSQL integration coverage is missing: " + ", ".join(missing_integration_contract))
 
           powershell_path = Path("scripts/test-arena-migrations.ps1")
           powershell_source = powershell_path.read_text(encoding="utf-8")
