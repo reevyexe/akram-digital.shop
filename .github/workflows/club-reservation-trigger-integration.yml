@@ -69,7 +69,7 @@ jobs:
               echo "FAIL: migration unexpectedly accepted $label"
               exit 1
             fi
-            if [ "$status" -ne 3 ] || ! grep -Fq "Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or direct ACLs." "$log_file"; then
+            if [ "$status" -ne 3 ] || ! grep -Fq "Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or direct ACLs on checked objects." "$log_file"; then
               cat "$log_file"
               rm -f "$log_file"
               echo "FAIL: $label failed for an unexpected SQL error (psql exit $status)"
@@ -133,9 +133,21 @@ jobs:
           expect_guard_rejection "migration rejected an unexpected column-level ACL."
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE SELECT (id) ON public.players FROM arena_club_reservation_trigger"
 
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT SELECT (club_id) ON public.players TO arena_club_reservation_trigger WITH GRANT OPTION"
+          expect_guard_rejection "migration rejected a column grant option."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE SELECT (club_id) ON public.players FROM arena_club_reservation_trigger"
+
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT CREATE ON SCHEMA public TO arena_club_reservation_trigger"
           expect_guard_rejection "migration rejected an unexpected schema ACL."
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE CREATE ON SCHEMA public FROM arena_club_reservation_trigger"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO arena_club_reservation_trigger WITH GRANT OPTION"
+          expect_guard_rejection "migration rejected a schema grant option."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE USAGE ON SCHEMA public FROM arena_club_reservation_trigger"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT EXECUTE ON FUNCTION public.sync_club_reservation() TO arena_club_reservation_trigger WITH GRANT OPTION"
+          expect_guard_rejection "migration rejected a function grant option."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE EXECUTE ON FUNCTION public.sync_club_reservation() FROM arena_club_reservation_trigger"
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE FUNCTION public.arena_trigger_acl_function() RETURNS integer LANGUAGE sql IMMUTABLE AS 'SELECT 1'"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT EXECUTE ON FUNCTION public.arena_trigger_acl_function() TO arena_club_reservation_trigger"
