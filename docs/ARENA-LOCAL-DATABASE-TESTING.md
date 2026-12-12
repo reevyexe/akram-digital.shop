@@ -14,13 +14,9 @@ This workflow tests Arena SQL migrations on an isolated Supabase stack running o
 
 1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 2. Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
-3. Open PowerShell in the repository root. This repository already includes `supabase/config.toml`; if that file exists, keep it and skip initialization. Only run `supabase init` if the file is missing:
+3. From the repository root, check whether `supabase/config.toml` exists. The repository's current tracked `supabase/` directory contains Edge Functions but may not contain a local CLI config. If the config is missing, initialize it with `supabase init`; if it already exists, preserve it and do not overwrite it.
 
-   ```powershell
-   supabase init
-   ```
-
-   The config contains local service settings, not production credentials. Do not overwrite an existing project config.
+   The config contains local service settings, not production credentials. Do not add linked-project credentials or production secrets to it.
 
 4. Authenticate and link the CLI to the Arena project so the schema-only dump can be read:
 
@@ -73,7 +69,9 @@ The script builds a disposable workspace under `.local/arena-migration-test`, ap
 - The snapshot includes `public` and `private`. Supabase's local stack supplies its own Auth and Storage schemas. If a migration depends on custom production triggers or policies inside managed schemas, those customizations must be captured and reviewed separately before claiming a complete integration test.
 - This is a snapshot of the database at the time of export. Refresh it after production schema changes.
 - The repository currently stores Arena migrations in `tournament/migrations/`, not the standard `supabase/migrations/` directory. The test script deliberately copies only the selected files into a temporary standard Supabase migration directory; it does not move or rewrite the repository's migration history.
-- This local workflow is not an automatic GitHub PR check. The private baseline is intentionally not uploaded to GitHub. CI can be added later using a sanitized, non-sensitive schema fixture.
+- GitHub Actions also runs a separate, data-free synthetic PostgreSQL 17 baseline: it replays all eight pending migrations and executes the same 41 pgTAP assertions. The synthetic fixture models the pre-chain database contracts and uses the repository's actual account-deletion trigger implementation. It contains no production rows, credentials, or private schema dump.
+- The synthetic CI baseline is useful for deterministic SQL-chain regression coverage, but it is not a substitute for replay against the private schema-only snapshot. It cannot prove that every pre-chain object, policy, trigger, extension, or privilege in the live database matches the synthetic fixture.
+- The private baseline remains local-only and must never be committed or uploaded. A green synthetic CI run must not be described as proof of private-baseline compatibility.
 
 ## Migration history boundary
 
