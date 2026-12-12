@@ -18,6 +18,14 @@ on:
     branches: [main]
     paths:
       - "scripts/arena-migration-chain.test.sql"
+      - "scripts/test-arena-migrations.ps1"
+      - "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql"
+      - "tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql"
+      - "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql"
+      - "tournament/migrations/20261211001600_record_ai_evidence_consent.sql"
+      - "tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql"
+      - "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql"
+      - "tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql"
       - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - ".github/workflows/arena-migration-script-check.yml"
 
@@ -86,7 +94,7 @@ jobs:
           missing_contract = [marker for marker in required_script_contract if marker not in powershell_source]
           if missing_contract:
               raise SystemExit("Arena migration runner contract is missing: " + ", ".join(missing_contract))
-          if re.search(r"(?im)^\\s*supabase\\s+(?:db\\s+push|migration\\s+repair)\\b", powershell_source):
+          if re.search(r"(?im)^\s*supabase\s+(?:db\s+push|migration\s+repair)\b", powershell_source):
               raise SystemExit("Arena migration test script must never mutate remote migration state")
 
           migration_path = Path("tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql")
