@@ -64,6 +64,7 @@ jobs:
               "REVOKE arena_club_reservation_trigger FROM CURRENT_USER",
               "m.admin_option",
               "m.set_option",
+              "acl.is_grantable",
           )
           missing = [marker for marker in required if marker not in migration]
           if missing:
