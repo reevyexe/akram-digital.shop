@@ -7,7 +7,7 @@ This workflow tests Arena SQL migrations on an isolated Supabase stack running o
 - The production project is used only to export a **schema-only** snapshot. The dump command does not export table data by default.
 - The snapshot stays in `.local/`, which is git-ignored. Never commit or upload it.
 - The test script copies the snapshot and only the migration files you select into a temporary Supabase workspace.
-- That workspace has no linked-project metadata. The script runs `supabase start`, the default local `supabase db reset`, `supabase test db` for the 28 pgTAP smoke checks, and finally `supabase stop --no-backup` to remove disposable test database volumes; it never runs `db push`, `db reset --linked`, `apply_migration`, or any production write.
+- That workspace has no linked-project metadata. The script runs `supabase start`, the default local `supabase db reset`, `supabase test db` for the 32 pgTAP smoke checks, and finally `supabase stop --no-backup` to remove disposable test database volumes; it never runs `db push`, `db reset --linked`, `apply_migration`, or any production write.
 - Do not put production users, match evidence, secrets, API keys, or database passwords into test fixtures.
 
 ## One-time setup (Windows)
@@ -60,13 +60,13 @@ git switch --track origin/test-arena-migrations-integrated
 )
 ```
 
-For an individual migration, pass its path with `-SkipSmokeTests`; this explicitly performs SQL replay only and does not run the 28-check suite:
+For an individual migration, pass its path with `-SkipSmokeTests`; this explicitly performs SQL replay only and does not run the 32-check suite:
 
 ```powershell
 .\\scripts\\test-arena-migrations.ps1 -Migration "tournament/migrations/<migration-file>.sql" -SkipSmokeTests
 ```
 
-The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. The complete eight-migration chain is required for the 28 schema/privilege smoke checks. Those checks do not replace application-level, concurrency, or multi-user behavior tests.
+The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. The complete eight-migration chain is required for the 32 schema/privilege and deletion-behavior smoke checks. Those checks do not replace application-level, concurrency, or multi-user behavior tests.
 
 ## Important limitations
 
