@@ -268,6 +268,9 @@ SELECT ok(
     WHERE rolname = 'arena_club_reservation_trigger'
       AND NOT rolcanlogin
       AND NOT rolsuper
+      AND NOT rolcreaterole
+      AND NOT rolcreatedb
+      AND NOT rolreplication
       AND NOT rolbypassrls
       AND NOT rolinherit
       AND NOT EXISTS (
