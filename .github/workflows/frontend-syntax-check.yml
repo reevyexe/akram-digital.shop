@@ -6,6 +6,9 @@ on:
     paths:
       - "**/*.html"
       - "**/*.js"
+      - "sitemap.xml"
+      - "robots.txt"
+      - "llms.txt"
       - ".github/workflows/frontend-syntax-check.yml"
   pull_request:
     paths:
@@ -79,4 +82,87 @@ jobs:
                       subprocess.run(["node", "--check", tmp.name], check=True)
                   checked += 1
           print(f"Validated {checked} inline JavaScript blocks.")
+          PY
+      - name: Validate public sitemap, canonical pages, and noindex boundaries
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          class HeadMetadata(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.canonical = None
+                  self.robots = None
+
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if tag.lower() == "link" and "canonical" in attrs.get("rel", "").lower().split():
+                      self.canonical = attrs.get("href")
+                  if tag.lower() == "meta" and attrs.get("name", "").lower() == "robots":
+                      self.robots = attrs.get("content", "").lower()
+
+          sitemap_path = Path("sitemap.xml")
+          root = ET.parse(sitemap_path).getroot()
+          ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          urls = [node.text.strip() for node in root.findall("sm:url/sm:loc", ns) if node.text]
+          if not urls:
+              raise SystemExit("Sitemap is empty.")
+          if len(urls) != len(set(urls)):
+              raise SystemExit("Sitemap contains duplicate URLs.")
+
+          required = {
+              "https://reevyexe.store/",
+              "https://reevyexe.store/legal.html",
+              "https://reevyexe.store/tournament/",
+              "https://reevyexe.store/tournament/rules.html",
+              "https://reevyexe.store/tournament/fixtures.html",
+              "https://reevyexe.store/tournament/community.html",
+              "https://reevyexe.store/tournament/hub.html",
+              "https://reevyexe.store/tournament/archive.html",
+              "https://reevyexe.store/tournament/stats.html",
+              "https://reevyexe.store/tournament/official.html",
+          }
+          missing = sorted(required - set(urls))
+          if missing:
+              raise SystemExit("Public sitemap is missing: " + ", ".join(missing))
+
+          llms = Path("llms.txt").read_text(encoding="utf-8")
+          robots = Path("robots.txt").read_text(encoding="utf-8").lower()
+          if "sitemap: https://reevyexe.store/sitemap.xml" not in robots:
+              raise SystemExit("robots.txt must advertise the canonical sitemap.")
+          for url in urls:
+              if url not in llms:
+                  raise SystemExit("llms.txt is missing sitemap URL: " + url)
+              path_part = url.removeprefix("https://reevyexe.store/")
+              page = Path("index.html") if not path_part else (Path("tournament/index.html") if path_part == "tournament/" else Path(path_part))
+              if not page.is_file():
+                  raise SystemExit("Sitemap URL has no local page: " + url)
+              metadata = HeadMetadata()
+              metadata.feed(page.read_text(encoding="utf-8"))
+              if metadata.canonical != url:
+                  raise SystemExit(f"Canonical mismatch for {page}: {metadata.canonical!r} != {url!r}")
+              if metadata.robots and "noindex" in metadata.robots:
+                  raise SystemExit("A noindex page must not be in the sitemap: " + str(page))
+
+          private_pages = [
+              "tournament/profile.html",
+              "tournament/register.html",
+              "tournament/login.html",
+              "tournament/reset-password.html",
+              "tournament/notifications.html",
+              "tournament/friends.html",
+              "tournament/admin.html",
+          ]
+          for name in private_pages:
+              page = Path(name)
+              metadata = HeadMetadata()
+              metadata.feed(page.read_text(encoding="utf-8"))
+              if not metadata.robots or "noindex" not in metadata.robots:
+                  raise SystemExit("Private/account page must be noindex: " + name)
+              if name.removesuffix(".html") in llms or "https://reevyexe.store/" + name in llms:
+                  raise SystemExit("Private/account page must not be listed in llms.txt: " + name)
+
+          print(f"Validated {len(urls)} canonical public URLs and {len(private_pages)} noindex pages.")
           PY
