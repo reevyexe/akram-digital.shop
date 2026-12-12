@@ -67,7 +67,7 @@ DELETE FROM auth.users
 WHERE id = '00000000-0000-4000-8000-000000000101';
 RESET ROLE;
 
-SELECT plan(38);
+SELECT plan(39);
 
 SELECT ok(
   EXISTS (
@@ -91,6 +91,25 @@ SELECT ok(
     WHERE table_schema='public' AND table_name='match_reports' AND column_name='ai_processing_consent_version'
   ),
   'match reports store the consent version'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'match_reports'
+      AND policyname = 'match_report_winner_submits'
+      AND permissive = 'RESTRICTIVE'
+      AND cmd = 'INSERT'
+      AND roles @> ARRAY['authenticated']::name[]
+      AND position('proposed_score_1' in lower(with_check)) > 0
+      AND position('proposed_score_2' in lower(with_check)) > 0
+      AND position('proposed_winner_player_id' in lower(with_check)) > 0
+      AND position('group' in lower(with_check)) > 0
+      AND position('auth.uid' in lower(with_check)) > 0
+  ),
+  'RLS restricts screenshot submission to the winner, with either participant allowed for a group-stage draw'
 );
 
 SELECT ok(
