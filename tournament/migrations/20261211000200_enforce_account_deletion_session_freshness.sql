@@ -53,28 +53,86 @@ $function$;
 revoke all on function private.has_active_session() from public, anon;
 grant execute on function private.has_active_session() to authenticated, service_role;
 
+-- Never trust a same-named policy merely because it exists. A stale or
+-- permissive policy named require_active_auth_session would otherwise bypass
+-- the session boundary while causing the migration to silently skip creation.
+create or replace function private.ensure_active_session_policy(p_table_oid oid)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_schema name;
+  v_table name;
+  v_rls_enabled boolean;
+  v_authenticated_oid oid;
+  v_policy record;
+begin
+  select n.nspname, c.relname, c.relrowsecurity
+    into v_schema, v_table, v_rls_enabled
+  from pg_catalog.pg_class c
+  join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  where c.oid = p_table_oid
+    and c.relkind in ('r','p');
+
+  if not found or v_schema <> 'public' then
+    raise exception 'Active-session policy target must be an existing public table.';
+  end if;
+  if not v_rls_enabled then
+    raise exception 'RLS must be enabled before installing the active-session policy on %.%.', v_schema, v_table;
+  end if;
+
+  select r.oid into v_authenticated_oid
+  from pg_catalog.pg_roles r
+  where r.rolname = 'authenticated';
+  if v_authenticated_oid is null then
+    raise exception 'The authenticated database role is required for the active-session policy.';
+  end if;
+
+  select
+    p.polpermissive,
+    p.polcmd,
+    p.polroles,
+    pg_catalog.pg_get_expr(p.polqual, p.polrelid) as using_expr,
+    pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid) as check_expr
+  into v_policy
+  from pg_catalog.pg_policy p
+  where p.polrelid = p_table_oid
+    and p.polname = 'require_active_auth_session';
+
+  if found then
+    if v_policy.polpermissive
+       or v_policy.polcmd <> '*'
+       or v_policy.polroles <> array[v_authenticated_oid]::oid[]
+       or pg_catalog.strpos(pg_catalog.lower(coalesce(v_policy.using_expr, '')), 'private.has_active_session') = 0
+       or pg_catalog.strpos(pg_catalog.lower(coalesce(v_policy.check_expr, '')), 'private.has_active_session') = 0 then
+      raise exception 'Unexpected pre-existing require_active_auth_session policy on %.%; refusing to trust it.', v_schema, v_table;
+    end if;
+  else
+    execute pg_catalog.format(
+      'create policy require_active_auth_session on %I.%I as restrictive for all to authenticated using ((select private.has_active_session())) with check ((select private.has_active_session()))',
+      v_schema, v_table
+    );
+  end if;
+end;
+$function$;
+
+revoke all on function private.ensure_active_session_policy(oid) from public, anon, authenticated;
+
 do $policy$
 declare
   t record;
 begin
   for t in
-    select n.nspname, c.relname
-    from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
+    select c.oid
+    from pg_catalog.pg_class c
+    join pg_catalog.pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public'
       and c.relkind in ('r','p')
       and c.relrowsecurity
   loop
-    if not exists (
-      select 1 from pg_policy p
-      where p.polrelid = format('%I.%I', t.nspname, t.relname)::regclass
-        and p.polname = 'require_active_auth_session'
-    ) then
-      execute format(
-        'create policy require_active_auth_session on %I.%I as restrictive for all to authenticated using ((select private.has_active_session())) with check ((select private.has_active_session()))',
-        t.nspname, t.relname
-      );
-    end if;
+    perform private.ensure_active_session_policy(t.oid);
   end loop;
 end;
 $policy$;
@@ -189,17 +247,7 @@ begin
       if tbl is not null then
         execute format('alter table %I.%I enable row level security', cmd.schema_name, tbl);
 
-        if not exists (
-          select 1
-          from pg_catalog.pg_policy p
-          where p.polrelid = cmd.objid
-            and p.polname = 'require_active_auth_session'
-        ) then
-          execute format(
-            'create policy require_active_auth_session on %I.%I as restrictive for all to authenticated using ((select private.has_active_session())) with check ((select private.has_active_session()))',
-            cmd.schema_name, tbl
-          );
-        end if;
+        perform private.ensure_active_session_policy(cmd.objid);
 
         raise log 'rls_auto_enable: enabled RLS and session guard on %', cmd.object_identity;
       end if;
