@@ -8,7 +8,11 @@ EXECUTE FUNCTION public.sync_club_reservation();
 DO $assertions$
 DECLARE
   function_oid oid := 'public.sync_club_reservation()'::regprocedure;
+  role_oid oid;
 BEGIN
+  SELECT oid INTO role_oid
+  FROM pg_roles
+  WHERE rolname = 'arena_club_reservation_trigger';
   IF NOT EXISTS (
     SELECT 1 FROM pg_proc p
     WHERE p.oid = function_oid
@@ -43,6 +47,54 @@ BEGIN
       )
   ) THEN
     RAISE EXCEPTION 'Trigger owner role has unsafe attributes or memberships';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_class c WHERE c.relowner = role_oid
+  ) OR EXISTS (
+    SELECT 1 FROM pg_proc p
+    WHERE p.proowner = role_oid AND p.oid <> function_oid
+  ) OR EXISTS (
+    SELECT 1 FROM pg_namespace n WHERE n.nspowner = role_oid
+  ) OR EXISTS (
+    SELECT 1 FROM pg_type t WHERE t.typowner = role_oid
+  ) THEN
+    RAISE EXCEPTION 'Trigger owner unexpectedly owns unrelated database objects';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_class c
+    CROSS JOIN LATERAL aclexplode(c.relacl) acl
+    WHERE acl.grantee = role_oid
+  ) OR EXISTS (
+    SELECT 1 FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    CROSS JOIN LATERAL aclexplode(a.attacl) acl
+    WHERE acl.grantee = role_oid
+      AND NOT (
+        n.nspname = 'public'
+        AND (
+          (c.relname = 'players' AND a.attname IN ('club_id', 'status')
+            AND acl.privilege_type = 'SELECT')
+          OR (c.relname = 'clubs' AND a.attname = 'id'
+            AND acl.privilege_type = 'SELECT')
+          OR (c.relname = 'clubs' AND a.attname = 'is_reserved'
+            AND acl.privilege_type = 'UPDATE')
+        )
+      )
+  ) OR EXISTS (
+    SELECT 1 FROM pg_namespace n
+    CROSS JOIN LATERAL aclexplode(n.nspacl) acl
+    WHERE acl.grantee = role_oid
+      AND NOT (n.nspname = 'public' AND acl.privilege_type = 'USAGE')
+  ) OR EXISTS (
+    SELECT 1 FROM pg_proc p
+    CROSS JOIN LATERAL aclexplode(p.proacl) acl
+    WHERE acl.grantee = role_oid
+      AND NOT (p.oid = function_oid AND acl.privilege_type = 'EXECUTE')
+  ) THEN
+    RAISE EXCEPTION 'Trigger owner has unrelated direct object privileges';
   END IF;
 
   IF NOT has_schema_privilege('arena_club_reservation_trigger', 'public', 'USAGE')
