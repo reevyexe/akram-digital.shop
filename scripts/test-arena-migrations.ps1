@@ -69,7 +69,7 @@ foreach ($migrationPath in $Migration) {
     }
 }
 
-# Keep this ordered allowlist aligned with the eight pending migration files in the integration branch.
+# Keep this ordered allowlist aligned with the nine pending migration files in the integration branch.
 $expectedMigrationNames = @(
     "20261211000200_enforce_account_deletion_session_freshness.sql",
     "20261211000300_wait_for_no_show_review_before_bracket.sql",
@@ -84,7 +84,7 @@ $expectedMigrationNames = @(
 if (-not $SkipSmokeTests) {
     $actualMigrationNames = @($resolvedMigrations | ForEach-Object { $_.Name })
     if ($actualMigrationNames.Count -ne $expectedMigrationNames.Count) {
-        throw "The pgTAP smoke suite requires the complete eight-migration chain. Use -SkipSmokeTests only for a single-migration replay."
+        throw "The pgTAP smoke suite requires the complete nine-migration chain. Use -SkipSmokeTests only for a single-migration replay."
     }
     for ($i = 0; $i -lt $expectedMigrationNames.Count; $i++) {
         if ($actualMigrationNames[$i] -ne $expectedMigrationNames[$i]) {
