@@ -135,7 +135,7 @@ jobs:
               "CREATE TABLE public.clubs",
               "CREATE TABLE public.matches",
               "CREATE TABLE public.match_reports",
-              "CREATE TRIGGER archive_player_before_delete",
+              "CREATE TRIGGER players_archive_before_delete",
               "CREATE TRIGGER players_sync_club_reservation",
               "CREATE TRIGGER players_close_registration_when_full",
               "CREATE OR REPLACE FUNCTION public.admin_transition_match",
