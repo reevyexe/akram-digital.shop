@@ -120,6 +120,10 @@ jobs:
           if missing_registration_contract:
               raise SystemExit("Atomic registration capacity guard is missing: " + ", ".join(missing_registration_contract))
 
+          registration_edge = Path("supabase/functions/register-player/index.ts").read_text(encoding="utf-8")
+          if 'admin.rpc("register_arena_player_atomic"' not in registration_edge or 'registrationError.code === "23514"' not in registration_edge:
+              raise SystemExit("register-player must use the atomic RPC and map capacity rejection to HTTP 409")
+
           registration_test = Path("scripts/arena-registration-capacity-concurrency-ci.sh").read_text(encoding="utf-8")
           required_registration_test = (
               "arena-registration-lock-holder",
