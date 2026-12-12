@@ -31,7 +31,12 @@ jobs:
           import re
 
           test_path = Path("scripts/arena-migration-chain.test.sql")
-          test_sql = test_path.read_text(encoding="utf-8")
+          def without_sql_comments(source):
+              # Ignore line and block comments so commented-out SQL cannot
+              # satisfy the static security-marker checks.
+              return re.sub(r"/\\*.*?\\*/|--[^\\r\\n]*", "", source, flags=re.S)
+
+          test_sql = without_sql_comments(test_path.read_text(encoding="utf-8"))
           plan = re.search(r"(?im)^\s*SELECT\s+plan\((\d+)\);", test_sql)
           assertions = len(re.findall(r"(?im)^\s*SELECT\s+ok\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
@@ -42,7 +47,7 @@ jobs:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
           migration_path = Path("tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql")
-          migration = migration_path.read_text(encoding="utf-8")
+          migration = without_sql_comments(migration_path.read_text(encoding="utf-8"))
           required = (
               "SECURITY DEFINER",
               "SET search_path TO ''",
