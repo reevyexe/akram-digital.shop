@@ -176,6 +176,11 @@ BEGIN
 END;
 $assertions$;
 
+INSERT INTO auth.users (id) VALUES
+  ('00000000-0000-4000-8000-000000002001'),
+  ('00000000-0000-4000-8000-000000002002'),
+  ('00000000-0000-4000-8000-000000002003');
+
 INSERT INTO public.clubs (id) VALUES
   ('00000000-0000-4000-8000-000000001001'),
   ('00000000-0000-4000-8000-000000001002');
@@ -222,6 +227,46 @@ BEGIN
   IF (SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000001001')
      OR (SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000001002') THEN
     RAISE EXCEPTION 'DELETE did not release clubs after their last eligible player left';
+  END IF;
+END;
+$behavior$;
+
+-- Exercise the same Auth cascade actor used by Supabase Auth, without granting
+-- it direct EXECUTE on the trigger function. The trigger must run as its definer.
+INSERT INTO auth.users (id)
+VALUES ('00000000-0000-4000-8000-000000005001');
+INSERT INTO public.clubs (id)
+VALUES ('00000000-0000-4000-8000-000000005002');
+INSERT INTO public.players (id, club_id, status)
+VALUES (
+  '00000000-0000-4000-8000-000000005001',
+  '00000000-0000-4000-8000-000000005002',
+  'registered'
+);
+
+DO $behavior$
+BEGIN
+  IF NOT (SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000005002') THEN
+    RAISE EXCEPTION 'Auth-cascade fixture did not reserve the club before deletion';
+  END IF;
+END;
+$behavior$;
+
+SET ROLE supabase_auth_admin;
+DELETE FROM auth.users
+WHERE id = '00000000-0000-4000-8000-000000005001';
+RESET ROLE;
+
+DO $behavior$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.players
+    WHERE id='00000000-0000-4000-8000-000000005001'
+  ) THEN
+    RAISE EXCEPTION 'Auth deletion actor did not cascade-delete the player';
+  END IF;
+  IF (SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000005002') THEN
+    RAISE EXCEPTION 'SECURITY DEFINER trigger did not release the club during Auth cascade';
   END IF;
 END;
 $behavior$;
