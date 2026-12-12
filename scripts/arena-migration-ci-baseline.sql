@@ -1,7 +1,7 @@
 -- Synthetic, data-free PostgreSQL 17 baseline for the pending Arena migration chain.
 -- This is deliberately NOT a production dump and contains no production records,
 -- credentials, secrets, or private schema snapshot. It models only the pre-chain
--- contracts required by the eight migrations and their 41 pgTAP assertions.
+-- contracts required by the eight migrations and their 42 pgTAP assertions.
 
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE SCHEMA IF NOT EXISTS auth;
