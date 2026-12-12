@@ -1,5 +1,4 @@
--- Keep the club-reservation trigger invoker-safe for ordinary callers,
--- but give its SECURITY DEFINER execution a dedicated, non-login owner.
+-- Give the club-reservation trigger a dedicated, non-login SECURITY DEFINER owner.
 -- The owner can read only the two player columns used by the calculation,
 -- and can read club IDs/update only the reservation flag. Explicit RLS
 -- policies constrain it to these trigger-only operations.
