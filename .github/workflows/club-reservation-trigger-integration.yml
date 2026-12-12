@@ -476,14 +476,7 @@ jobs:
       - name: Replay all eight migrations on the synthetic baseline
         run: |
           set -euo pipefail
-          show_match_report_policies() {
-            local phase="$1"
-            echo "::group::match_reports policies after $phase"
-            psql "$DATABASE_URL" -X -P pager=off -c "SELECT policyname, permissive, cmd, roles FROM pg_policies WHERE schemaname='public' AND tablename='match_reports' ORDER BY policyname"
-            echo "::endgroup::"
-          }
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql
-          show_match_report_policies "synthetic baseline"
           migrations=(
             tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql
             tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql
@@ -497,7 +490,6 @@ jobs:
           for migration in "${migrations[@]}"; do
             echo "::group::Replay $migration"
             psql "$DATABASE_URL" -X --single-transaction -v ON_ERROR_STOP=1 -f "$migration"
-            show_match_report_policies "$migration"
             echo "::endgroup::"
           done
 
@@ -531,8 +523,6 @@ jobs:
       - name: Execute all 41 pgTAP assertions
         run: |
           set -euo pipefail
-          echo "Diagnostic: current match_reports RLS policies"
-          psql "$DATABASE_URL" -X -P pager=off -c "SELECT schemaname, tablename, policyname, permissive, cmd, roles, qual, with_check FROM pg_policies WHERE schemaname='public' AND tablename='match_reports' ORDER BY policyname"
           output_file="$(mktemp)"
           PGOPTIONS="-c search_path=extensions,public" \
             psql "$DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 \
