@@ -1,3 +1,4 @@
+-- Executed by both the private local-baseline runner and the synthetic data-free CI baseline.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
