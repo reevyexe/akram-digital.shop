@@ -284,7 +284,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE arena_migration_runner CREATEROLE NOLOGIN NOINHERIT NOBYPASSRLS;
           GRANT arena_migration_runner TO postgres;
-          GRANT CREATE ON SCHEMA public TO arena_migration_runner;
+          ALTER SCHEMA public OWNER TO arena_migration_runner;
           ALTER TABLE public.players OWNER TO arena_migration_runner;
           ALTER TABLE public.clubs OWNER TO arena_migration_runner;
           ALTER FUNCTION public.sync_club_reservation() OWNER TO arena_migration_runner;
@@ -292,6 +292,15 @@ jobs:
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           SET ROLE arena_migration_runner;
+          DO $executor_check$
+          BEGIN
+            IF current_user <> 'arena_migration_runner'
+               OR (SELECT rolsuper FROM pg_roles WHERE rolname=current_user)
+               OR NOT (SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user) THEN
+              RAISE EXCEPTION 'Migration executor fixture is not a non-superuser CREATEROLE role';
+            END IF;
+          END;
+          $executor_check$;
           \i tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
           RESET ROLE;
           SQL
