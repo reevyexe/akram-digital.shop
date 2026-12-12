@@ -523,6 +523,8 @@ jobs:
       - name: Execute all 41 pgTAP assertions
         run: |
           set -euo pipefail
+          echo "Diagnostic: current match_reports RLS policies"
+          psql "$DATABASE_URL" -X -P pager=off -c "SELECT schemaname, tablename, policyname, permissive, cmd, roles, qual, with_check FROM pg_policies WHERE schemaname='public' AND tablename='match_reports' ORDER BY policyname"
           output_file="$(mktemp)"
           PGOPTIONS="-c search_path=extensions,public" \
             psql "$DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 \
