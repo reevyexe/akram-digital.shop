@@ -5,6 +5,8 @@ on:
     paths:
       - "scripts/arena-migration-chain.test.sql"
       - "scripts/arena-scheduler-concurrency-ci.sh"
+      - "scripts/arena-registration-capacity-concurrency-ci.sh"
+      - "tournament/migrations/20261212020000_enforce_atomic_registration_capacity.sql"
       - "scripts/test-arena-migrations.ps1"
       - ".github/workflows/club-reservation-trigger-integration.yml"
       - "scripts/arena-migration-ci-baseline.sql"
@@ -22,6 +24,8 @@ on:
     paths:
       - "scripts/arena-migration-chain.test.sql"
       - "scripts/arena-scheduler-concurrency-ci.sh"
+      - "scripts/arena-registration-capacity-concurrency-ci.sh"
+      - "tournament/migrations/20261212020000_enforce_atomic_registration_capacity.sql"
       - "scripts/test-arena-migrations.ps1"
       - ".github/workflows/club-reservation-trigger-integration.yml"
       - "scripts/arena-migration-ci-baseline.sql"
@@ -63,8 +67,8 @@ jobs:
           assertions = len(re.findall(r"(?im)^\s*SELECT\s+ok\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
               raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
-          if assertions != 42:
-              raise SystemExit(f"Expected 42 Arena assertions, found {assertions}")
+          if assertions != 43:
+              raise SystemExit(f"Expected 43 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
@@ -77,6 +81,7 @@ jobs:
               "20261211034500_serialize_arena_scheduler_per_tournament.sql",
               "20261211050000_schedule_tournaments_ten_days_after_registration.sql",
               "20261212010000_fix_player_delete_club_reservation_permissions.sql",
+              "20261212020000_enforce_atomic_registration_capacity.sql",
           ]
           migration_dir = Path("tournament/migrations")
           missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
@@ -101,6 +106,35 @@ jobs:
           missing_scheduler_test = [marker for marker in required_scheduler_test if marker not in scheduler_test]
           if missing_scheduler_test:
               raise SystemExit("Scheduler concurrency regression test is incomplete: " + ", ".join(missing_scheduler_test))
+
+          registration_migration = Path("tournament/migrations/20261212020000_enforce_atomic_registration_capacity.sql").read_text(encoding="utf-8")
+          required_registration_contract = (
+              "FOR UPDATE",
+              "v_registered_count",
+              "p.status IN ('registered','active')",
+              "ERRCODE = '23514'",
+              "REVOKE ALL ON FUNCTION public.register_arena_player_atomic",
+              "GRANT EXECUTE ON FUNCTION public.register_arena_player_atomic",
+          )
+          missing_registration_contract = [marker for marker in required_registration_contract if marker not in registration_migration]
+          if missing_registration_contract:
+              raise SystemExit("Atomic registration capacity guard is missing: " + ", ".join(missing_registration_contract))
+
+          registration_test = Path("scripts/arena-registration-capacity-concurrency-ci.sh").read_text(encoding="utf-8")
+          required_registration_test = (
+              "arena-registration-lock-holder",
+              "arena-registration-one",
+              "arena-registration-two",
+              "arena-registration-three",
+              "wait_event_type='Lock'",
+              "public.register_arena_player_atomic",
+              "23514",
+              "Expected exactly two registered players",
+              "Expected exactly two profile rows",
+          )
+          missing_registration_test = [marker for marker in required_registration_test if marker not in registration_test]
+          if missing_registration_test:
+              raise SystemExit("Registration capacity concurrency regression test is incomplete: " + ", ".join(missing_registration_test))
 
           session_migration = Path("tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql").read_text(encoding="utf-8")
           required_session_policy_contract = (
@@ -134,12 +168,14 @@ jobs:
               "ensure_rls",
               "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
+              "Exercise concurrent tournament registration capacity",
+              "bash scripts/arena-registration-capacity-concurrency-ci.sh",
               "Exercise overlapping Arena scheduler invocations",
               "bash scripts/arena-scheduler-concurrency-ci.sh",
               "arena-migration-ci-baseline.sql",
-              "Execute all 42 pgTAP assertions",
+              "Execute all 43 pgTAP assertions",
               "PASS: migration rejected a polluted active-session policy.",
-              "all 42 Arena pgTAP assertions executed and passed",
+              "all 43 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
