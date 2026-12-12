@@ -1,5 +1,8 @@
-import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { classifyCommunityModerationResult } from "./community-moderation.ts";
+
+function assertEquals(actual: unknown, expected: unknown): void {
+  if (actual !== expected) throw new Error(`Expected ${String(expected)}, got ${String(actual)}.`);
+}
 
 Deno.test("safe classification requires finite confidence of at least 0.8", () => {
   assertEquals(classifyCommunityModerationResult({ classification: "safe", confidence: 0.8 }), "safe");
