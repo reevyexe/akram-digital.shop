@@ -509,7 +509,7 @@ jobs:
                 AND polname='require_active_auth_session'
                 AND NOT polpermissive
                 AND polcmd='*'
-                AND polroles @> ARRAY['authenticated'::regrole]
+                AND polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]
                 AND position('private.has_active_session' in lower(pg_get_expr(polqual,polrelid))) > 0
                 AND position('private.has_active_session' in lower(pg_get_expr(polwithcheck,polrelid))) > 0
             ) THEN
