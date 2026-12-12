@@ -69,7 +69,7 @@ jobs:
               echo "FAIL: migration unexpectedly accepted $label"
               exit 1
             fi
-            if [ "$status" -ne 3 ] || ! grep -Fq "Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or direct ACLs on checked objects." "$log_file"; then
+            if [ "$status" -ne 3 ] || ! grep -Fq "Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or catalog-tracked ACLs outside the allowlist." "$log_file"; then
               cat "$log_file"
               rm -f "$log_file"
               echo "FAIL: $label failed for an unexpected SQL error (psql exit $status)"
@@ -154,6 +154,31 @@ jobs:
           expect_guard_rejection "migration rejected an unexpected function ACL."
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE EXECUTE ON FUNCTION public.arena_trigger_acl_function() FROM arena_club_reservation_trigger"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP FUNCTION public.arena_trigger_acl_function()"
+
+          # pg_shdepend also tracks default, parameter, large-object, and
+          # non-table object dependencies that ordinary ACL scans can miss.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE arena_club_reservation_trigger IN SCHEMA public GRANT SELECT ON TABLES TO anon"
+          expect_guard_rejection "migration rejected trigger-owner default privileges."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE arena_club_reservation_trigger IN SCHEMA public REVOKE SELECT ON TABLES FROM anon"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT SET ON PARAMETER work_mem TO arena_club_reservation_trigger"
+          expect_guard_rejection "migration rejected trigger-owner parameter ACL."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE SET ON PARAMETER work_mem FROM arena_club_reservation_trigger"
+
+          large_object_oid="$(psql "$DATABASE_URL" -Atqc 'SELECT lo_create(0)')"
+          if ! [[ "$large_object_oid" =~ ^[0-9]+$ ]]; then
+            echo "Could not create disposable large-object fixture."
+            exit 1
+          fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT SELECT ON LARGE OBJECT $large_object_oid TO arena_club_reservation_trigger"
+          expect_guard_rejection "migration rejected a large-object ACL."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE SELECT ON LARGE OBJECT $large_object_oid FROM arena_club_reservation_trigger"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT lo_unlink($large_object_oid)"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE FOREIGN DATA WRAPPER arena_trigger_test_fdw"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER FOREIGN DATA WRAPPER arena_trigger_test_fdw OWNER TO arena_club_reservation_trigger"
+          expect_guard_rejection "migration rejected unrelated foreign-data-wrapper ownership."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP FOREIGN DATA WRAPPER arena_trigger_test_fdw"
 
           psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
           psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
