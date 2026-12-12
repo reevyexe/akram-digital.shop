@@ -266,8 +266,13 @@ SELECT ok(
     SELECT 1 FROM pg_roles
     WHERE rolname = 'arena_club_reservation_trigger'
       AND NOT rolcanlogin
+      AND NOT rolsuper
       AND NOT rolbypassrls
       AND NOT rolinherit
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_auth_members m
+        WHERE m.roleid = pg_roles.oid
+      )
   ),
   'club reservation trigger uses a non-login, non-bypass, non-inheriting owner with no client execute grant'
 );
@@ -296,14 +301,28 @@ SELECT ok(
     WHERE schemaname = 'public'
       AND tablename = 'players'
       AND policyname = 'club reservation trigger reads players'
-      AND roles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')]::oid[]
+      AND roles @> ARRAY['arena_club_reservation_trigger']::name[]
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'clubs'
+      AND policyname = 'club reservation trigger reads club ids'
+      AND roles @> ARRAY['arena_club_reservation_trigger']::name[]
   )
   AND EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public'
       AND tablename = 'clubs'
       AND policyname = 'club reservation trigger updates reservation flag'
-      AND roles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')]::oid[]
+      AND roles @> ARRAY['arena_club_reservation_trigger']::name[]
+  )
+  AND (
+    SELECT count(*) = 4
+    FROM information_schema.column_privileges
+    WHERE grantee = 'arena_club_reservation_trigger'
+      AND table_schema = 'public'
+      AND table_name IN ('players', 'clubs')
   ),
   'trigger owner has only the required column grants and role-scoped RLS policies'
 );
