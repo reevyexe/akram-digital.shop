@@ -187,6 +187,12 @@ jobs:
             exit 1
           fi
 
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE public.arena_trigger_policy_pollution (id integer)"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER TABLE public.arena_trigger_policy_pollution ENABLE ROW LEVEL SECURITY"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE POLICY arena_trigger_unrelated_policy ON public.arena_trigger_policy_pollution FOR SELECT TO arena_club_reservation_trigger USING (true)"
+          expect_guard_rejection "migration rejected unrelated RLS policy membership."
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP TABLE public.arena_trigger_policy_pollution"
+
           psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
           psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
 
