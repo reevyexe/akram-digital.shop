@@ -29,10 +29,21 @@ BEGIN
         OR r.rolbypassrls
       )
   ) OR EXISTS (
+    -- A non-superuser CREATEROLE executor is automatically granted ADMIN
+    -- OPTION on roles it creates by the bootstrap superuser. Keep only that
+    -- trusted executor membership, with neither INHERIT nor SET enabled.
     SELECT 1
     FROM pg_catalog.pg_auth_members m
-    WHERE m.roleid = existing_role
-       OR m.member = existing_role
+    WHERE m.member = existing_role
+       OR (
+         m.roleid = existing_role
+         AND (
+           m.member <> (SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname = current_user)
+           OR NOT m.admin_option
+           OR m.inherit_option
+           OR m.set_option
+         )
+       )
   ) OR EXISTS (
     -- Database ownership is broader than the trigger's required privileges.
     SELECT 1 FROM pg_catalog.pg_database d
@@ -130,7 +141,8 @@ CREATE POLICY "club reservation trigger updates reservation flag"
 -- Re-acquire temporary membership before replacing the function. On a
 -- replay, the dedicated role already owns the function, so the migration
 -- executor must be able to SET ROLE to that owner before CREATE OR REPLACE.
-GRANT arena_club_reservation_trigger TO CURRENT_USER;
+GRANT arena_club_reservation_trigger TO CURRENT_USER
+  WITH ADMIN TRUE, INHERIT FALSE, SET TRUE;
 
 CREATE OR REPLACE FUNCTION public.sync_club_reservation()
 RETURNS trigger
@@ -244,11 +256,11 @@ $function_acl$;
 ALTER FUNCTION public.sync_club_reservation()
   OWNER TO arena_club_reservation_trigger;
 
--- PostgreSQL 16+ gives a CREATEROLE role ADMIN OPTION on roles it
--- creates. Revoke that option explicitly, then remove any remaining
--- membership options so the trigger owner has no members.
-REVOKE ADMIN OPTION FOR arena_club_reservation_trigger FROM CURRENT_USER;
-REVOKE arena_club_reservation_trigger FROM CURRENT_USER;
+-- The CREATEROLE creator's ADMIN OPTION grant is installed by the
+-- bootstrap superuser and cannot be revoked by that creator. Keep that
+-- trusted membership admin-only; remove SET so it cannot assume the
+-- trigger-owner privileges.
+REVOKE SET OPTION FOR arena_club_reservation_trigger FROM CURRENT_USER;
 
 REVOKE CREATE ON SCHEMA public
   FROM arena_club_reservation_trigger;
