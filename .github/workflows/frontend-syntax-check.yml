@@ -14,6 +14,9 @@ on:
     paths:
       - "**/*.html"
       - "**/*.js"
+      - "sitemap.xml"
+      - "robots.txt"
+      - "llms.txt"
       - ".github/workflows/frontend-syntax-check.yml"
 permissions:
   contents: read
