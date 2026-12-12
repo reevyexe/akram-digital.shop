@@ -142,6 +142,7 @@ jobs:
               "d.deptype = 'o'",
               "d.deptype = 'a'",
               "d.deptype = 'i'",
+              "d.deptype = 'r'",
           )
           missing = [marker for marker in required if marker not in migration]
           if missing:
