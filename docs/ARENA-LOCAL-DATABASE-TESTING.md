@@ -62,7 +62,7 @@ For an individual migration, pass its path with `-SkipSmokeTests`; this explicit
 .\\scripts\\test-arena-migrations.ps1 -Migration "tournament/migrations/<migration-file>.sql" -SkipSmokeTests
 ```
 
-The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. The complete eight-migration chain is required for the 41 schema/privilege, deletion-behavior and screenshot-submission smoke checks. Those checks do not replace application-level, concurrency, or multi-user behavior tests.
+The script creates a fresh, GUID-suffixed disposable workspace under `.local/arena-migration-test-*`; it refuses to reuse a path that already exists. Workspace preparation, stack shutdown, and cleanup are protected by nested `try/finally` blocks. Cleanup verifies the generated workspace name and `.local` parent before deleting only that run's workspace, including when setup or shutdown fails. It never recursively deletes the former shared `.local/arena-migration-test` path. The script applies the local schema baseline first and replays the selected migration(s) against a fresh local database. The complete eight-migration chain is required for the 41 schema/privilege, deletion-behavior and screenshot-submission smoke checks. Those checks do not replace application-level, concurrency, or multi-user behavior tests.
 
 ## Important limitations
 
