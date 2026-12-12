@@ -21,6 +21,7 @@ BEGIN
       AND p.proconfig @> ARRAY['search_path=""']
       AND position('pg_advisory_xact_lock' IN lower(pg_get_functiondef(p.oid))) > 0
       AND position('club-reservation:' IN lower(pg_get_functiondef(p.oid))) > 0
+      AND position('order by lock_key, c.id' IN lower(pg_get_functiondef(p.oid))) > 0
   ) THEN
     RAISE EXCEPTION 'Trigger function security, owner, search_path, or serialization lock is incorrect';
   END IF;
