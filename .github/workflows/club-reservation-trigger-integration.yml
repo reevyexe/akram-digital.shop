@@ -99,6 +99,16 @@ jobs:
           fi
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA arena_trigger_owned_schema"
 
+          # Database ownership is also broader than the trigger's required rights.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DATABASE arena_test OWNER TO arena_club_reservation_trigger"
+          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql; then
+            echo "Migration accepted a trigger owner that owns the current database."
+            exit 1
+          else
+            echo "PASS: migration rejected current-database ownership."
+          fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DATABASE arena_test OWNER TO postgres"
+
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
 
