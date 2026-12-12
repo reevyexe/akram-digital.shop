@@ -473,7 +473,7 @@ jobs:
           docker exec "$container_id" bash -lc 'apt-get update && apt-get install --yes postgresql-17-pgtap'
           docker exec "$container_id" bash -lc 'test -f /usr/share/postgresql/17/extension/pgtap.control'
 
-      - name: Replay all eight migrations on the synthetic baseline
+      - name: Replay all nine migrations on the synthetic baseline
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql
@@ -501,6 +501,7 @@ jobs:
             tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql
             tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql
             tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
+            tournament/migrations/20261212020000_enforce_atomic_registration_capacity.sql
           )
           for migration in "${migrations[@]}"; do
             echo "::group::Replay $migration"
@@ -508,6 +509,8 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Exercise concurrent tournament registration capacity
+        run: bash scripts/arena-registration-capacity-concurrency-ci.sh
       - name: Exercise overlapping Arena scheduler invocations
         run: bash scripts/arena-scheduler-concurrency-ci.sh
       - name: Verify future public tables receive restrictive session RLS
