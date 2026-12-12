@@ -284,11 +284,11 @@ FOR EACH ROW EXECUTE FUNCTION private.close_registration_when_full();
 CREATE OR REPLACE FUNCTION private.advance_arena_bracket(p_tournament_id uuid)
 RETURNS void
 LANGUAGE plpgsql
-AS $$
+AS $
 DECLARE
   fixture_count integer;
   all_confirmed boolean;
-BEGIN
+begin
   select count(*),coalesce(bool_and(status='confirmed'),false)
   into fixture_count, all_confirmed
   from public.matches
