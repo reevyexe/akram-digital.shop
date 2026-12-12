@@ -142,7 +142,7 @@ CREATE POLICY "club reservation trigger updates reservation flag"
 -- replay, the dedicated role already owns the function, so the migration
 -- executor must be able to SET ROLE to that owner before CREATE OR REPLACE.
 GRANT arena_club_reservation_trigger TO CURRENT_USER
-  WITH ADMIN TRUE, INHERIT FALSE, SET TRUE;
+  WITH INHERIT FALSE, SET TRUE;
 
 CREATE OR REPLACE FUNCTION public.sync_club_reservation()
 RETURNS trigger
@@ -256,11 +256,10 @@ $function_acl$;
 ALTER FUNCTION public.sync_club_reservation()
   OWNER TO arena_club_reservation_trigger;
 
--- The CREATEROLE creator's ADMIN OPTION grant is installed by the
--- bootstrap superuser and cannot be revoked by that creator. Keep that
--- trusted membership admin-only; remove SET so it cannot assume the
--- trigger-owner privileges.
-REVOKE SET OPTION FOR arena_club_reservation_trigger FROM CURRENT_USER;
+-- Remove only the temporary membership used for ownership transfer.
+-- PostgreSQL retains the bootstrap-superuser-granted, admin-only creator
+-- membership for a non-superuser CREATEROLE executor; it has no SET/INHERIT.
+REVOKE arena_club_reservation_trigger FROM CURRENT_USER;
 
 REVOKE CREATE ON SCHEMA public
   FROM arena_club_reservation_trigger;
