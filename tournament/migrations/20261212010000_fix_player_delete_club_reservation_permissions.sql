@@ -159,7 +159,7 @@ BEGIN
     ORDER BY c.id
   LOOP
     PERFORM pg_catalog.pg_advisory_xact_lock(
-      pg_catalog.hashtextextended(club_lock.id::text, 0::bigint)
+      pg_catalog.hashtextextended('club-reservation:' || club_lock.id::text, 0::bigint)
     );
   END LOOP;
 
