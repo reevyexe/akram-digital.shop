@@ -136,6 +136,8 @@ jobs:
           if re.search(r"(?im)^\s*supabase\s+(?:db\s+push|migration\s+repair)\b", powershell_source):
               raise SystemExit("Arena migration test script must never mutate remote migration state")
 
+          if powershell_source.count("finally {") < 3:
+              raise SystemExit("Arena migration runner must guarantee workspace cleanup even if stack shutdown or location restoration fails")
           workspace_setup = powershell_source.index("# Use a unique workspace for this run")
           workspace_try = powershell_source.index("try {", workspace_setup)
           workspace_create = powershell_source.index("New-Item -ItemType Directory -Path $testRoot", workspace_setup)
