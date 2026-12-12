@@ -284,7 +284,7 @@ FOR EACH ROW EXECUTE FUNCTION private.close_registration_when_full();
 CREATE OR REPLACE FUNCTION private.advance_arena_bracket(p_tournament_id uuid)
 RETURNS void
 LANGUAGE plpgsql
-AS $
+AS $arena_bracket$
 DECLARE
   fixture_count integer;
   all_confirmed boolean;
@@ -294,7 +294,7 @@ begin
   from public.matches
   where tournament_id = p_tournament_id;
 END;
-$$;
+$arena_bracket$;
 
 CREATE OR REPLACE FUNCTION private.process_arena_schedule()
 RETURNS void
