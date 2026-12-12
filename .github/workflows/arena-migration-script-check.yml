@@ -4,6 +4,14 @@ on:
   pull_request:
     paths:
       - "scripts/arena-migration-chain.test.sql"
+      - "scripts/test-arena-migrations.ps1"
+      - "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql"
+      - "tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql"
+      - "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql"
+      - "tournament/migrations/20261211001600_record_ai_evidence_consent.sql"
+      - "tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql"
+      - "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql"
+      - "tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql"
       - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - ".github/workflows/arena-migration-script-check.yml"
   push:
@@ -45,6 +53,41 @@ jobs:
               raise SystemExit(f"Expected 41 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
+
+          expected_migrations = [
+              "20261211000200_enforce_account_deletion_session_freshness.sql",
+              "20261211000300_wait_for_no_show_review_before_bracket.sql",
+              "20261211001000_add_ai_review_claim_lease.sql",
+              "20261211001600_record_ai_evidence_consent.sql",
+              "20261211001800_allow_cleanup_of_unlinked_match_evidence.sql",
+              "20261211034500_serialize_arena_scheduler_per_tournament.sql",
+              "20261211050000_schedule_tournaments_ten_days_after_registration.sql",
+              "20261212010000_fix_player_delete_club_reservation_permissions.sql",
+          ]
+          migration_dir = Path("tournament/migrations")
+          missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
+          if missing_migrations:
+              raise SystemExit("Arena migration chain is incomplete: " + ", ".join(missing_migrations))
+          if expected_migrations != sorted(expected_migrations):
+              raise SystemExit("Arena migration chain is not in strict filename order")
+
+          powershell_path = Path("scripts/test-arena-migrations.ps1")
+          powershell_source = powershell_path.read_text(encoding="utf-8")
+          required_script_contract = (
+              ".local/arena-schema-baseline.sql",
+              "StartsWith($repoRootFull",
+              "^(?<version>\\d{14})_",
+              "$expectedMigrationNames",
+              "supabase start",
+              "supabase db reset",
+              "supabase test db",
+              "supabase stop --no-backup",
+          )
+          missing_contract = [marker for marker in required_script_contract if marker not in powershell_source]
+          if missing_contract:
+              raise SystemExit("Arena migration runner contract is missing: " + ", ".join(missing_contract))
+          if re.search(r"(?im)^\\s*supabase\\s+(?:db\\s+push|migration\\s+repair)\\b", powershell_source):
+              raise SystemExit("Arena migration test script must never mutate remote migration state")
 
           migration_path = Path("tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql")
           migration = without_sql_comments(migration_path.read_text(encoding="utf-8"))
