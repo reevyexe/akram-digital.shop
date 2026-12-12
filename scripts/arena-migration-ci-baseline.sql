@@ -3,7 +3,6 @@
 -- credentials, secrets, or private schema snapshot. It models only the pre-chain
 -- contracts required by the eight migrations and their 41 pgTAP assertions.
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE SCHEMA IF NOT EXISTS auth;
 CREATE SCHEMA IF NOT EXISTS storage;
