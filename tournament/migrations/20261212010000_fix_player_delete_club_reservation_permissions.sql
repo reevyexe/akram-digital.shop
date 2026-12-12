@@ -34,6 +34,10 @@ BEGIN
     WHERE m.roleid = existing_role
        OR m.member = existing_role
   ) OR EXISTS (
+    -- Database ownership is broader than the trigger's required privileges.
+    SELECT 1 FROM pg_catalog.pg_database d
+    WHERE d.datdba = existing_role
+  ) OR EXISTS (
     SELECT 1 FROM pg_catalog.pg_class c
     WHERE c.relowner = existing_role
   ) OR EXISTS (
