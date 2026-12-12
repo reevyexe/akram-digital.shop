@@ -95,6 +95,7 @@ jobs:
               "pg_default_acl",
               "pg_parameter_acl",
               "pg_largeobject_metadata",
+              "arena_trigger_unrelated_policy",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
