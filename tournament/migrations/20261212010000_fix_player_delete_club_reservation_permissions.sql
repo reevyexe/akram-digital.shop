@@ -1,8 +1,56 @@
--- Account deletion invokes the players DELETE trigger while Supabase Auth uses
--- the supabase_auth_admin role. The trigger must update the reserved-club
--- indicator with its own narrowly scoped owner privileges; the previous
--- invoker-security function failed with SQLSTATE 42501 (permission denied
--- for table clubs), causing auth.admin.deleteUser() to return unexpected_failure.
+-- Keep the club-reservation trigger invoker-safe for ordinary callers,
+-- but give its SECURITY DEFINER execution a dedicated, non-login owner.
+-- The owner can read only the two player columns used by the calculation,
+-- and can read club IDs/update only the reservation flag. Explicit RLS
+-- policies constrain it to these trigger-only operations.
+
+DO $role$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_roles
+    WHERE rolname = 'arena_club_reservation_trigger'
+  ) THEN
+    CREATE ROLE arena_club_reservation_trigger
+      NOLOGIN NOINHERIT NOBYPASSRLS;
+  END IF;
+END;
+$role$;
+
+ALTER ROLE arena_club_reservation_trigger
+  NOLOGIN NOINHERIT NOBYPASSRLS;
+
+GRANT USAGE, CREATE ON SCHEMA public
+  TO arena_club_reservation_trigger;
+
+GRANT SELECT (club_id, status) ON public.players
+  TO arena_club_reservation_trigger;
+GRANT SELECT (id), UPDATE (is_reserved) ON public.clubs
+  TO arena_club_reservation_trigger;
+
+DROP POLICY IF EXISTS "club reservation trigger reads players"
+  ON public.players;
+CREATE POLICY "club reservation trigger reads players"
+  ON public.players
+  FOR SELECT
+  TO arena_club_reservation_trigger
+  USING (true);
+
+DROP POLICY IF EXISTS "club reservation trigger reads club ids"
+  ON public.clubs;
+CREATE POLICY "club reservation trigger reads club ids"
+  ON public.clubs
+  FOR SELECT
+  TO arena_club_reservation_trigger
+  USING (true);
+
+DROP POLICY IF EXISTS "club reservation trigger updates reservation flag"
+  ON public.clubs;
+CREATE POLICY "club reservation trigger updates reservation flag"
+  ON public.clubs
+  FOR UPDATE
+  TO arena_club_reservation_trigger
+  USING (true)
+  WITH CHECK (true);
 
 CREATE OR REPLACE FUNCTION public.sync_club_reservation()
 RETURNS trigger
@@ -53,5 +101,14 @@ BEGIN
 END;
 $function$;
 
+ALTER FUNCTION public.sync_club_reservation()
+  OWNER TO arena_club_reservation_trigger;
+
+REVOKE CREATE ON SCHEMA public
+  FROM arena_club_reservation_trigger;
+
+REVOKE ALL ON FUNCTION public.sync_club_reservation()
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
+
 COMMENT ON FUNCTION public.sync_club_reservation() IS
-  'Maintains club reservation state with a fixed search path and definer privileges so Auth-driven player deletion can safely update the club row.';
+  'Maintains club reservation state through a non-login, least-privilege definer role with column grants and role-scoped RLS policies.';
