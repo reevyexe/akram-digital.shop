@@ -386,7 +386,12 @@ jobs:
               WHERE m.member=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
                  OR (
                    m.roleid=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
-                   AND m.member <> (SELECT oid FROM pg_roles WHERE rolname='arena_migration_runner')
+                   AND (
+                     m.member <> (SELECT oid FROM pg_roles WHERE rolname='arena_migration_runner')
+                     OR NOT m.admin_option
+                     OR m.inherit_option
+                     OR m.set_option
+                   )
                  )
             ) THEN
               RAISE EXCEPTION 'Non-superuser migration replay left an unexpected trigger-owner membership';
