@@ -8,6 +8,12 @@
 - https://reevyexe.store/legal.html — Terms, privacy notice, and refund policy.
 - https://reevyexe.store/tournament/ — Reevyexe Arena community tournament landing page.
 - https://reevyexe.store/tournament/rules.html — Reevyexe Arena competition rules.
+- https://reevyexe.store/tournament/fixtures.html — Public fixtures, match schedules and published results.
+- https://reevyexe.store/tournament/community.html — Public player directory and comparison statistics.
+- https://reevyexe.store/tournament/hub.html — Public Arena community discussions and polls.
+- https://reevyexe.store/tournament/archive.html — Historical tournament fixtures and results.
+- https://reevyexe.store/tournament/stats.html — Public tournament standings and statistics.
+- https://reevyexe.store/tournament/official.html — Official Arena announcements and published polls.
 
 ## Store catalogue and availability
 
