@@ -14,13 +14,13 @@ This workflow tests Arena SQL migrations on an isolated Supabase stack running o
 
 1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 2. Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
-3. Open PowerShell in the repository root and initialize the existing `supabase/` folder:
+3. Open PowerShell in the repository root. This repository already includes `supabase/config.toml`; if that file exists, keep it and skip initialization. Only run `supabase init` if the file is missing:
 
    ```powershell
    supabase init
    ```
 
-   Keep the generated `supabase/config.toml`. It contains local service configuration, not production credentials.
+   The config contains local service settings, not production credentials. Do not overwrite an existing project config.
 
 4. Authenticate and link the CLI to the Arena project so the schema-only dump can be read:
 
