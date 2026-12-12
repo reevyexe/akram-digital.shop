@@ -59,6 +59,19 @@ export async function requireVerifiedUser(req: Request) {
   return data.user;
 }
 
+export async function hasRecentAuthSession(req: Request, userId: string, admin = createAdminClient(), maxAgeSeconds = 600): Promise<boolean> {
+  const token = getBearerToken(req);
+  const sessionId = token ? getSessionIdFromVerifiedToken(token) : null;
+  if (!sessionId) return false;
+  const { data, error } = await admin.rpc("is_recent_auth_session", {
+    p_session_id: sessionId,
+    p_user_id: userId,
+    p_max_age_seconds: maxAgeSeconds,
+  });
+  if (error) throw error;
+  return data === true;
+}
+
 export async function enforceRateLimit(userId: string, action: string, maxRequests: number, windowSeconds: number) {
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("consume_function_rate_limit", {
