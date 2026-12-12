@@ -477,6 +477,14 @@ jobs:
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE POLICY require_active_auth_session ON public.players AS RESTRICTIVE FOR ALL TO authenticated USING (true) WITH CHECK (true)"
+          if psql "$DATABASE_URL" -X --single-transaction -v ON_ERROR_STOP=1 -f tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql; then
+            echo "The session migration accepted a polluted same-named policy."
+            exit 1
+          else
+            echo "PASS: migration rejected a polluted active-session policy."
+          fi
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DROP POLICY require_active_auth_session ON public.players"
           migrations=(
             tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql
             tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql
@@ -520,7 +528,7 @@ jobs:
           SQL
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DROP TABLE public.arena_ci_future_table"
 
-      - name: Execute all 41 pgTAP assertions
+      - name: Execute all 42 pgTAP assertions
         run: |
           set -euo pipefail
           output_file="$(mktemp)"
@@ -540,4 +548,4 @@ jobs:
             echo "Expected 41 passing pgTAP assertions; observed $assertion_count."
             exit 1
           fi
-          echo "PASS: all 41 Arena pgTAP assertions executed and passed on the synthetic baseline."
+          echo "PASS: all 42 Arena pgTAP assertions executed and passed on the synthetic baseline."
