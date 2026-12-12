@@ -27,6 +27,15 @@ CREATE TABLE public.players (
 ALTER TABLE public.players ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clubs ENABLE ROW LEVEL SECURITY;
 
+-- Model the Auth -> player cascade and the restricted Auth deletion actor.
+CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY);
+ALTER TABLE public.players
+  ADD CONSTRAINT players_auth_user_fk
+  FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
+GRANT USAGE ON SCHEMA auth TO supabase_auth_admin;
+GRANT SELECT (id), DELETE ON auth.users TO supabase_auth_admin;
+
 -- Model a pre-existing function ACL: CREATE OR REPLACE must not preserve
 -- EXECUTE access granted to an unrelated custom role.
 CREATE ROLE arena_unexpected_executor NOLOGIN;
