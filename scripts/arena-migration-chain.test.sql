@@ -67,7 +67,7 @@ DELETE FROM auth.users
 WHERE id = '00000000-0000-4000-8000-000000000101';
 RESET ROLE;
 
-SELECT plan(39);
+SELECT plan(41);
 
 SELECT ok(
   EXISTS (
@@ -256,8 +256,37 @@ SELECT ok(
 );
 
 SELECT ok(
-  position('interval ''10 days''' in lower(pg_get_functiondef('private.close_registration_when_full()'::regprocedure))) > 0,
-  'full registration schedules the tournament ten days after closure'
+  position(
+    'coalesce(registration_closed_at,now())+interval''10days'''
+    in replace(lower(pg_get_functiondef('private.close_registration_when_full()'::regprocedure)), ' ', '')
+  ) > 0,
+  'full registration sets the scheduled start to ten days after the closure timestamp'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1
+    FROM pg_trigger t
+    JOIN pg_proc p ON p.oid=t.tgfoid
+    WHERE t.tgrelid='public.match_attendance'::regclass
+      AND t.tgname='lock_match_attendance_window'
+      AND p.proname='lock_match_attendance_window'
+      AND NOT t.tgisinternal
+  ),
+  'check-in inserts are serialized with fixture deadline processing'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1
+    FROM pg_trigger t
+    JOIN pg_proc p ON p.oid=t.tgfoid
+    WHERE t.tgrelid='public.match_reports'::regclass
+      AND t.tgname='lock_match_report_submission_window'
+      AND p.proname='lock_match_report_submission_window'
+      AND NOT t.tgisinternal
+  ),
+  'screenshot submissions are serialized with fixture deadline processing'
 );
 
 SELECT ok(
