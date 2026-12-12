@@ -333,48 +333,78 @@ BEGIN
 END;
 $$;
 
--- The pre-chain account-deletion behavior is represented with synthetic logic:
--- archive the departing identity, preserve fixture snapshots and surrender state,
--- then allow the Auth FK cascade to remove the player row.
+-- Preserve player identity and historical match attribution using the repository's
+-- actual pre-chain account-deletion trigger implementation.
 CREATE OR REPLACE FUNCTION private.archive_player_before_delete()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO ''
+SET search_path = ''
 AS $$
+DECLARE
+  team_name text;
+  system_admin uuid;
+  affected record;
 BEGIN
-  INSERT INTO public.archived_players
-    (id, tournament_id, group_id, display_name, status, created_at, archived_at, archive_reason)
-  VALUES
-    (OLD.id, OLD.tournament_id, OLD.group_id, OLD.display_name, OLD.status, OLD.created_at, statement_timestamp(), 'account_deleted')
-  ON CONFLICT (id) DO NOTHING;
+  SELECT c.name INTO team_name FROM public.clubs c WHERE c.id=OLD.club_id;
+  SELECT user_id INTO system_admin FROM public.tournament_admins WHERE role='owner' ORDER BY created_at LIMIT 1;
+
+  INSERT INTO public.archived_players(id,tournament_id,group_id,display_name,base_team_name,status,created_at,archive_reason)
+  VALUES(OLD.id,OLD.tournament_id,OLD.group_id,OLD.display_name,team_name,'withdrawn',OLD.created_at,'account_deleted')
+  ON CONFLICT(id) DO NOTHING;
+
+  UPDATE public.tournaments SET champion_player_id_archived=OLD.id WHERE champion_player_id=OLD.id;
 
   UPDATE public.matches
-  SET player_1_archived_id = OLD.id,
-      player_1_name_snapshot = OLD.display_name,
-      score_1 = 0,
-      score_2 = 3,
-      winner_player_id = player_2,
-      is_surrender = true,
-      no_show_resolution = 'player_1_surrender',
-      status = 'confirmed'
-  WHERE player_1 = OLD.id;
+  SET player_1_archived_id=CASE WHEN player_1=OLD.id THEN OLD.id ELSE player_1_archived_id END,
+      player_2_archived_id=CASE WHEN player_2=OLD.id THEN OLD.id ELSE player_2_archived_id END,
+      winner_player_id_archived=CASE WHEN winner_player_id=OLD.id THEN OLD.id ELSE winner_player_id_archived END,
+      player_1_name_snapshot=CASE WHEN player_1=OLD.id THEN OLD.display_name ELSE player_1_name_snapshot END,
+      player_2_name_snapshot=CASE WHEN player_2=OLD.id THEN OLD.display_name ELSE player_2_name_snapshot END,
+      player_1_base_team_snapshot=CASE WHEN player_1=OLD.id THEN team_name ELSE player_1_base_team_snapshot END,
+      player_2_base_team_snapshot=CASE WHEN player_2=OLD.id THEN team_name ELSE player_2_base_team_snapshot END
+  WHERE player_1=OLD.id OR player_2=OLD.id OR winner_player_id=OLD.id;
 
-  UPDATE public.matches
-  SET player_2_archived_id = OLD.id,
-      player_2_name_snapshot = OLD.display_name,
-      winner_player_id = NULL,
-      winner_player_id_archived = OLD.id,
-      score_1 = 0,
-      score_2 = 3,
-      status = 'confirmed'
-  WHERE player_2 = OLD.id;
-
+  -- Scheduled fixtures become a 3-0 surrender win for the remaining player.
+  FOR affected IN
+    SELECT m.id,m.player_1,m.player_2
+    FROM public.matches m
+    WHERE m.status='scheduled' AND (m.player_1=OLD.id OR m.player_2=OLD.id)
+  LOOP
+    IF affected.player_1=OLD.id AND affected.player_2 IS NOT NULL THEN
+      UPDATE public.matches SET score_1=0,score_2=3,status='confirmed',confirmed_at=now(),
+        winner_player_id=affected.player_2,is_surrender=true,no_show_resolution='player_1_surrender',
+        no_show_checked_at=now(),next_fixture_due_at=now()+interval '12 hours'
+      WHERE id=affected.id;
+      INSERT INTO public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+      VALUES(affected.player_2,'surrender_win','3–0 surrender win','Your opponent account was removed by an administrator. This fixture was recorded as a 3–0 surrender win.','/tournament/fixtures.html',affected.id);
+      IF system_admin IS NOT NULL THEN
+        INSERT INTO public.match_result_audit(match_id,admin_user_id,new_score_1,new_score_2,reason)
+        VALUES(affected.id,system_admin,0,3,'Automatic 3–0 surrender after administrator-approved account deletion.');
+      END IF;
+    ELSIF affected.player_2=OLD.id AND affected.player_1 IS NOT NULL THEN
+      UPDATE public.matches SET score_1=3,score_2=0,status='confirmed',confirmed_at=now(),
+        winner_player_id=affected.player_1,is_surrender=true,no_show_resolution='player_2_surrender',
+        no_show_checked_at=now(),next_fixture_due_at=now()+interval '12 hours'
+      WHERE id=affected.id;
+      INSERT INTO public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+      VALUES(affected.player_1,'surrender_win','3–0 surrender win','Your opponent account was removed by an administrator. This fixture was recorded as a 3–0 surrender win.','/tournament/fixtures.html',affected.id);
+      IF system_admin IS NOT NULL THEN
+        INSERT INTO public.match_result_audit(match_id,admin_user_id,new_score_1,new_score_2,reason)
+        VALUES(affected.id,system_admin,3,0,'Automatic 3–0 surrender after administrator-approved account deletion.');
+      END IF;
+    ELSE
+      UPDATE public.matches SET status='cancelled',no_show_resolution='both_absent',no_show_checked_at=now()
+      WHERE id=affected.id;
+      INSERT INTO public.admin_inbox(category,title,body,reference_id)
+      VALUES('inactivity','Deleted player left an unresolved fixture','A participant account was deleted and the other participant is unavailable. Review this fixture manually.',affected.id);
+    END IF;
+  END LOOP;
   RETURN OLD;
 END;
 $$;
 
-CREATE TRIGGER archive_player_before_delete
+CREATE TRIGGER players_archive_before_delete
 BEFORE DELETE ON public.players
 FOR EACH ROW EXECUTE FUNCTION private.archive_player_before_delete();
 
