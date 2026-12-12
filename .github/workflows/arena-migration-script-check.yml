@@ -5,6 +5,7 @@ on:
     paths:
       - "scripts/arena-migration-chain.test.sql"
       - "scripts/test-arena-migrations.ps1"
+      - ".github/workflows/club-reservation-trigger-integration.yml"
       - "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql"
       - "tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql"
       - "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql"
@@ -19,6 +20,7 @@ on:
     paths:
       - "scripts/arena-migration-chain.test.sql"
       - "scripts/test-arena-migrations.ps1"
+      - ".github/workflows/club-reservation-trigger-integration.yml"
       - "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql"
       - "tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql"
       - "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql"
@@ -78,6 +80,13 @@ jobs:
               raise SystemExit("Arena migration chain is incomplete: " + ", ".join(missing_migrations))
           if expected_migrations != sorted(expected_migrations):
               raise SystemExit("Arena migration chain is not in strict filename order")
+
+          integration_workflow = Path(".github/workflows/club-reservation-trigger-integration.yml").read_text(encoding="utf-8")
+          if integration_workflow.count("image: postgres:17.12") != 2:
+              raise SystemExit("Both PostgreSQL integration services must pin production-compatible PostgreSQL 17.12")
+          checkout_pin = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+          if integration_workflow.count(checkout_pin) != 2:
+              raise SystemExit("Both integration jobs must use the verified immutable actions/checkout v7.0.1 SHA")
 
           powershell_path = Path("scripts/test-arena-migrations.ps1")
           powershell_source = powershell_path.read_text(encoding="utf-8")
