@@ -556,7 +556,7 @@ jobs:
             exit 1
           fi
           assertion_count="$(grep -Ec '^ok [0-9]+ ' "$output_file" || true)"
-          if [ "$assertion_count" -ne 42 ]; then
+          if [ "$assertion_count" -ne 43 ]; then
             echo "Expected 43 passing pgTAP assertions; observed $assertion_count."
             exit 1
           fi
