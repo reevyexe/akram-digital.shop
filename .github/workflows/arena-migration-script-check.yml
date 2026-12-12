@@ -122,12 +122,22 @@ jobs:
               "supabase db reset",
               "supabase test db",
               "supabase stop --no-backup",
+              ".local/arena-migration-test-",
+              "$testWorkspaceId",
+              "Refusing to reuse an existing test workspace",
+              "$expectedWorkspaceName",
+              "Refusing to remove a workspace outside the generated .local test directory",
           )
           missing_contract = [marker for marker in required_script_contract if marker not in powershell_source]
           if missing_contract:
               raise SystemExit("Arena migration runner contract is missing: " + ", ".join(missing_contract))
           if re.search(r"(?im)^\s*supabase\s+(?:db\s+push|migration\s+repair)\b", powershell_source):
               raise SystemExit("Arena migration test script must never mutate remote migration state")
+
+          if 'Join-Path $repoRoot ".local/arena-migration-test"' in powershell_source:
+              raise SystemExit("Arena migration runner must not reuse the shared fixed test directory")
+          if "if (Test-Path -LiteralPath $testRoot) {\\n    Remove-Item" in powershell_source:
+              raise SystemExit("Arena migration runner must not delete a pre-existing workspace")
 
           baseline_path = Path("scripts/arena-migration-ci-baseline.sql")
           baseline_sql = without_sql_comments(baseline_path.read_text(encoding="utf-8"))
