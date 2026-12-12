@@ -128,6 +128,22 @@ BEGIN
           AND NOT (d.classid = 'pg_proc'::regclass AND d.objid = function_oid))
         OR d.deptype = 'i'
         OR (
+          d.deptype = 'r'
+          AND NOT (
+            d.classid = 'pg_policy'::regclass
+            AND d.objid IN (
+              SELECT p.oid
+              FROM pg_policy p
+              WHERE p.polname IN (
+                'club reservation trigger reads players',
+                'club reservation trigger reads club ids',
+                'club reservation trigger updates reservation flag'
+              )
+                AND p.polrelid IN ('public.players'::regclass, 'public.clubs'::regclass)
+            )
+          )
+        )
+        OR (
           d.deptype = 'a'
           AND NOT (
             (d.classid = 'pg_namespace'::regclass
