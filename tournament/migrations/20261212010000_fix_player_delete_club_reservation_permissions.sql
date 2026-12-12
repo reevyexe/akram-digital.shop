@@ -4,19 +4,40 @@
 -- policies constrain it to these trigger-only operations.
 
 DO $role$
+DECLARE
+  existing_role oid;
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_roles
-    WHERE rolname = 'arena_club_reservation_trigger'
-  ) THEN
+  SELECT oid INTO existing_role
+  FROM pg_catalog.pg_roles
+  WHERE rolname = 'arena_club_reservation_trigger';
+
+  IF existing_role IS NULL THEN
     CREATE ROLE arena_club_reservation_trigger
-      NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOLOGIN NOINHERIT NOBYPASSRLS;
+      NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION
+      NOLOGIN NOINHERIT NOBYPASSRLS;
+  ELSIF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_roles r
+    WHERE r.oid = existing_role
+      AND (
+        r.rolsuper
+        OR r.rolcreaterole
+        OR r.rolcreatedb
+        OR r.rolreplication
+        OR r.rolcanlogin
+        OR r.rolinherit
+        OR r.rolbypassrls
+      )
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_auth_members m
+    WHERE m.roleid = existing_role
+       OR m.member = existing_role
+  ) THEN
+    RAISE EXCEPTION 'Existing arena_club_reservation_trigger role is not least-privilege.';
   END IF;
 END;
 $role$;
-
-ALTER ROLE arena_club_reservation_trigger
-  NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOLOGIN NOINHERIT NOBYPASSRLS;
 
 GRANT USAGE, CREATE ON SCHEMA public
   TO arena_club_reservation_trigger;
