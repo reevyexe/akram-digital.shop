@@ -367,6 +367,41 @@ SELECT ok(
              )
            )
       )
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM pg_shdepend d
+    WHERE d.refclassid = 'pg_authid'::regclass
+      AND d.refobjid = (SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
+      AND (
+        (d.deptype = 'o'
+          AND NOT (d.classid = 'pg_proc'::regclass AND d.objid = 'public.sync_club_reservation()'::regprocedure))
+        OR d.deptype = 'i'
+        OR (
+          d.deptype = 'a'
+          AND NOT (
+            (d.classid = 'pg_namespace'::regclass
+              AND d.objid = 'public'::regnamespace AND d.objsubid = 0)
+            OR (d.classid = 'pg_class'::regclass
+              AND d.objid = 'public.players'::regclass
+              AND d.objsubid IN (
+                SELECT attnum FROM pg_attribute
+                WHERE attrelid='public.players'::regclass
+                  AND attname IN ('club_id','status') AND NOT attisdropped
+              ))
+            OR (d.classid = 'pg_class'::regclass
+              AND d.objid = 'public.clubs'::regclass
+              AND d.objsubid IN (
+                SELECT attnum FROM pg_attribute
+                WHERE attrelid='public.clubs'::regclass
+                  AND attname IN ('id','is_reserved') AND NOT attisdropped
+              ))
+            OR (d.classid = 'pg_proc'::regclass
+              AND d.objid = 'public.sync_club_reservation()'::regprocedure
+              AND d.objsubid = 0)
+          )
+        )
+      )
   ),
   'club reservation trigger uses a non-login, non-bypass, non-inheriting owner with no client execute grant'
 );
