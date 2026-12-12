@@ -176,7 +176,9 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT lo_unlink($large_object_oid)"
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE FOREIGN DATA WRAPPER arena_trigger_test_fdw"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT USAGE ON FOREIGN DATA WRAPPER arena_trigger_test_fdw TO arena_club_reservation_trigger"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER FOREIGN DATA WRAPPER arena_trigger_test_fdw OWNER TO arena_club_reservation_trigger"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE USAGE ON FOREIGN DATA WRAPPER arena_trigger_test_fdw FROM arena_club_reservation_trigger"
           expect_guard_rejection "migration rejected unrelated foreign-data-wrapper ownership."
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP FOREIGN DATA WRAPPER arena_trigger_test_fdw"
 
