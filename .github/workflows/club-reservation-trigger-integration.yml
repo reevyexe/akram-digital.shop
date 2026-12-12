@@ -67,6 +67,38 @@ jobs:
           fi
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE SELECT ON public.players FROM arena_club_reservation_trigger"
+
+          # Membership in another role must be rejected in either direction.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE arena_membership_source NOLOGIN"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT arena_membership_source TO arena_club_reservation_trigger"
+          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql; then
+            echo "Migration accepted a trigger owner that is a member of another role."
+            exit 1
+          else
+            echo "PASS: migration rejected outbound role membership."
+          fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE arena_membership_source FROM arena_club_reservation_trigger"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT arena_club_reservation_trigger TO arena_membership_source"
+          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql; then
+            echo "Migration accepted a trigger owner with another role as a member."
+            exit 1
+          else
+            echo "PASS: migration rejected inbound role membership."
+          fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE arena_club_reservation_trigger FROM arena_membership_source"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP ROLE arena_membership_source"
+
+          # Ownership of any unrelated schema must also be rejected.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE SCHEMA arena_trigger_owned_schema AUTHORIZATION arena_club_reservation_trigger"
+          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql; then
+            echo "Migration accepted an unrelated schema owned by the trigger role."
+            exit 1
+          else
+            echo "PASS: migration rejected unrelated schema ownership."
+          fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA arena_trigger_owned_schema"
+
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
 
