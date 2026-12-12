@@ -127,8 +127,14 @@ COMMENT ON FUNCTION public.sync_club_reservation() IS
 REVOKE ALL ON FUNCTION public.sync_club_reservation()
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 
+-- The migration executor must be able to SET ROLE to transfer ownership.
+-- Remove the temporary membership immediately after the transfer.
+GRANT arena_club_reservation_trigger TO CURRENT_USER;
+
 ALTER FUNCTION public.sync_club_reservation()
   OWNER TO arena_club_reservation_trigger;
+
+REVOKE arena_club_reservation_trigger FROM CURRENT_USER;
 
 
 
