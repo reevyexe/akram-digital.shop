@@ -124,13 +124,14 @@ $function$;
 COMMENT ON FUNCTION public.sync_club_reservation() IS
   'Maintains club reservation state through a non-login, least-privilege definer role with column grants and role-scoped RLS policies.';
 
+REVOKE ALL ON FUNCTION public.sync_club_reservation()
+  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 
 ALTER FUNCTION public.sync_club_reservation()
   OWNER TO arena_club_reservation_trigger;
 
+
+
 REVOKE CREATE ON SCHEMA public
   FROM arena_club_reservation_trigger;
-
-REVOKE ALL ON FUNCTION public.sync_club_reservation()
-  FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 
