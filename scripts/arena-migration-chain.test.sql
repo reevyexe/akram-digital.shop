@@ -1,7 +1,51 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(28);
+-- Exercise the exact Auth cascade that previously failed. All fixtures are
+-- synthetic and the surrounding test transaction rolls them back.
+INSERT INTO auth.users (id, email)
+VALUES (
+  '00000000-0000-4000-8000-000000000101',
+  'arena-delete-trigger-test@example.invalid'
+);
+
+INSERT INTO public.tournaments (id, name, status, max_players)
+VALUES (
+  '00000000-0000-4000-8000-000000000102',
+  'Arena deletion trigger test',
+  'registration_open',
+  16
+);
+
+INSERT INTO public.clubs (id, name, region, country, sort_order)
+SELECT
+  '00000000-0000-4000-8000-000000000103',
+  'Arena deletion trigger test club',
+  'Test region',
+  'Test country',
+  COALESCE(MAX(sort_order), 0) + 1000
+FROM public.clubs;
+
+INSERT INTO public.players (
+  id, tournament_id, email, email_verified, display_name, club_id, status
+)
+VALUES (
+  '00000000-0000-4000-8000-000000000101',
+  '00000000-0000-4000-8000-000000000102',
+  'arena-delete-trigger-test@example.invalid',
+  true,
+  'Arena Deletion Trigger Test Player',
+  '00000000-0000-4000-8000-000000000103',
+  'registered'
+);
+
+-- Supabase Auth performs the cascading user deletion under this role.
+SET LOCAL ROLE supabase_auth_admin;
+DELETE FROM auth.users
+WHERE id = '00000000-0000-4000-8000-000000000101';
+RESET ROLE;
+
+SELECT plan(32);
 
 SELECT ok(
   EXISTS (
@@ -225,6 +269,41 @@ SELECT ok(
       AND NOT t.tgisinternal
   ),
   'player deletion/update still invokes the club reservation trigger'
+);
+
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM auth.users
+    WHERE id = '00000000-0000-4000-8000-000000000101'
+  ),
+  'Auth user deletion completes under supabase_auth_admin'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM public.players
+    WHERE id = '00000000-0000-4000-8000-000000000101'
+  ),
+  'player row cascades out with the Auth user'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.archived_players
+    WHERE id = '00000000-0000-4000-8000-000000000101'
+      AND archive_reason = 'account_deleted'
+  ),
+  'deleted player identity remains in the archive'
+);
+
+SELECT ok(
+  (
+    SELECT is_reserved = false
+    FROM public.clubs
+    WHERE id = '00000000-0000-4000-8000-000000000103'
+  ),
+  'club reservation is released after the Auth cascade'
 );
 
 SELECT * FROM finish();
