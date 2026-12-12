@@ -53,6 +53,18 @@ jobs:
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/club-reservation-trigger-ci-setup.sql
+
+          # A pre-existing role with broad table access must be rejected.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE arena_club_reservation_trigger NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOLOGIN NOINHERIT NOBYPASSRLS"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT SELECT ON public.players TO arena_club_reservation_trigger"
+          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql; then
+            echo "Migration accepted a polluted pre-existing trigger-owner role."
+            exit 1
+          else
+            echo "PASS: migration rejected a pre-existing role with broad table privileges."
+          fi
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE SELECT ON public.players FROM arena_club_reservation_trigger"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
 
