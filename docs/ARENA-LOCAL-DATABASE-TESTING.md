@@ -60,7 +60,7 @@ git switch --track origin/test-arena-migrations-integrated
 )
 ```
 
-For an individual migration, pass its path with `-SkipSmokeTests`; this explicitly performs SQL replay only and does not run the 24-check suite:
+For an individual migration, pass its path with `-SkipSmokeTests`; this explicitly performs SQL replay only and does not run the 28-check suite:
 
 ```powershell
 .\\scripts\\test-arena-migrations.ps1 -Migration "tournament/migrations/<migration-file>.sql" -SkipSmokeTests
