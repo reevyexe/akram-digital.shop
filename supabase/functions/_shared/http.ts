@@ -49,12 +49,41 @@ export function createAdminClient() {
   });
 }
 
+function getSessionIdFromVerifiedToken(token: string): string | null {
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const encodedPayload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const paddedPayload = encodedPayload.padEnd(Math.ceil(encodedPayload.length / 4) * 4, "=");
+    const claims = JSON.parse(atob(paddedPayload));
+    const sessionId = typeof claims.session_id === "string" ? claims.session_id : "";
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)
+      ? sessionId
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function requireVerifiedUser(req: Request) {
   const token = getBearerToken(req);
   if (!token) throw new Error("Authentication required.");
   const client = createUserClient(token);
   const { data, error } = await client.auth.getUser(token);
   if (error || !data.user) throw new Error("Invalid or expired session.");
+
+  // Auth.getUser validates the JWT and resolves the authoritative account.
+  // Also require its exact session row to exist: a revoked refresh-token session
+  // can otherwise leave an already-issued access JWT usable until expiry.
+  const sessionId = getSessionIdFromVerifiedToken(token);
+  if (!sessionId) throw new Error("Invalid or expired session.");
+  const admin = createAdminClient();
+  const { data: activeSession, error: sessionError } = await admin.rpc("is_active_auth_session", {
+    p_session_id: sessionId,
+    p_user_id: data.user.id,
+  });
+  if (sessionError || activeSession !== true) throw new Error("Invalid or expired session.");
+
   if (!data.user.email_confirmed_at) throw new Error("Verify your email before continuing.");
   return data.user;
 }
