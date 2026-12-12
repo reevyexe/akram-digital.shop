@@ -253,8 +253,23 @@ SELECT ok(
 
 
 SELECT ok(
-  (SELECT p.prosecdef FROM pg_proc p WHERE p.oid = 'public.sync_club_reservation()'::regprocedure),
-  'club reservation trigger runs with definer privileges'
+  (
+    SELECT p.prosecdef
+      AND pg_get_userbyid(p.proowner) = 'arena_club_reservation_trigger'
+      AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+      AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
+    FROM pg_proc p
+    WHERE p.oid = 'public.sync_club_reservation()'::regprocedure
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_roles
+    WHERE rolname = 'arena_club_reservation_trigger'
+      AND NOT rolcanlogin
+      AND NOT rolbypassrls
+      AND NOT rolinherit
+  ),
+  'club reservation trigger uses a non-login, non-bypass, non-inheriting owner with no client execute grant'
 );
 
 SELECT ok(
@@ -264,22 +279,33 @@ SELECT ok(
       AND position('public.players' in lower(pg_get_functiondef(p.oid))) > 0
     FROM pg_proc p
     WHERE p.oid = 'public.sync_club_reservation()'::regprocedure
-  ),
+  )
+  AND NOT has_schema_privilege('arena_club_reservation_trigger', 'public', 'CREATE'),
   'club reservation trigger uses an empty search_path and qualified table names'
 );
 
 SELECT ok(
-  has_table_privilege(
-    (SELECT pg_get_userbyid(p.proowner) FROM pg_proc p WHERE p.oid = 'public.sync_club_reservation()'::regprocedure),
-    'public.clubs',
-    'UPDATE'
+  has_column_privilege('arena_club_reservation_trigger', 'public.players', 'club_id', 'SELECT')
+  AND has_column_privilege('arena_club_reservation_trigger', 'public.players', 'status', 'SELECT')
+  AND NOT has_table_privilege('arena_club_reservation_trigger', 'public.players', 'SELECT')
+  AND has_column_privilege('arena_club_reservation_trigger', 'public.clubs', 'id', 'SELECT')
+  AND has_column_privilege('arena_club_reservation_trigger', 'public.clubs', 'is_reserved', 'UPDATE')
+  AND NOT has_table_privilege('arena_club_reservation_trigger', 'public.clubs', 'UPDATE')
+  AND EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'players'
+      AND policyname = 'club reservation trigger reads players'
+      AND roles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')]::oid[]
   )
-  AND has_table_privilege(
-    (SELECT pg_get_userbyid(p.proowner) FROM pg_proc p WHERE p.oid = 'public.sync_club_reservation()'::regprocedure),
-    'public.players',
-    'SELECT'
+  AND EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'clubs'
+      AND policyname = 'club reservation trigger updates reservation flag'
+      AND roles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')]::oid[]
   ),
-  'trigger owner can read players and update club reservation state'
+  'trigger owner has only the required column grants and role-scoped RLS policies'
 );
 
 SELECT ok(
