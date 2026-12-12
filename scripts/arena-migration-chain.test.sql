@@ -192,8 +192,14 @@ SELECT ok(
 );
 
 SELECT ok(
-  (SELECT p.proconfig @> ARRAY['search_path=""'] FROM pg_proc p WHERE p.oid = 'public.sync_club_reservation()'::regprocedure),
-  'club reservation trigger uses an empty search_path'
+  (
+    SELECT p.proconfig @> ARRAY['search_path=""']
+      AND position('public.clubs' in lower(pg_get_functiondef(p.oid))) > 0
+      AND position('public.players' in lower(pg_get_functiondef(p.oid))) > 0
+    FROM pg_proc p
+    WHERE p.oid = 'public.sync_club_reservation()'::regprocedure
+  ),
+  'club reservation trigger uses an empty search_path and qualified table names'
 );
 
 SELECT ok(
