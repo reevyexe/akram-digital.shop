@@ -93,6 +93,7 @@ CREATE TABLE public.clubs (
   is_reserved boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE public.clubs ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE public.groups (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -257,7 +258,10 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  RETURN COALESCE(NEW, OLD);
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
 END;
 $$;
 
