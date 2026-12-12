@@ -76,7 +76,7 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
 
-  IF v_tournament_status <> 'registration_open' OR v_capacity IS NULL OR v_capacity < 1 THEN
+  IF v_tournament_status IS DISTINCT FROM 'registration_open' OR v_capacity IS NULL OR v_capacity < 1 THEN
     RAISE EXCEPTION 'The tournament is full or registration is closed.'
       USING ERRCODE = '23514';
   END IF;
