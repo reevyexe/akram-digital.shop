@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(42);
+SELECT plan(43);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -631,6 +631,23 @@ SELECT ok(
       AND status = 'confirmed'
   ),
   'confirmed match score and archived winner survive deletion of the remaining player'
+);
+
+SELECT ok(
+  has_function_privilege('service_role', 'public.register_arena_player_atomic(uuid,uuid,text,text,uuid,text,text)', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'public.register_arena_player_atomic(uuid,uuid,text,text,uuid,text,text)', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'public.register_arena_player_atomic(uuid,uuid,text,text,uuid,text,text)', 'EXECUTE')
+  AND NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc p
+    CROSS JOIN LATERAL pg_catalog.aclexplode(
+      coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))
+    ) a
+    WHERE p.oid = to_regprocedure('public.register_arena_player_atomic(uuid,uuid,text,text,uuid,text,text)')
+      AND a.grantee = 0
+      AND a.privilege_type = 'EXECUTE'
+  ),
+  'atomic registration RPC is executable by service_role but not by client roles or PUBLIC'
 );
 
 SELECT * FROM finish();
