@@ -310,7 +310,19 @@ jobs:
             SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger'
           )
           SELECT
-            EXISTS (SELECT 1 FROM pg_auth_members m, r WHERE m.roleid=r.oid OR m.member=r.oid) AS has_memberships,
+            EXISTS (
+              SELECT 1 FROM pg_auth_members m, r
+              WHERE m.member=r.oid
+                 OR (
+                   m.roleid=r.oid
+                   AND (
+                     m.member <> (SELECT oid FROM pg_roles WHERE rolname=current_user)
+                     OR NOT m.admin_option
+                     OR m.inherit_option
+                     OR m.set_option
+                   )
+                 )
+            ) AS has_untrusted_memberships,
             EXISTS (SELECT 1 FROM pg_database d, r WHERE d.datdba=r.oid) AS owns_database,
             EXISTS (SELECT 1 FROM pg_class c, r WHERE c.relowner=r.oid) AS owns_relation,
             EXISTS (SELECT 1 FROM pg_proc p, r WHERE p.proowner=r.oid AND p.oid IS DISTINCT FROM to_regprocedure('public.sync_club_reservation()')) AS owns_other_function,
@@ -336,7 +348,7 @@ jobs:
             EXISTS (SELECT 1 FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) x, r WHERE x.grantee=r.oid AND NOT (n.nspname='public' AND x.privilege_type='USAGE')) AS has_unexpected_schema_acl,
             EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) x, r WHERE x.grantee=r.oid AND NOT (p.oid=to_regprocedure('public.sync_club_reservation()') AND x.privilege_type='EXECUTE')) AS has_unexpected_function_acl
           ;
-          SELECT m.roleid::regrole AS granted_role, m.member::regrole AS member_role, m.admin_option, m.inherit_option, m.set_option
+          SELECT m.roleid::regrole AS granted_role, m.member::regrole AS member_role, m.grantor::regrole AS grantor_role, m.admin_option, m.inherit_option, m.set_option
           FROM pg_auth_members m
           WHERE m.roleid=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
              OR m.member=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger');
@@ -358,6 +370,26 @@ jobs:
                 AND pg_get_userbyid(proowner)='arena_club_reservation_trigger'
             ) THEN
               RAISE EXCEPTION 'Non-superuser migration replay left the trigger function with an incorrect owner or security mode';
+            END IF;
+
+            IF NOT EXISTS (
+              SELECT 1
+              FROM pg_auth_members m
+              WHERE m.roleid=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
+                AND m.member=(SELECT oid FROM pg_roles WHERE rolname='arena_migration_runner')
+                AND m.admin_option
+                AND NOT m.inherit_option
+                AND NOT m.set_option
+            ) OR EXISTS (
+              SELECT 1
+              FROM pg_auth_members m
+              WHERE m.member=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
+                 OR (
+                   m.roleid=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
+                   AND m.member <> (SELECT oid FROM pg_roles WHERE rolname='arena_migration_runner')
+                 )
+            ) THEN
+              RAISE EXCEPTION 'Non-superuser migration replay left an unexpected trigger-owner membership';
             END IF;
           END;
           $verify$;
