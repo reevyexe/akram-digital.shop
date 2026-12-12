@@ -326,9 +326,9 @@ SELECT diag(
   )::text
 )
 FROM pg_proc p
-CROSS JOIN pg_roles r
-WHERE p.oid = 'public.sync_club_reservation()'::regprocedure
-  AND r.rolname = 'arena_club_reservation_trigger';
+LEFT JOIN pg_roles r
+  ON r.rolname = 'arena_club_reservation_trigger'
+WHERE p.oid = 'public.sync_club_reservation()'::regprocedure;
 
 
 SELECT ok(
