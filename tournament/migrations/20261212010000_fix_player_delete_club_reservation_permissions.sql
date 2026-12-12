@@ -33,6 +33,57 @@ BEGIN
     FROM pg_catalog.pg_auth_members m
     WHERE m.roleid = existing_role
        OR m.member = existing_role
+  ) OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class c
+    WHERE c.relowner = existing_role
+  ) OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc p
+    WHERE p.proowner = existing_role
+      AND p.oid IS DISTINCT FROM to_regprocedure('public.sync_club_reservation()')
+  ) OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_namespace n
+    WHERE n.nspowner = existing_role
+  ) OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_type t
+    WHERE t.typowner = existing_role
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_class c
+    CROSS JOIN LATERAL aclexplode(c.relacl) acl
+    WHERE acl.grantee = existing_role
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    CROSS JOIN LATERAL aclexplode(a.attacl) acl
+    WHERE acl.grantee = existing_role
+      AND NOT (
+        n.nspname = 'public'
+        AND (
+          (c.relname = 'players' AND a.attname IN ('club_id', 'status')
+            AND acl.privilege_type = 'SELECT')
+          OR (c.relname = 'clubs' AND a.attname = 'id'
+            AND acl.privilege_type = 'SELECT')
+          OR (c.relname = 'clubs' AND a.attname = 'is_reserved'
+            AND acl.privilege_type = 'UPDATE')
+        )
+      )
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_namespace n
+    CROSS JOIN LATERAL aclexplode(n.nspacl) acl
+    WHERE acl.grantee = existing_role
+      AND NOT (n.nspname = 'public' AND acl.privilege_type = 'USAGE')
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc p
+    CROSS JOIN LATERAL aclexplode(p.proacl) acl
+    WHERE acl.grantee = existing_role
+      AND NOT (
+        p.oid = to_regprocedure('public.sync_club_reservation()')
+        AND acl.privilege_type = 'EXECUTE'
+      )
   ) THEN
     RAISE EXCEPTION 'Existing arena_club_reservation_trigger role is not least-privilege.';
   END IF;
