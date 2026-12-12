@@ -78,43 +78,65 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
 AS $function$
+DECLARE
+  old_club_id public.clubs.id%TYPE;
+  new_club_id public.clubs.id%TYPE;
 BEGIN
+  IF TG_OP IN ('DELETE', 'UPDATE') THEN
+    old_club_id := OLD.club_id;
+  END IF;
+
+  IF TG_OP IN ('INSERT', 'UPDATE') THEN
+    new_club_id := NEW.club_id;
+  END IF;
+
+  -- Serialize recalculations for every affected club before reading players.
+  -- A separate lock statement is important: after waiting, the following
+  -- UPDATE gets a fresh READ COMMITTED snapshot and sees the committed player
+  -- changes that were waiting on this same club row.
+  -- Lock both clubs in a stable order when a player changes clubs.
+  PERFORM c.id
+  FROM public.clubs AS c
+  WHERE c.id IN (old_club_id, new_club_id)
+  ORDER BY c.id
+  FOR UPDATE;
+
   IF TG_OP = 'DELETE' THEN
-    IF OLD.club_id IS NOT NULL THEN
+    IF old_club_id IS NOT NULL THEN
       UPDATE public.clubs AS c
       SET is_reserved = EXISTS (
         SELECT 1
         FROM public.players AS p
-        WHERE p.club_id = OLD.club_id
+        WHERE p.club_id = old_club_id
           AND p.status IN ('registered', 'active')
       )
-      WHERE c.id = OLD.club_id;
+      WHERE c.id = old_club_id;
     END IF;
     RETURN OLD;
   END IF;
 
   IF TG_OP = 'UPDATE'
-     AND OLD.club_id IS NOT NULL
-     AND OLD.club_id IS DISTINCT FROM NEW.club_id THEN
+     AND old_club_id IS NOT NULL
+     AND old_club_id IS DISTINCT FROM new_club_id THEN
     UPDATE public.clubs AS c
     SET is_reserved = EXISTS (
       SELECT 1
       FROM public.players AS p
-      WHERE p.club_id = OLD.club_id
+      WHERE p.club_id = old_club_id
         AND p.status IN ('registered', 'active')
     )
-    WHERE c.id = OLD.club_id;
+    WHERE c.id = old_club_id;
   END IF;
 
-  IF NEW.club_id IS NOT NULL THEN
+  IF new_club_id IS NOT NULL THEN
     UPDATE public.clubs AS c
     SET is_reserved = EXISTS (
       SELECT 1
       FROM public.players AS p
-      WHERE p.club_id = NEW.club_id
+      WHERE p.club_id = new_club_id
         AND p.status IN ('registered', 'active')
     )
-    WHERE c.id = NEW.club_id;
+    WHERE c.id = new_club_id;
   END IF;
 
   RETURN NEW;
@@ -122,7 +144,7 @@ END;
 $function$;
 
 COMMENT ON FUNCTION public.sync_club_reservation() IS
-  'Maintains club reservation state through a non-login, least-privilege definer role with column grants and role-scoped RLS policies.';
+  'Maintains club reservation state through a non-login, least-privilege definer role with column grants, role-scoped RLS policies, and serialized per-club recalculation.';
 
 REVOKE ALL ON FUNCTION public.sync_club_reservation()
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
@@ -136,8 +158,5 @@ ALTER FUNCTION public.sync_club_reservation()
 
 REVOKE arena_club_reservation_trigger FROM CURRENT_USER;
 
-
-
 REVOKE CREATE ON SCHEMA public
   FROM arena_club_reservation_trigger;
-
