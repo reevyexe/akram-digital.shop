@@ -117,6 +117,7 @@ begin
     where t.status in ('registration_closed','in_progress')
       and t.scheduled_start_at is not null
       and t.scheduled_start_at <= now()
+    order by t.id
   loop
     -- Serialize every scheduler run against the owner-only manual publish RPC.
     -- Without this lock, overlapping runs can SKIP LOCKED onto different fixtures
