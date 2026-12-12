@@ -69,7 +69,7 @@ jobs:
               echo "FAIL: migration unexpectedly accepted $label"
               exit 1
             fi
-            if [ "$status" -ne 3 ] || ! grep -Fq "Existing arena_club_reservation_trigger role is not least-privilege." "$log_file"; then
+            if [ "$status" -ne 3 ] || ! grep -Fq "Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or direct ACLs." "$log_file"; then
               cat "$log_file"
               rm -f "$log_file"
               echo "FAIL: $label failed for an unexpected SQL error (psql exit $status)"
@@ -317,7 +317,6 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/club-reservation-trigger-ci-setup.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE arena_migration_runner CREATEROLE NOLOGIN NOINHERIT NOBYPASSRLS;
-          GRANT arena_migration_runner TO postgres;
           ALTER SCHEMA public OWNER TO arena_migration_runner;
           ALTER TABLE public.players OWNER TO arena_migration_runner;
           ALTER TABLE public.clubs OWNER TO arena_migration_runner;
@@ -329,6 +328,7 @@ jobs:
           DO $executor_check$
           BEGIN
             IF current_user <> 'arena_migration_runner'
+               OR session_user <> current_user
                OR (SELECT rolsuper FROM pg_roles WHERE rolname=current_user)
                OR NOT (SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user) THEN
               RAISE EXCEPTION 'Migration executor fixture is not a non-superuser CREATEROLE role';
