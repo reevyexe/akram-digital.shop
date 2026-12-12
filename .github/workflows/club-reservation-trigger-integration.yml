@@ -193,6 +193,60 @@ jobs:
 
           echo "PASS: concurrent deletes leave the club reservation released."
  
+      - name: Verify concurrent inserts do not deadlock on club foreign keys
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE FUNCTION public.delay_concurrent_player_insert()
+          RETURNS trigger
+          LANGUAGE plpgsql
+          AS $function$
+          BEGIN
+            PERFORM pg_sleep(2);
+            RETURN NEW;
+          END;
+          $function$;
+
+          -- Internal RI_ConstraintTrigger_* triggers sort before lowercase
+          -- user triggers, so both FK KEY SHARE locks exist during this pause.
+          CREATE TRIGGER aaa_delay_concurrent_player_insert
+          AFTER INSERT ON public.players
+          FOR EACH ROW
+          EXECUTE FUNCTION public.delay_concurrent_player_insert();
+
+          INSERT INTO public.clubs (id)
+          VALUES ('00000000-0000-4000-8000-000000003101');
+          INSERT INTO auth.users (id)
+          VALUES
+            ('00000000-0000-4000-8000-000000004101'),
+            ('00000000-0000-4000-8000-000000004102');
+          SQL
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.players (id, club_id, status) VALUES ('00000000-0000-4000-8000-000000004101', '00000000-0000-4000-8000-000000003101', 'registered')" &
+          first_pid=$!
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.players (id, club_id, status) VALUES ('00000000-0000-4000-8000-000000004102', '00000000-0000-4000-8000-000000003101', 'active')" &
+          second_pid=$!
+
+          wait "$first_pid"
+          wait "$second_pid"
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DROP TRIGGER aaa_delay_concurrent_player_insert ON public.players;
+          DROP FUNCTION public.delay_concurrent_player_insert();
+          DO $assert$
+          BEGIN
+            IF NOT (SELECT is_reserved FROM public.clubs
+                    WHERE id='00000000-0000-4000-8000-000000003101') THEN
+              RAISE EXCEPTION 'Concurrent inserts did not leave the club reserved';
+            END IF;
+          END;
+          $assert$;
+          SQL
+
+          echo "PASS: concurrent FK-backed inserts complete without deadlock and reserve the club."
+
   migration-runner-replay:
     runs-on: ubuntu-latest
     services:
@@ -248,59 +302,18 @@ jobs:
           RESET ROLE;
           SQL
 
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT CASE WHEN (SELECT prosecdef AND pg_get_userbyid(proowner)='arena_club_reservation_trigger' FROM pg_proc WHERE oid='public.sync_club_reservation()'::regprocedure) THEN 'PASS: non-superuser migration executor applied and replayed the migration' ELSE pg_catalog.raise_exception('trigger owner verification failed') END"
-
-      - name: Verify concurrent inserts do not deadlock on club foreign keys
-        shell: bash
-        run: |
-          set -euo pipefail
-
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE FUNCTION public.delay_concurrent_player_insert()
-          RETURNS trigger
-          LANGUAGE plpgsql
-          AS $function$
+          DO $verify$
           BEGIN
-            PERFORM pg_sleep(2);
-            RETURN NEW;
-          END;
-          $function$;
-
-          -- Internal RI_ConstraintTrigger_* triggers sort before lowercase
-          -- user triggers, so both FK KEY SHARE locks exist during this pause.
-          CREATE TRIGGER aaa_delay_concurrent_player_insert
-          AFTER INSERT ON public.players
-          FOR EACH ROW
-          EXECUTE FUNCTION public.delay_concurrent_player_insert();
-
-          INSERT INTO public.clubs (id)
-          VALUES ('00000000-0000-4000-8000-000000003101');
-          INSERT INTO auth.users (id)
-          VALUES
-            ('00000000-0000-4000-8000-000000004101'),
-            ('00000000-0000-4000-8000-000000004102');
-          SQL
-
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.players (id, club_id, status) VALUES ('00000000-0000-4000-8000-000000004101', '00000000-0000-4000-8000-000000003101', 'registered')" &
-          first_pid=$!
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO public.players (id, club_id, status) VALUES ('00000000-0000-4000-8000-000000004102', '00000000-0000-4000-8000-000000003101', 'active')" &
-          second_pid=$!
-
-          wait "$first_pid"
-          wait "$second_pid"
-
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          DROP TRIGGER aaa_delay_concurrent_player_insert ON public.players;
-          DROP FUNCTION public.delay_concurrent_player_insert();
-          DO $assert$
-          BEGIN
-            IF NOT (SELECT is_reserved FROM public.clubs
-                    WHERE id='00000000-0000-4000-8000-000000003101') THEN
-              RAISE EXCEPTION 'Concurrent inserts did not leave the club reserved';
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_proc
+              WHERE oid='public.sync_club_reservation()'::regprocedure
+                AND prosecdef
+                AND pg_get_userbyid(proowner)='arena_club_reservation_trigger'
+            ) THEN
+              RAISE EXCEPTION 'Non-superuser migration replay left the trigger function with an incorrect owner or security mode';
             END IF;
           END;
-          $assert$;
+          $verify$;
+          SELECT 'PASS: non-superuser migration executor applied and replayed the migration';
           SQL
-
-          echo "PASS: concurrent FK-backed inserts complete without deadlock and reserve the club."
-
