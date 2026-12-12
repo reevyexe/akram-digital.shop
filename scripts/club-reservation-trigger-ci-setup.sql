@@ -35,7 +35,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $function$
 BEGIN
-  RETURN COALESCE(NEW, OLD);
+  RETURN NULL;
 END;
 $function$;
 GRANT EXECUTE ON FUNCTION public.sync_club_reservation()
