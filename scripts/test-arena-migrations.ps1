@@ -78,7 +78,8 @@ $expectedMigrationNames = @(
     "20261211001800_allow_cleanup_of_unlinked_match_evidence.sql",
     "20261211034500_serialize_arena_scheduler_per_tournament.sql",
     "20261211050000_schedule_tournaments_ten_days_after_registration.sql",
-    "20261212010000_fix_player_delete_club_reservation_permissions.sql"
+    "20261212010000_fix_player_delete_club_reservation_permissions.sql",
+    "20261212020000_enforce_atomic_registration_capacity.sql"
 )
 if (-not $SkipSmokeTests) {
     $actualMigrationNames = @($resolvedMigrations | ForEach-Object { $_.Name })
