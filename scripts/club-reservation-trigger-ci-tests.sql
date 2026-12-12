@@ -19,7 +19,7 @@ BEGIN
       AND p.prosecdef
       AND pg_get_userbyid(p.proowner) = 'arena_club_reservation_trigger'
       AND p.proconfig @> ARRAY['search_path=""']
-      AND position('for update' IN lower(pg_get_functiondef(p.oid))) > 0
+      AND position('pg_advisory_xact_lock' IN lower(pg_get_functiondef(p.oid))) > 0
   ) THEN
     RAISE EXCEPTION 'Trigger function security, owner, search_path, or serialization lock is incorrect';
   END IF;
