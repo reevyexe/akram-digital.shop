@@ -252,6 +252,21 @@ CREATE TABLE public.admin_inbox (
 );
 
 -- Existing pre-chain trigger functions and triggers that later migrations replace.
+-- Supabase's pre-existing DDL event trigger is part of the baseline contract.
+-- The first pending migration replaces this function while retaining the trigger.
+CREATE OR REPLACE FUNCTION public.rls_auto_enable()
+RETURNS event_trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+  NULL;
+END;
+$;
+
+CREATE EVENT TRIGGER ensure_rls
+ON ddl_command_end
+EXECUTE FUNCTION public.rls_auto_enable();
+
 CREATE OR REPLACE FUNCTION public.sync_club_reservation()
 RETURNS trigger
 LANGUAGE plpgsql
