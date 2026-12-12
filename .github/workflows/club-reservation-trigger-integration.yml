@@ -440,3 +440,81 @@ jobs:
           $verify$;
           SELECT 'PASS: non-superuser migration executor applied and replayed the migration';
           SQL
+
+  arena-full-chain-pgtap:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: arena_chain_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d arena_chain_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/arena_chain_test
+      PGPASSWORD: postgres
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pgTAP in disposable PostgreSQL service
+        run: |
+          set -euo pipefail
+          container_id="$(docker ps --filter 'ancestor=postgres:17.12' --format '{{.ID}}' | head -n 1)"
+          if [ -z "$container_id" ]; then
+            echo "Could not locate the disposable PostgreSQL 17.12 service container."
+            exit 1
+          fi
+          docker exec "$container_id" bash -lc 'apt-get update && apt-get install --yes postgresql-17-pgtap'
+          docker exec "$container_id" bash -lc 'test -f /usr/share/postgresql/17/extension/pgtap.control'
+
+      - name: Replay all eight migrations on the synthetic baseline
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql
+          migrations=(
+            tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql
+            tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql
+            tournament/migrations/20261211001000_add_ai_review_claim_lease.sql
+            tournament/migrations/20261211001600_record_ai_evidence_consent.sql
+            tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql
+            tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql
+            tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql
+            tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
+          )
+          for migration in "\${migrations[@]}"; do
+            echo "::group::Replay $migration"
+            psql "$DATABASE_URL" -X --single-transaction -v ON_ERROR_STOP=1 -f "$migration"
+            echo "::endgroup::"
+          done
+
+      - name: Execute all 41 pgTAP assertions
+        run: |
+          set -euo pipefail
+          output_file="$(mktemp)"
+          PGOPTIONS="-c search_path=extensions,public" \
+            psql "$DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 \
+              -f scripts/arena-migration-chain.test.sql | tee "$output_file"
+          if grep -Eq '^not ok ' "$output_file"; then
+            echo "At least one Arena pgTAP assertion failed."
+            exit 1
+          fi
+          if ! grep -Fxq '1..41' "$output_file"; then
+            echo "pgTAP did not emit the expected 1..41 plan."
+            exit 1
+          fi
+          assertion_count="$(grep -Ec '^ok [0-9]+ ' "$output_file" || true)"
+          if [ "$assertion_count" -ne 41 ]; then
+            echo "Expected 41 passing pgTAP assertions; observed $assertion_count."
+            exit 1
+          fi
+          echo "PASS: all 41 Arena pgTAP assertions executed and passed on the synthetic baseline."
