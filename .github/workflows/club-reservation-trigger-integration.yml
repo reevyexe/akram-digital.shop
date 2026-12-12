@@ -84,6 +84,11 @@ jobs:
           INSERT INTO public.clubs (id)
           VALUES ('00000000-0000-4000-8000-000000003001');
 
+          INSERT INTO auth.users (id)
+          VALUES
+            ('00000000-0000-4000-8000-000000004001'),
+            ('00000000-0000-4000-8000-000000004002');
+
           INSERT INTO public.players (id, club_id, status)
           VALUES
             ('00000000-0000-4000-8000-000000004001', '00000000-0000-4000-8000-000000003001', 'registered'),
