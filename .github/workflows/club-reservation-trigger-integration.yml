@@ -478,12 +478,19 @@ jobs:
           set -euo pipefail
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE POLICY require_active_auth_session ON public.players AS RESTRICTIVE FOR ALL TO authenticated USING (true) WITH CHECK (true)"
-          if psql "$DATABASE_URL" -X --single-transaction -v ON_ERROR_STOP=1 -f tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql; then
+          negative_log="$(mktemp)"
+          if psql "$DATABASE_URL" -X --single-transaction -v ON_ERROR_STOP=1 -f tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql >"$negative_log" 2>&1; then
+            cat "$negative_log"
             echo "The session migration accepted a polluted same-named policy."
             exit 1
-          else
-            echo "PASS: migration rejected a polluted active-session policy."
           fi
+          if ! grep -Fq "Unexpected pre-existing require_active_auth_session policy" "$negative_log"; then
+            cat "$negative_log"
+            echo "The session migration failed for a reason other than the expected policy-pollution guard."
+            exit 1
+          fi
+          cat "$negative_log"
+          echo "PASS: migration rejected a polluted active-session policy."
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DROP POLICY require_active_auth_session ON public.players"
           migrations=(
             tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql
@@ -544,7 +551,7 @@ jobs:
             exit 1
           fi
           assertion_count="$(grep -Ec '^ok [0-9]+ ' "$output_file" || true)"
-          if [ "$assertion_count" -ne 41 ]; then
+          if [ "$assertion_count" -ne 42 ]; then
             echo "Expected 42 passing pgTAP assertions; observed $assertion_count."
             exit 1
           fi
