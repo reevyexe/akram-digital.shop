@@ -259,6 +259,7 @@ SELECT ok(
       AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
       AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
       AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
+      AND NOT has_function_privilege('supabase_auth_admin', p.oid, 'EXECUTE')
     FROM pg_proc p
     WHERE p.oid = 'public.sync_club_reservation()'::regprocedure
   )
@@ -285,6 +286,7 @@ SELECT ok(
     FROM pg_proc p
     WHERE p.oid = 'public.sync_club_reservation()'::regprocedure
   )
+  AND has_schema_privilege('arena_club_reservation_trigger', 'public', 'USAGE')
   AND NOT has_schema_privilege('arena_club_reservation_trigger', 'public', 'CREATE'),
   'club reservation trigger uses an empty search_path and qualified table names'
 );
