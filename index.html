@@ -345,7 +345,9 @@ var clean = Object.create(null);
 if (!value || typeof value !== "object" || Array.isArray(value)) return clean;
 PRODUCTS.forEach(function (product) {
 var quantity = Number(value[product.id]);
-if (Number.isSafeInteger(quantity) && quantity > 0) clean[product.id] = Math.min(quantity, 99);
+if (Number.isSafeInteger(quantity) && quantity > 0) {
+  clean[product.id] = product.kind === "partner" ? 1 : Math.min(quantity, 99);
+}
 });
 return clean;
 }
@@ -572,9 +574,13 @@ S.cart[id] = 1; save("ads_cart", S.cart); renderCart();
 el.disabled = true; el.setAttribute("aria-disabled", "true"); el.textContent = t("added");
 toast(t("added"));
 } else if (action === "inc") {
+var quantityProduct = productById(id);
+if (!quantityProduct || quantityProduct.kind !== "own") return;
 if ((S.cart[id] || 0) >= 99) return toast(t("maxQty"));
 readFields(); S.cart[id] = (S.cart[id] || 0) + 1; save("ads_cart", S.cart); renderCart();
 } else if (action === "dec") {
+var quantityProduct = productById(id);
+if (!quantityProduct || quantityProduct.kind !== "own") return;
 readFields(); S.cart[id] = Math.max(0, (S.cart[id] || 0) - 1); if (!S.cart[id]) delete S.cart[id]; save("ads_cart", S.cart); renderCart();
 } else if (action === "rm") { readFields(); delete S.cart[id]; save("ads_cart", S.cart); renderCart(); renderGrid(); }
 else if (action === "cart") openCart();
