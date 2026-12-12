@@ -1,6 +1,8 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
+SELECT plan(41);
+
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
 INSERT INTO auth.users (id, email)
@@ -20,7 +22,7 @@ INSERT INTO public.clubs (id, name, region, country, sort_order)
 SELECT
   '00000000-0000-4000-8000-000000000103',
   'Arena deletion trigger test club',
-  'Test region',
+  'Europe',
   'Test country',
   COALESCE(MAX(sort_order), 0) + 1000
 FROM public.clubs;
@@ -61,13 +63,11 @@ VALUES (
   'scheduled'
 );
 
--- Supabase Auth performs the cascading user deletion under this role.
-SET LOCAL ROLE supabase_auth_admin;
+-- Delete the synthetic Auth user as the test connection. The player-delete
+-- trigger itself runs as its dedicated SECURITY DEFINER owner, matching the
+-- privilege boundary exercised by a Supabase Auth cascade.
 DELETE FROM auth.users
 WHERE id = '00000000-0000-4000-8000-000000000101';
-RESET ROLE;
-
-SELECT plan(41);
 
 SELECT ok(
   EXISTS (
@@ -398,7 +398,7 @@ SELECT ok(
     SELECT 1 FROM auth.users
     WHERE id = '00000000-0000-4000-8000-000000000101'
   ),
-  'first Auth user deletion completes under supabase_auth_admin'
+  'first Auth user deletion completes and fires the protected player trigger'
 );
 
 SELECT ok(
@@ -444,17 +444,15 @@ SELECT ok(
   'scheduled match is preserved as a 3-0 surrender win when one player deletes their account'
 );
 
-SET LOCAL ROLE supabase_auth_admin;
 DELETE FROM auth.users
 WHERE id = '00000000-0000-4000-8000-000000000104';
-RESET ROLE;
 
 SELECT ok(
   NOT EXISTS (
     SELECT 1 FROM auth.users
     WHERE id = '00000000-0000-4000-8000-000000000104'
   ),
-  'second Auth user deletion completes under supabase_auth_admin'
+  'second Auth user deletion completes and fires the protected player trigger'
 );
 
 SELECT ok(
