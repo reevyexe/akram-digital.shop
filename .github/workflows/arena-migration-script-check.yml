@@ -32,8 +32,8 @@ jobs:
 
           test_path = Path("scripts/arena-migration-chain.test.sql")
           test_sql = test_path.read_text(encoding="utf-8")
-          plan = re.search(r"(?im)^\\s*SELECT\\s+plan\\((\\d+)\\);", test_sql)
-          assertions = len(re.findall(r"(?im)^\\s*SELECT\\s+ok\\(", test_sql))
+          plan = re.search(r"(?im)^\s*SELECT\s+plan\((\d+)\);", test_sql)
+          assertions = len(re.findall(r"(?im)^\s*SELECT\s+ok\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
               raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
           if assertions != 41:
