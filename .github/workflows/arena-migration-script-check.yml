@@ -6,6 +6,7 @@ on:
       - "scripts/arena-migration-chain.test.sql"
       - "scripts/test-arena-migrations.ps1"
       - ".github/workflows/club-reservation-trigger-integration.yml"
+      - "scripts/arena-migration-ci-baseline.sql"
       - "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql"
       - "tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql"
       - "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql"
@@ -21,6 +22,7 @@ on:
       - "scripts/arena-migration-chain.test.sql"
       - "scripts/test-arena-migrations.ps1"
       - ".github/workflows/club-reservation-trigger-integration.yml"
+      - "scripts/arena-migration-ci-baseline.sql"
       - "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql"
       - "tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql"
       - "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql"
@@ -82,10 +84,10 @@ jobs:
               raise SystemExit("Arena migration chain is not in strict filename order")
 
           integration_workflow = Path(".github/workflows/club-reservation-trigger-integration.yml").read_text(encoding="utf-8")
-          if integration_workflow.count("image: postgres:17.12") != 2:
+          if integration_workflow.count("image: postgres:17.12") != 3:
               raise SystemExit("Both PostgreSQL integration services must pin production-compatible PostgreSQL 17.12")
           checkout_pin = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
-          if integration_workflow.count(checkout_pin) != 2:
+          if integration_workflow.count(checkout_pin) != 3:
               raise SystemExit("Both integration jobs must use the verified immutable actions/checkout v7.0.1 SHA")
           required_integration_contract = (
               "expect_guard_rejection",
@@ -96,6 +98,10 @@ jobs:
               "pg_parameter_acl",
               "pg_largeobject_metadata",
               "arena_trigger_unrelated_policy",
+              "arena-full-chain-pgtap:",
+              "arena-migration-ci-baseline.sql",
+              "Execute all 41 pgTAP assertions",
+              "all 41 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
@@ -119,6 +125,26 @@ jobs:
               raise SystemExit("Arena migration runner contract is missing: " + ", ".join(missing_contract))
           if re.search(r"(?im)^\s*supabase\s+(?:db\s+push|migration\s+repair)\b", powershell_source):
               raise SystemExit("Arena migration test script must never mutate remote migration state")
+
+          baseline_path = Path("scripts/arena-migration-ci-baseline.sql")
+          baseline_sql = without_sql_comments(baseline_path.read_text(encoding="utf-8"))
+          required_baseline = (
+              "CREATE TABLE auth.users",
+              "CREATE TABLE auth.sessions",
+              "CREATE TABLE public.players",
+              "CREATE TABLE public.clubs",
+              "CREATE TABLE public.matches",
+              "CREATE TABLE public.match_reports",
+              "CREATE TRIGGER archive_player_before_delete",
+              "CREATE TRIGGER players_sync_club_reservation",
+              "CREATE TRIGGER players_close_registration_when_full",
+              "CREATE OR REPLACE FUNCTION public.admin_transition_match",
+              "CREATE OR REPLACE FUNCTION private.advance_arena_bracket",
+              "CREATE OR REPLACE FUNCTION private.process_arena_schedule",
+          )
+          missing_baseline = [marker for marker in required_baseline if marker not in baseline_sql]
+          if missing_baseline:
+              raise SystemExit("Synthetic Arena baseline is missing required contracts: " + ", ".join(missing_baseline))
 
           migration_path = Path("tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql")
           migration = without_sql_comments(migration_path.read_text(encoding="utf-8"))
