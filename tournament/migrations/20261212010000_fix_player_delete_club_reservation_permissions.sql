@@ -77,11 +77,11 @@ BEGIN
         n.nspname = 'public'
         AND (
           (c.relname = 'players' AND a.attname IN ('club_id', 'status')
-            AND acl.privilege_type = 'SELECT')
+            AND acl.privilege_type = 'SELECT' AND NOT acl.is_grantable)
           OR (c.relname = 'clubs' AND a.attname = 'id'
-            AND acl.privilege_type = 'SELECT')
+            AND acl.privilege_type = 'SELECT' AND NOT acl.is_grantable)
           OR (c.relname = 'clubs' AND a.attname = 'is_reserved'
-            AND acl.privilege_type = 'UPDATE')
+            AND acl.privilege_type = 'UPDATE' AND NOT acl.is_grantable)
         )
       )
   ) OR EXISTS (
@@ -89,7 +89,7 @@ BEGIN
     FROM pg_catalog.pg_namespace n
     CROSS JOIN LATERAL aclexplode(n.nspacl) acl
     WHERE acl.grantee = existing_role
-      AND NOT (n.nspname = 'public' AND acl.privilege_type = 'USAGE')
+      AND NOT (n.nspname = 'public' AND acl.privilege_type = 'USAGE' AND NOT acl.is_grantable)
   ) OR EXISTS (
     SELECT 1
     FROM pg_catalog.pg_proc p
@@ -98,9 +98,10 @@ BEGIN
       AND NOT (
         p.oid = to_regprocedure('public.sync_club_reservation()')
         AND acl.privilege_type = 'EXECUTE'
+        AND NOT acl.is_grantable
       )
   ) THEN
-    RAISE EXCEPTION 'Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or direct ACLs.';
+    RAISE EXCEPTION 'Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or direct ACLs on checked objects.';
   END IF;
 END;
 $role$;
