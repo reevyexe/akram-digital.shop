@@ -1,48 +1,58 @@
-name: Arena Migration Script Check
+name: Arena Migration SQL Static Check
 
 on:
   pull_request:
     paths:
-      - "scripts/test-arena-migrations.ps1"
       - "scripts/arena-migration-chain.test.sql"
       - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - ".github/workflows/arena-migration-script-check.yml"
   push:
     branches: [main]
     paths:
-      - "scripts/test-arena-migrations.ps1"
+      - "scripts/arena-migration-chain.test.sql"
+      - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - ".github/workflows/arena-migration-script-check.yml"
 
 permissions:
   contents: read
 
 jobs:
-  powershell-parse:
-    runs-on: windows-latest
+  pgtap-static-check:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Parse migration test script
-        shell: pwsh
+      - name: Validate pgTAP plan and migration security markers
         run: |
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile(
-            (Join-Path $PWD "scripts/test-arena-migrations.ps1"),
-            [ref]$tokens,
-            [ref]$errors
-          ) | Out-Null
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
 
-          if ($errors.Count -gt 0) {
-            $errors | Format-List | Out-String | Write-Error
-          }
+          test_path = Path("scripts/arena-migration-chain.test.sql")
+          test_sql = test_path.read_text(encoding="utf-8")
+          plan = re.search(r"(?im)^\\s*SELECT\\s+plan\\((\\d+)\\);", test_sql)
+          assertions = len(re.findall(r"(?im)^\\s*SELECT\\s+ok\\(", test_sql))
+          if plan is None or int(plan.group(1)) != assertions:
+              raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
+          if assertions != 41:
+              raise SystemExit(f"Expected 41 Arena assertions, found {assertions}")
+          if "SET ROLE supabase_auth_admin" in test_sql:
+              raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
-          $testPath = Join-Path $PWD "scripts/arena-migration-chain.test.sql"
-          $testContent = Get-Content -LiteralPath $testPath -Raw
-          $plan = [regex]::Match($testContent, '(?im)^\s*SELECT\s+plan\((\d+)\);')
-          $assertionCount = [regex]::Matches($testContent, '(?im)^\s*SELECT\s+ok\(').Count
-          if (-not $plan.Success -or [int]$plan.Groups[1].Value -ne $assertionCount) {
-            throw "pgTAP plan does not match assertion count ($assertionCount)."
-          }
-          Write-Host "Validated pgTAP plan: $assertionCount assertions."
+          migration_path = Path("tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql")
+          migration = migration_path.read_text(encoding="utf-8")
+          required = (
+              "SECURITY DEFINER",
+              "SET search_path TO ''",
+              "pg_catalog.aclexplode",
+              "REVOKE ALL PRIVILEGES ON FUNCTION public.sync_club_reservation()",
+              "FOR UPDATE",
+          )
+          missing = [marker for marker in required if marker not in migration]
+          if missing:
+              raise SystemExit("Migration is missing required security markers: " + ", ".join(missing))
+
+          print(f"PASS: pgTAP plan matches {assertions} assertions; migration security markers are present.")
+          PY
