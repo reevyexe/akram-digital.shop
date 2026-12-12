@@ -3,13 +3,6 @@ name: Club Reservation Trigger PostgreSQL Integration
 
 on:
   pull_request:
-    paths:
-      - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
-      - "scripts/club-reservation-trigger-ci-setup.sql"
-      - "scripts/club-reservation-trigger-ci-tests.sql"
-      - "scripts/arena-migration-chain.test.sql"
-      - "scripts/arena-migration-ci-baseline.sql"
-      - ".github/workflows/club-reservation-trigger-integration.yml"
   push:
     branches: [main]
     paths:
