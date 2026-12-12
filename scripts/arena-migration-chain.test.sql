@@ -4,10 +4,9 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
 INSERT INTO auth.users (id, email)
-VALUES (
-  '00000000-0000-4000-8000-000000000101',
-  'arena-delete-trigger-test@example.invalid'
-);
+VALUES
+  ('00000000-0000-4000-8000-000000000101', 'arena-delete-trigger-test-1@example.invalid'),
+  ('00000000-0000-4000-8000-000000000104', 'arena-delete-trigger-test-2@example.invalid');
 
 INSERT INTO public.tournaments (id, name, status, max_players)
 VALUES (
@@ -29,15 +28,25 @@ FROM public.clubs;
 INSERT INTO public.players (
   id, tournament_id, email, email_verified, display_name, club_id, status
 )
-VALUES (
-  '00000000-0000-4000-8000-000000000101',
-  '00000000-0000-4000-8000-000000000102',
-  'arena-delete-trigger-test@example.invalid',
-  true,
-  'Arena Deletion Trigger Test Player',
-  '00000000-0000-4000-8000-000000000103',
-  'registered'
-);
+VALUES
+  (
+    '00000000-0000-4000-8000-000000000101',
+    '00000000-0000-4000-8000-000000000102',
+    'arena-delete-trigger-test-1@example.invalid',
+    true,
+    'Arena Deletion Trigger Test Player One',
+    '00000000-0000-4000-8000-000000000103',
+    'registered'
+  ),
+  (
+    '00000000-0000-4000-8000-000000000104',
+    '00000000-0000-4000-8000-000000000102',
+    'arena-delete-trigger-test-2@example.invalid',
+    true,
+    'Arena Deletion Trigger Test Player Two',
+    '00000000-0000-4000-8000-000000000103',
+    'registered'
+  );
 
 -- Supabase Auth performs the cascading user deletion under this role.
 SET LOCAL ROLE supabase_auth_admin;
@@ -45,7 +54,7 @@ DELETE FROM auth.users
 WHERE id = '00000000-0000-4000-8000-000000000101';
 RESET ROLE;
 
-SELECT plan(32);
+SELECT plan(36);
 
 SELECT ok(
   EXISTS (
@@ -272,12 +281,13 @@ SELECT ok(
 );
 
 
+
 SELECT ok(
   NOT EXISTS (
     SELECT 1 FROM auth.users
     WHERE id = '00000000-0000-4000-8000-000000000101'
   ),
-  'Auth user deletion completes under supabase_auth_admin'
+  'first Auth user deletion completes under supabase_auth_admin'
 );
 
 SELECT ok(
@@ -285,7 +295,7 @@ SELECT ok(
     SELECT 1 FROM public.players
     WHERE id = '00000000-0000-4000-8000-000000000101'
   ),
-  'player row cascades out with the Auth user'
+  'first player row cascades out with the Auth user'
 );
 
 SELECT ok(
@@ -294,7 +304,46 @@ SELECT ok(
     WHERE id = '00000000-0000-4000-8000-000000000101'
       AND archive_reason = 'account_deleted'
   ),
-  'deleted player identity remains in the archive'
+  'first deleted player identity remains in the archive'
+);
+
+SELECT ok(
+  (
+    SELECT is_reserved = true
+    FROM public.clubs
+    WHERE id = '00000000-0000-4000-8000-000000000103'
+  ),
+  'club remains reserved while the second registered player remains'
+);
+
+SET LOCAL ROLE supabase_auth_admin;
+DELETE FROM auth.users
+WHERE id = '00000000-0000-4000-8000-000000000104';
+RESET ROLE;
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM auth.users
+    WHERE id = '00000000-0000-4000-8000-000000000104'
+  ),
+  'second Auth user deletion completes under supabase_auth_admin'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM public.players
+    WHERE id = '00000000-0000-4000-8000-000000000104'
+  ),
+  'second player row cascades out with the Auth user'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.archived_players
+    WHERE id = '00000000-0000-4000-8000-000000000104'
+      AND archive_reason = 'account_deleted'
+  ),
+  'second deleted player identity remains in the archive'
 );
 
 SELECT ok(
@@ -303,7 +352,7 @@ SELECT ok(
     FROM public.clubs
     WHERE id = '00000000-0000-4000-8000-000000000103'
   ),
-  'club reservation is released after the Auth cascade'
+  'club reservation is released after the last player is deleted'
 );
 
 SELECT * FROM finish();
