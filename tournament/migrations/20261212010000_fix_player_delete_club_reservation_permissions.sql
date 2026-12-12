@@ -198,17 +198,18 @@ BEGIN
   -- Do not use FOR UPDATE on clubs here: concurrent player INSERTs already
   -- hold FK KEY SHARE locks on the parent club row, and upgrading multiple
   -- concurrent KEY SHARE locks to FOR UPDATE can deadlock.
-  -- Acquire locks in stable UUID order when a player changes clubs. Hash
-  -- collisions only cause harmless extra serialization.
+  -- Acquire locks in stable advisory-key order, then UUID as a tie-breaker.
+  -- Ordering by the actual key prevents deadlocks even if distinct club IDs
+  -- collide to the same 64-bit advisory-lock key.
   FOR club_lock IN
-    SELECT c.id
+    SELECT
+      c.id,
+      pg_catalog.hashtextextended('club-reservation:' || c.id::text, 0::bigint) AS lock_key
     FROM public.clubs AS c
     WHERE c.id IN (old_club_id, new_club_id)
-    ORDER BY c.id
+    ORDER BY lock_key, c.id
   LOOP
-    PERFORM pg_catalog.pg_advisory_xact_lock(
-      pg_catalog.hashtextextended('club-reservation:' || club_lock.id::text, 0::bigint)
-    );
+    PERFORM pg_catalog.pg_advisory_xact_lock(club_lock.lock_key);
   END LOOP;
 
   IF TG_OP = 'DELETE' THEN
