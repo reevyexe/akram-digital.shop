@@ -50,6 +50,7 @@ jobs:
               "pg_catalog.pg_database",
               "REVOKE ALL PRIVILEGES ON FUNCTION public.sync_club_reservation()",
               "pg_advisory_xact_lock",
+              "club-reservation:",
           )
           missing = [marker for marker in required if marker not in migration]
           if missing:
