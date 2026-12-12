@@ -546,8 +546,8 @@ jobs:
             echo "At least one Arena pgTAP assertion failed."
             exit 1
           fi
-          if ! grep -Fxq '1..41' "$output_file"; then
-            echo "pgTAP did not emit the expected 1..41 plan."
+          if ! grep -Fxq '1..42' "$output_file"; then
+            echo "pgTAP did not emit the expected 1..42 plan."
             exit 1
           fi
           assertion_count="$(grep -Ec '^ok [0-9]+ ' "$output_file" || true)"
