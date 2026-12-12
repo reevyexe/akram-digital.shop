@@ -11,7 +11,7 @@ BEGIN
     WHERE rolname = 'arena_club_reservation_trigger'
   ) THEN
     CREATE ROLE arena_club_reservation_trigger
-      NOLOGIN NOINHERIT NOBYPASSRLS;
+      NOSUPERUSER NOLOGIN NOINHERIT NOBYPASSRLS;
   END IF;
 END;
 $role$;
