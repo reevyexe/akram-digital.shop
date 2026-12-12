@@ -48,13 +48,26 @@ VALUES
     'registered'
   );
 
+INSERT INTO public.matches (
+  id, tournament_id, player_1, player_2, stage, match_number, status
+)
+VALUES (
+  '00000000-0000-4000-8000-000000000105',
+  '00000000-0000-4000-8000-000000000102',
+  '00000000-0000-4000-8000-000000000101',
+  '00000000-0000-4000-8000-000000000104',
+  'group',
+  1,
+  'scheduled'
+);
+
 -- Supabase Auth performs the cascading user deletion under this role.
 SET LOCAL ROLE supabase_auth_admin;
 DELETE FROM auth.users
 WHERE id = '00000000-0000-4000-8000-000000000101';
 RESET ROLE;
 
-SELECT plan(36);
+SELECT plan(38);
 
 SELECT ok(
   EXISTS (
@@ -316,6 +329,23 @@ SELECT ok(
   'club remains reserved while the second registered player remains'
 );
 
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.matches
+    WHERE id = '00000000-0000-4000-8000-000000000105'
+      AND player_1 IS NULL
+      AND player_1_archived_id = '00000000-0000-4000-8000-000000000101'
+      AND player_1_name_snapshot = 'Arena Deletion Trigger Test Player One'
+      AND status = 'confirmed'
+      AND score_1 = 0
+      AND score_2 = 3
+      AND winner_player_id = '00000000-0000-4000-8000-000000000104'
+      AND is_surrender = true
+      AND no_show_resolution = 'player_1_surrender'
+  ),
+  'scheduled match is preserved as a 3-0 surrender win when one player deletes their account'
+);
+
 SET LOCAL ROLE supabase_auth_admin;
 DELETE FROM auth.users
 WHERE id = '00000000-0000-4000-8000-000000000104';
@@ -353,6 +383,21 @@ SELECT ok(
     WHERE id = '00000000-0000-4000-8000-000000000103'
   ),
   'club reservation is released after the last player is deleted'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.matches
+    WHERE id = '00000000-0000-4000-8000-000000000105'
+      AND player_2 IS NULL
+      AND player_2_archived_id = '00000000-0000-4000-8000-000000000104'
+      AND winner_player_id IS NULL
+      AND winner_player_id_archived = '00000000-0000-4000-8000-000000000104'
+      AND score_1 = 0
+      AND score_2 = 3
+      AND status = 'confirmed'
+  ),
+  'confirmed match score and archived winner survive deletion of the remaining player'
 );
 
 SELECT * FROM finish();
