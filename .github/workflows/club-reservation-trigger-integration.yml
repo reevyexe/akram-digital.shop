@@ -201,7 +201,7 @@ jobs:
 
           second_delete_waiting=false
           for attempt in $(seq 1 40); do
-            if [ "$(psql "$DATABASE_URL" -Atqc "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name='club-reservation-second-delete' AND wait_event_type='Lock' AND query LIKE '%DELETE FROM public.players%')")" = "t" ]; then
+            if [ "$(psql "$DATABASE_URL" -Atqc "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name='club-reservation-second-delete' AND wait_event_type='Lock' AND wait_event='advisory' AND query LIKE '%DELETE FROM public.players%')")" = "t" ]; then
               second_delete_waiting=true
               break
             fi
