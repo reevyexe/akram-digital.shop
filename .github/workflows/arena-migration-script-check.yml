@@ -1,0 +1,222 @@
+name: Arena Migration SQL Static Check
+
+on:
+  pull_request:
+    paths:
+      - "scripts/arena-migration-chain.test.sql"
+      - "scripts/test-arena-migrations.ps1"
+      - ".github/workflows/club-reservation-trigger-integration.yml"
+      - "scripts/arena-migration-ci-baseline.sql"
+      - "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql"
+      - "tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql"
+      - "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql"
+      - "tournament/migrations/20261211001600_record_ai_evidence_consent.sql"
+      - "tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql"
+      - "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql"
+      - "tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql"
+      - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
+      - ".github/workflows/arena-migration-script-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/arena-migration-chain.test.sql"
+      - "scripts/test-arena-migrations.ps1"
+      - ".github/workflows/club-reservation-trigger-integration.yml"
+      - "scripts/arena-migration-ci-baseline.sql"
+      - "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql"
+      - "tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql"
+      - "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql"
+      - "tournament/migrations/20261211001600_record_ai_evidence_consent.sql"
+      - "tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql"
+      - "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql"
+      - "tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql"
+      - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
+      - ".github/workflows/arena-migration-script-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pgtap-static-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate pgTAP plan and migration security markers
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          test_path = Path("scripts/arena-migration-chain.test.sql")
+          def without_sql_comments(source):
+              # Ignore line and block comments so commented-out SQL cannot
+              # satisfy the static security-marker checks.
+              return re.sub(r"/\*.*?\*/|--[^\r\n]*", "", source, flags=re.S)
+
+          test_sql = without_sql_comments(test_path.read_text(encoding="utf-8"))
+          plan = re.search(r"(?im)^\s*SELECT\s+plan\((\d+)\);", test_sql)
+          assertions = len(re.findall(r"(?im)^\s*SELECT\s+ok\(", test_sql))
+          if plan is None or int(plan.group(1)) != assertions:
+              raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
+          if assertions != 41:
+              raise SystemExit(f"Expected 41 Arena assertions, found {assertions}")
+          if "SET ROLE supabase_auth_admin" in test_sql:
+              raise SystemExit("Reserved Supabase role switching must not be used by this test")
+
+          expected_migrations = [
+              "20261211000200_enforce_account_deletion_session_freshness.sql",
+              "20261211000300_wait_for_no_show_review_before_bracket.sql",
+              "20261211001000_add_ai_review_claim_lease.sql",
+              "20261211001600_record_ai_evidence_consent.sql",
+              "20261211001800_allow_cleanup_of_unlinked_match_evidence.sql",
+              "20261211034500_serialize_arena_scheduler_per_tournament.sql",
+              "20261211050000_schedule_tournaments_ten_days_after_registration.sql",
+              "20261212010000_fix_player_delete_club_reservation_permissions.sql",
+          ]
+          migration_dir = Path("tournament/migrations")
+          missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
+          if missing_migrations:
+              raise SystemExit("Arena migration chain is incomplete: " + ", ".join(missing_migrations))
+          if expected_migrations != sorted(expected_migrations):
+              raise SystemExit("Arena migration chain is not in strict filename order")
+
+          integration_workflow = Path(".github/workflows/club-reservation-trigger-integration.yml").read_text(encoding="utf-8")
+          if integration_workflow.count("image: postgres:17.12") != 3:
+              raise SystemExit("Both PostgreSQL integration services must pin production-compatible PostgreSQL 17.12")
+          checkout_pin = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+          if integration_workflow.count(checkout_pin) != 3:
+              raise SystemExit("Both integration jobs must use the verified immutable actions/checkout v7.0.1 SHA")
+          required_integration_contract = (
+              "expect_guard_rejection",
+              "ALTER DEFAULT PRIVILEGES",
+              "GRANT SET ON PARAMETER",
+              "GRANT SELECT ON LARGE OBJECT",
+              "pg_default_acl",
+              "pg_parameter_acl",
+              "pg_largeobject_metadata",
+              "arena_trigger_unrelated_policy",
+              "arena_ci_future_table",
+              "ensure_rls",
+              "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
+              "arena-full-chain-pgtap:",
+              "arena-migration-ci-baseline.sql",
+              "Execute all 41 pgTAP assertions",
+              "all 41 Arena pgTAP assertions executed and passed",
+              "wait_event='advisory'",
+          )
+          missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
+          if missing_integration_contract:
+              raise SystemExit("PostgreSQL integration coverage is missing: " + ", ".join(missing_integration_contract))
+
+          powershell_path = Path("scripts/test-arena-migrations.ps1")
+          powershell_source = powershell_path.read_text(encoding="utf-8")
+          required_script_contract = (
+              ".local/arena-schema-baseline.sql",
+              "StartsWith($repoRootFull",
+              "^(?<version>\\d{14})_",
+              "$expectedMigrationNames",
+              "supabase start",
+              "supabase db reset",
+              "supabase test db",
+              "supabase stop --no-backup",
+              ".local/arena-migration-test-",
+              "$testWorkspaceId",
+              "Refusing to reuse an existing test workspace",
+              "$expectedWorkspaceName",
+              "$locationPushed = $true",
+              "$workspaceCreated = $true",
+              "$workspaceCreated -and (Test-Path -LiteralPath $testRoot -PathType Container)",
+              "if ($locationPushed)",
+              "Refusing to remove a workspace outside the generated .local test directory",
+          )
+          missing_contract = [marker for marker in required_script_contract if marker not in powershell_source]
+          if missing_contract:
+              raise SystemExit("Arena migration runner contract is missing: " + ", ".join(missing_contract))
+          if re.search(r"(?im)^\s*supabase\s+(?:db\s+push|migration\s+repair)\b", powershell_source):
+              raise SystemExit("Arena migration test script must never mutate remote migration state")
+
+          if powershell_source.count("finally {") < 3:
+              raise SystemExit("Arena migration runner must guarantee workspace cleanup even if stack shutdown or location restoration fails")
+          workspace_setup = powershell_source.index("# Use a unique workspace for this run")
+          workspace_try = powershell_source.index("try {", workspace_setup)
+          workspace_create = powershell_source.index("New-Item -ItemType Directory -Path $testRoot", workspace_setup)
+          workspace_collision_guard = powershell_source.index("if (Test-Path -LiteralPath $testRoot)", workspace_setup)
+          workspace_collision_throw = powershell_source.index("Refusing to reuse an existing test workspace", workspace_setup)
+          workspace_created_default = powershell_source.index("$workspaceCreated = $false", workspace_setup)
+          if not workspace_created_default < workspace_try < workspace_collision_guard < workspace_collision_throw < workspace_create:
+              raise SystemExit("Arena migration runner must reject a pre-existing workspace before creating or claiming it")
+          workspace_push = powershell_source.index("Push-Location $testRoot", workspace_setup)
+          workspace_create_flag = powershell_source.index("$workspaceCreated = $true", workspace_setup)
+          workspace_remove_flag = powershell_source.index("if ($workspaceCreated -and (Test-Path -LiteralPath $testRoot -PathType Container))", workspace_setup)
+          if not workspace_try < workspace_create < workspace_create_flag < workspace_remove_flag:
+              raise SystemExit("Arena migration runner must only remove a workspace it successfully created")
+          if not workspace_try < workspace_create < workspace_push:
+              raise SystemExit("Arena migration workspace setup must be inside its cleanup-protected try/finally")
+          if "$locationPushed = $true" not in powershell_source or "if ($locationPushed)" not in powershell_source:
+              raise SystemExit("Arena migration runner must only pop a location it successfully pushed")
+          if 'Join-Path $repoRoot ".local/arena-migration-test"' in powershell_source:
+              raise SystemExit("Arena migration runner must not reuse the shared fixed test directory")
+          normalized_powershell = " ".join(powershell_source.split())
+          if "if (Test-Path -LiteralPath $testRoot) { Remove-Item" in normalized_powershell:
+              raise SystemExit("Arena migration runner must not delete a pre-existing workspace")
+
+          baseline_path = Path("scripts/arena-migration-ci-baseline.sql")
+          baseline_sql = without_sql_comments(baseline_path.read_text(encoding="utf-8"))
+          required_baseline = (
+              "CREATE TABLE auth.users",
+              "CREATE TABLE auth.sessions",
+              "CREATE TABLE public.players",
+              "CREATE TABLE public.clubs",
+              "CREATE TABLE public.matches",
+              "CREATE TABLE public.match_reports",
+              "CREATE TRIGGER players_archive_before_delete",
+              "CREATE TRIGGER players_sync_club_reservation",
+              "CREATE EVENT TRIGGER ensure_rls",
+              "AS $rls_stub$",
+              "CREATE TRIGGER players_close_registration_when_full",
+              "CREATE OR REPLACE FUNCTION public.admin_transition_match",
+              "CREATE OR REPLACE FUNCTION private.advance_arena_bracket",
+              "AS $arena_bracket$",
+              "select count(*),coalesce(bool_and(status='confirmed'),false)",
+              "perform private.advance_arena_bracket(tournament.id)",
+              "no_show_resolution=coalesce(no_show,'admin_decision')",
+              "CREATE OR REPLACE FUNCTION private.process_arena_schedule",
+          )
+          missing_baseline = [marker for marker in required_baseline if marker not in baseline_sql]
+          if missing_baseline:
+              raise SystemExit("Synthetic Arena baseline is missing required contracts: " + ", ".join(missing_baseline))
+
+          migration_path = Path("tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql")
+          migration = without_sql_comments(migration_path.read_text(encoding="utf-8"))
+          required = (
+              "SECURITY DEFINER",
+              "SET search_path TO ''",
+              "pg_catalog.aclexplode",
+              "pg_catalog.pg_database",
+              "REVOKE ALL PRIVILEGES ON FUNCTION public.sync_club_reservation()",
+              "pg_advisory_xact_lock",
+              "club-reservation:",
+              "ORDER BY lock_key, c.id",
+              "WITH INHERIT FALSE, SET TRUE",
+              "SET ROLE arena_club_reservation_trigger",
+              "RESET ROLE",
+              "ALTER FUNCTION public.sync_club_reservation() OWNER TO arena_club_reservation_trigger",
+              "REVOKE arena_club_reservation_trigger FROM CURRENT_USER",
+              "m.admin_option",
+              "m.set_option",
+              "acl.is_grantable",
+              "pg_catalog.pg_shdepend",
+              "d.deptype = 'o'",
+              "d.deptype = 'a'",
+              "d.deptype = 'i'",
+              "d.deptype = 'r'",
+          )
+          missing = [marker for marker in required if marker not in migration]
+          if missing:
+              raise SystemExit("Migration is missing required security markers: " + ", ".join(missing))
+
+          print(f"PASS: pgTAP plan matches {assertions} assertions; migration security markers are present.")
+          PY
