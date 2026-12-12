@@ -105,39 +105,41 @@ $configText = $projectIdRegex.Replace($configText, ('project_id = "' + $testProj
 
 # Use a unique workspace for this run. Never reuse or delete a pre-existing
 # directory: it may contain files owned by the user or another process.
-if (Test-Path -LiteralPath $testRoot) {
-    throw "Refusing to reuse an existing test workspace: $testRoot"
-}
-New-Item -ItemType Directory -Path $testRoot | Out-Null
-
-# The temporary workspace has no linked-project metadata. All database commands
-# below therefore target only this disposable local Supabase stack.
-$migrationsDir = Join-Path $testRoot "supabase/migrations"
-$testsDir = Join-Path $testRoot "supabase/tests"
-New-Item -ItemType Directory -Path $migrationsDir, $testsDir -Force | Out-Null
-
-$testConfigPath = Join-Path $testRoot "supabase/config.toml"
-[System.IO.File]::WriteAllText($testConfigPath, $configText, [System.Text.UTF8Encoding]::new($false))
-
-$seedPath = Join-Path $testRoot "supabase/seed.sql"
-$emptySeed = "-- Empty seed: migration tests use schema only." + [Environment]::NewLine
-[System.IO.File]::WriteAllText($seedPath, $emptySeed, [System.Text.UTF8Encoding]::new($false))
-
-Copy-Item -LiteralPath $baselinePath -Destination (Join-Path $migrationsDir "20000101000000_arena_schema_baseline.sql")
-Copy-Item -LiteralPath $testSource -Destination (Join-Path $testsDir "arena-migration-chain.test.sql")
-
-$index = 1
-foreach ($migration in $resolvedMigrations) {
-    $indexText = $index.ToString("D6")
-    $safeName = [IO.Path]::GetFileNameWithoutExtension($migration.Path) -replace '[^A-Za-z0-9_-]', '_'
-    $destination = Join-Path $migrationsDir ("20000101{0}_test_{1}.sql" -f $indexText, $safeName)
-    Copy-Item -LiteralPath $migration.Path -Destination $destination
-    $index++
-}
-
-Push-Location $testRoot
 $startAttempted = $false
+$locationPushed = $false
 try {
+    if (Test-Path -LiteralPath $testRoot) {
+        throw "Refusing to reuse an existing test workspace: $testRoot"
+    }
+    New-Item -ItemType Directory -Path $testRoot | Out-Null
+
+    # The temporary workspace has no linked-project metadata. All database
+    # commands below therefore target only this disposable local Supabase stack.
+    $migrationsDir = Join-Path $testRoot "supabase/migrations"
+    $testsDir = Join-Path $testRoot "supabase/tests"
+    New-Item -ItemType Directory -Path $migrationsDir, $testsDir -Force | Out-Null
+
+    $testConfigPath = Join-Path $testRoot "supabase/config.toml"
+    [System.IO.File]::WriteAllText($testConfigPath, $configText, [System.Text.UTF8Encoding]::new($false))
+
+    $seedPath = Join-Path $testRoot "supabase/seed.sql"
+    $emptySeed = "-- Empty seed: migration tests use schema only." + [Environment]::NewLine
+    [System.IO.File]::WriteAllText($seedPath, $emptySeed, [System.Text.UTF8Encoding]::new($false))
+
+    Copy-Item -LiteralPath $baselinePath -Destination (Join-Path $migrationsDir "20000101000000_arena_schema_baseline.sql")
+    Copy-Item -LiteralPath $testSource -Destination (Join-Path $testsDir "arena-migration-chain.test.sql")
+
+    $index = 1
+    foreach ($migration in $resolvedMigrations) {
+        $indexText = $index.ToString("D6")
+        $safeName = [IO.Path]::GetFileNameWithoutExtension($migration.Path) -replace '[^A-Za-z0-9_-]', '_'
+        $destination = Join-Path $migrationsDir ("20000101{0}_test_{1}.sql" -f $indexText, $safeName)
+        Copy-Item -LiteralPath $migration.Path -Destination $destination
+        $index++
+    }
+
+    Push-Location $testRoot
+    $locationPushed = $true
     Write-Host "Starting isolated local Supabase stack ($testProjectId)..."
     $startAttempted = $true
     supabase start
@@ -173,7 +175,9 @@ finally {
             Write-Warning "supabase stop --no-backup returned exit code $LASTEXITCODE. Check Docker Desktop for disposable local containers and volumes."
         }
     }
-    Pop-Location
+    if ($locationPushed) {
+        Pop-Location
+    }
 
     # Delete only the uniquely named directory created above. Verify both its
     # .local parent and generated name before recursive removal.
