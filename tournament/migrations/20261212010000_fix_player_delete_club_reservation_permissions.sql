@@ -97,8 +97,8 @@ BEGIN
     WHERE acl.grantee = existing_role
       AND NOT (
         p.oid = to_regprocedure('public.sync_club_reservation()')
+        AND p.proowner = existing_role
         AND acl.privilege_type = 'EXECUTE'
-        AND NOT acl.is_grantable
       )
   ) THEN
     RAISE EXCEPTION 'Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or direct ACLs on checked objects.';
