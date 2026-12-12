@@ -491,7 +491,7 @@ jobs:
             tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql
             tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
           )
-          for migration in "\${migrations[@]}"; do
+          for migration in "${migrations[@]}"; do
             echo "::group::Replay $migration"
             psql "$DATABASE_URL" -X --single-transaction -v ON_ERROR_STOP=1 -f "$migration"
             echo "::endgroup::"
