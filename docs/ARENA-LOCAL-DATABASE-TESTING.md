@@ -1,0 +1,88 @@
+# Reevyexe Arena: Local database testing
+
+This workflow tests Arena SQL migrations on an isolated Supabase stack running on your computer. It keeps schema replay separate from the live project and does not apply migrations to production.
+
+## Safety boundaries
+
+- The production project is used only to export a **schema-only** snapshot. The dump command does not export table data by default.
+- The snapshot stays in `.local/`, which is git-ignored. Never commit or upload it.
+- The test script copies the snapshot and only the migration files you select into a temporary Supabase workspace.
+- That workspace has no linked-project metadata. The script runs `supabase start`, the default local `supabase db reset`, `supabase test db` for the 41 pgTAP smoke checks, and finally `supabase stop --no-backup` to remove disposable test database volumes; it never runs `db push`, `db reset --linked`, `apply_migration`, or any production write.
+- Do not put production users, match evidence, secrets, API keys, or database passwords into test fixtures.
+
+## One-time setup (Windows)
+
+1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+2. Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
+3. Open PowerShell in the repository root. This repository already includes `supabase/config.toml`; if that file exists, keep it and skip initialization. Only run `supabase init` if the file is missing:
+
+   ```powershell
+   supabase init
+   ```
+
+   The config contains local service settings, not production credentials. Do not overwrite an existing project config.
+
+4. Authenticate and link the CLI to the Arena project so the schema-only dump can be read:
+
+   ```powershell
+   supabase login
+   supabase link --project-ref <your-project-ref>
+   ```
+
+   You will need your Supabase database password locally. Do not paste it into chat or commit it.
+
+5. Create a private local snapshot directory and export only the application schemas:
+
+   ```powershell
+   New-Item -ItemType Directory -Force .local | Out-Null
+   supabase db dump --linked --schema public,private -f .local/arena-schema-baseline.sql
+   ```
+
+   `db dump` is schema-only by default and excludes Supabase-managed schemas such as Auth and Storage. This command reads the linked database; it does not apply migrations. Keep the snapshot local and refresh it when the production schema changes.
+
+## Test the complete pending Arena migration chain
+
+The combined review branch `test-arena-migrations-integrated` contains the eight pending SQL migrations in dependency order, plus this test script. Use it to test the complete chain together rather than testing dependent migrations separately.
+
+```powershell
+git fetch origin
+git switch --track origin/test-arena-migrations-integrated
+
+.\\scripts\\test-arena-migrations.ps1 -Migration @(
+  "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql",
+  "tournament/migrations/20261211000300_wait_for_no_show_review_before_bracket.sql",
+  "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql",
+  "tournament/migrations/20261211001600_record_ai_evidence_consent.sql",
+  "tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql",
+  "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql",
+  "tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql",
+  "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
+)
+```
+
+For an individual migration, pass its path with `-SkipSmokeTests`; this explicitly performs SQL replay only and does not run the 41-check suite:
+
+```powershell
+.\\scripts\\test-arena-migrations.ps1 -Migration "tournament/migrations/<migration-file>.sql" -SkipSmokeTests
+```
+
+The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. The complete eight-migration chain is required for the 41 schema/privilege, deletion-behavior and screenshot-submission smoke checks. Those checks do not replace application-level, concurrency, or multi-user behavior tests.
+
+## Important limitations
+
+- The snapshot includes `public` and `private`. Supabase's local stack supplies its own Auth and Storage schemas. If a migration depends on custom production triggers or policies inside managed schemas, those customizations must be captured and reviewed separately before claiming a complete integration test.
+- This is a snapshot of the database at the time of export. Refresh it after production schema changes.
+- The repository currently stores Arena migrations in `tournament/migrations/`, not the standard `supabase/migrations/` directory. The test script deliberately copies only the selected files into a temporary standard Supabase migration directory; it does not move or rewrite the repository's migration history.
+- This local workflow is not an automatic GitHub PR check. The private baseline is intentionally not uploaded to GitHub. CI can be added later using a sanitized, non-sensitive schema fixture.
+
+## Migration history boundary
+
+At the time of this review, the live Supabase project reports 51 applied migration versions while the repository contains 41 SQL migration files. Some applied versions do not have a matching source file/version in the repository, and some repository files are not recorded under the same version/name in production.
+
+This workflow therefore starts from a private schema-only snapshot of the current production schema and tests only the selected pending migrations on top of it. It is **not** a complete from-zero installation or an authoritative reconstruction of historical migration SQL. Do not use this workflow as permission to run `supabase db push` against production. Historical migration reconciliation remains separate work.
+
+## References
+
+- [Supabase local development workflow](https://supabase.com/docs/guides/local-development/cli-workflows)
+- [Supabase `db dump` reference](https://supabase.com/docs/reference/cli/supabase-db-dump)
+- [Supabase CLI setup](https://supabase.com/docs/guides/local-development/cli/getting-started)

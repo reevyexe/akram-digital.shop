@@ -1,0 +1,48 @@
+name: Arena Migration Script Check
+
+on:
+  pull_request:
+    paths:
+      - "scripts/test-arena-migrations.ps1"
+      - "scripts/arena-migration-chain.test.sql"
+      - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
+      - ".github/workflows/arena-migration-script-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/test-arena-migrations.ps1"
+      - ".github/workflows/arena-migration-script-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  powershell-parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Parse migration test script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD "scripts/test-arena-migrations.ps1"),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+
+          if ($errors.Count -gt 0) {
+            $errors | Format-List | Out-String | Write-Error
+          }
+
+          $testPath = Join-Path $PWD "scripts/arena-migration-chain.test.sql"
+          $testContent = Get-Content -LiteralPath $testPath -Raw
+          $plan = [regex]::Match($testContent, '(?im)^\s*SELECT\s+plan\((\d+)\);')
+          $assertionCount = [regex]::Matches($testContent, '(?im)^\s*SELECT\s+ok\(').Count
+          if (-not $plan.Success -or [int]$plan.Groups[1].Value -ne $assertionCount) {
+            throw "pgTAP plan does not match assertion count ($assertionCount)."
+          }
+          Write-Host "Validated pgTAP plan: $assertionCount assertions."

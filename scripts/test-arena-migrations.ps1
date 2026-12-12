@@ -1,0 +1,173 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateNotNullOrEmpty()]
+    [string[]]$Migration,
+
+    [Parameter()]
+    [switch]$SkipSmokeTests
+)
+
+$ErrorActionPreference = "Stop"
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$repoRootFull = [IO.Path]::GetFullPath($repoRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+$configPath = Join-Path $repoRoot "supabase/config.toml"
+$baselinePath = Join-Path $repoRoot ".local/arena-schema-baseline.sql"
+$testSource = Join-Path $repoRoot "scripts/arena-migration-chain.test.sql"
+$testRoot = Join-Path $repoRoot ".local/arena-migration-test"
+
+if (-not (Get-Command supabase -ErrorAction SilentlyContinue)) {
+    throw "Supabase CLI is not installed. See https://supabase.com/docs/guides/local-development/cli/getting-started"
+}
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    throw "Docker is not installed or not on PATH. Install and start Docker Desktop first."
+}
+if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
+    throw "Missing supabase/config.toml. From the repository root, run: supabase init"
+}
+if (-not (Test-Path -LiteralPath $baselinePath -PathType Leaf)) {
+    throw "Missing local schema snapshot: .local/arena-schema-baseline.sql. Follow docs/ARENA-LOCAL-DATABASE-TESTING.md."
+}
+if (-not (Test-Path -LiteralPath $testSource -PathType Leaf)) {
+    throw "The pgTAP migration-chain test file is missing: $testSource"
+}
+if ($Migration.Count -eq 0) {
+    throw "Supply at least one migration path."
+}
+
+# Validate every selected migration before replacing any previous disposable workspace.
+$resolvedMigrations = @()
+$previousVersion = $null
+foreach ($migrationPath in $Migration) {
+    $candidatePath = [IO.Path]::GetFullPath((Join-Path $repoRoot $migrationPath))
+    if (-not $candidatePath.StartsWith($repoRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Migration path must stay inside the repository: $migrationPath"
+    }
+
+    $resolved = Resolve-Path -LiteralPath $candidatePath -ErrorAction Stop
+    $resolvedPath = [IO.Path]::GetFullPath($resolved.Path)
+    if (-not $resolvedPath.StartsWith($repoRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Resolved migration path must stay inside the repository: $migrationPath"
+    }
+    if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf) -or [IO.Path]::GetExtension($resolvedPath) -ne ".sql") {
+        throw "Not a SQL migration file: $migrationPath"
+    }
+
+    $migrationFileName = [IO.Path]::GetFileName($resolvedPath)
+    if ($migrationFileName -notmatch '^(?<version>\d{14})_') {
+        throw "Migration filename must start with a 14-digit version: $migrationFileName"
+    }
+
+    $version = [Int64]$Matches['version']
+    if ($null -ne $previousVersion -and $version -le $previousVersion) {
+        throw "Migrations must be supplied in strictly increasing version order: $migrationFileName"
+    }
+    $previousVersion = $version
+    $resolvedMigrations += [PSCustomObject]@{
+        Path = $resolvedPath
+        Name = $migrationFileName
+    }
+}
+
+# Keep this ordered allowlist aligned with the eight pending migration files in the integration branch.
+$expectedMigrationNames = @(
+    "20261211000200_enforce_account_deletion_session_freshness.sql",
+    "20261211000300_wait_for_no_show_review_before_bracket.sql",
+    "20261211001000_add_ai_review_claim_lease.sql",
+    "20261211001600_record_ai_evidence_consent.sql",
+    "20261211001800_allow_cleanup_of_unlinked_match_evidence.sql",
+    "20261211034500_serialize_arena_scheduler_per_tournament.sql",
+    "20261211050000_schedule_tournaments_ten_days_after_registration.sql",
+    "20261212010000_fix_player_delete_club_reservation_permissions.sql"
+)
+if (-not $SkipSmokeTests) {
+    $actualMigrationNames = @($resolvedMigrations | ForEach-Object { $_.Name })
+    if ($actualMigrationNames.Count -ne $expectedMigrationNames.Count) {
+        throw "The pgTAP smoke suite requires the complete eight-migration chain. Use -SkipSmokeTests only for a single-migration replay."
+    }
+    for ($i = 0; $i -lt $expectedMigrationNames.Count; $i++) {
+        if ($actualMigrationNames[$i] -ne $expectedMigrationNames[$i]) {
+            throw "The pgTAP smoke suite requires the complete ordered chain. Expected $($expectedMigrationNames[$i]) at position $($i + 1), received $($actualMigrationNames[$i])."
+        }
+    }
+}
+
+$configText = Get-Content -LiteralPath $configPath -Raw
+$projectIdPattern = '(?m)^project_id\s*=\s*"[^"]+"\s*$'
+if ($configText -notmatch $projectIdPattern) {
+    throw "supabase/config.toml does not contain a standard project_id entry. Re-run supabase init and retry."
+}
+$testProjectId = "arena-test-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+$projectIdRegex = [regex]::new($projectIdPattern)
+$configText = $projectIdRegex.Replace($configText, ('project_id = "' + $testProjectId + '"'), 1)
+
+# The temporary workspace has no linked-project metadata. All database commands
+# below therefore target only this disposable local Supabase stack.
+if (Test-Path -LiteralPath $testRoot) {
+    Remove-Item -LiteralPath $testRoot -Recurse -Force
+}
+
+$migrationsDir = Join-Path $testRoot "supabase/migrations"
+$testsDir = Join-Path $testRoot "supabase/tests"
+New-Item -ItemType Directory -Path $migrationsDir, $testsDir -Force | Out-Null
+
+$testConfigPath = Join-Path $testRoot "supabase/config.toml"
+[System.IO.File]::WriteAllText($testConfigPath, $configText, [System.Text.UTF8Encoding]::new($false))
+
+$seedPath = Join-Path $testRoot "supabase/seed.sql"
+$emptySeed = "-- Empty seed: migration tests use schema only." + [Environment]::NewLine
+[System.IO.File]::WriteAllText($seedPath, $emptySeed, [System.Text.UTF8Encoding]::new($false))
+
+Copy-Item -LiteralPath $baselinePath -Destination (Join-Path $migrationsDir "20000101000000_arena_schema_baseline.sql")
+Copy-Item -LiteralPath $testSource -Destination (Join-Path $testsDir "arena-migration-chain.test.sql")
+
+$index = 1
+foreach ($migration in $resolvedMigrations) {
+    $indexText = $index.ToString("D6")
+    $safeName = [IO.Path]::GetFileNameWithoutExtension($migration.Path) -replace '[^A-Za-z0-9_-]', '_'
+    $destination = Join-Path $migrationsDir ("20000101{0}_test_{1}.sql" -f $indexText, $safeName)
+    Copy-Item -LiteralPath $migration.Path -Destination $destination
+    $index++
+}
+
+Push-Location $testRoot
+$startAttempted = $false
+try {
+    Write-Host "Starting isolated local Supabase stack ($testProjectId)..."
+    $startAttempted = $true
+    supabase start
+    if ($LASTEXITCODE -ne 0) {
+        throw "supabase start failed with exit code $LASTEXITCODE."
+    }
+
+    Write-Host "Rebuilding the LOCAL database from the private baseline and $($resolvedMigrations.Count) selected migration(s)..."
+    supabase db reset
+    if ($LASTEXITCODE -ne 0) {
+        throw "Local migration replay failed with exit code $LASTEXITCODE."
+    }
+
+    if ($SkipSmokeTests) {
+        Write-Warning "pgTAP smoke tests were explicitly skipped; only SQL replay was checked."
+        Write-Host "PASS: selected migration(s) replayed successfully on the local database."
+    }
+    else {
+        Write-Host "Running pgTAP migration-chain smoke tests..."
+        supabase test db
+        if ($LASTEXITCODE -ne 0) {
+            throw "supabase test db failed with exit code $LASTEXITCODE."
+        }
+
+        Write-Host "PASS: complete migration chain replayed and all pgTAP checks passed."
+    }
+}
+finally {
+    if ($startAttempted) {
+        Write-Host "Stopping the isolated local Supabase stack and deleting its disposable volumes..."
+        supabase stop --no-backup
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "supabase stop --no-backup returned exit code $LASTEXITCODE. Check Docker Desktop for disposable local containers and volumes."
+        }
+    }
+    Pop-Location
+}
