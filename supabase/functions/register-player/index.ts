@@ -1,5 +1,7 @@
 import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser, safeError, escapeHtml } from "../_shared/http.ts";
 
+// This function uses the shared active-session check; redeploy it with _shared/http.ts.
+
 const RULES_VERSION = "arena-season-1-v1";
 function normalizeInstagramProfile(value: string): string | null {
   if (!value) return null;
