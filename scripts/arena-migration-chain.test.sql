@@ -300,6 +300,37 @@ SELECT ok(
 );
 
 
+-- Emit each assertion-28 input separately so a failed compound check is diagnosable.
+SELECT diag(
+  'club reservation trigger security: ' || jsonb_build_object(
+    'security_definer', p.prosecdef,
+    'owner', pg_get_userbyid(p.proowner),
+    'anon_execute', has_function_privilege('anon', p.oid, 'EXECUTE'),
+    'authenticated_execute', has_function_privilege('authenticated', p.oid, 'EXECUTE'),
+    'service_role_execute', has_function_privilege('service_role', p.oid, 'EXECUTE'),
+    'supabase_auth_admin_execute', has_function_privilege('supabase_auth_admin', p.oid, 'EXECUTE'),
+    'role_exists', r.oid IS NOT NULL,
+    'role_can_login', r.rolcanlogin,
+    'role_superuser', r.rolsuper,
+    'role_create_role', r.rolcreaterole,
+    'role_create_db', r.rolcreatedb,
+    'role_replication', r.rolreplication,
+    'role_bypass_rls', r.rolbypassrls,
+    'role_inherit', r.rolinherit,
+    'members_of_trigger_role', (
+      SELECT count(*) FROM pg_auth_members m WHERE m.roleid = r.oid
+    ),
+    'roles_trigger_role_belongs_to', (
+      SELECT count(*) FROM pg_auth_members m WHERE m.member = r.oid
+    )
+  )::text
+)
+FROM pg_proc p
+CROSS JOIN pg_roles r
+WHERE p.oid = 'public.sync_club_reservation()'::regprocedure
+  AND r.rolname = 'arena_club_reservation_trigger';
+
+
 SELECT ok(
   (
     SELECT p.prosecdef
@@ -321,9 +352,11 @@ SELECT ok(
       AND NOT rolreplication
       AND NOT rolbypassrls
       AND NOT rolinherit
+      -- The dedicated owner must neither have members nor inherit membership.
       AND NOT EXISTS (
         SELECT 1 FROM pg_auth_members m
         WHERE m.roleid = pg_roles.oid
+           OR m.member = pg_roles.oid
       )
   ),
   'club reservation trigger uses a non-login, non-bypass, non-inheriting owner with no client execute grant'
