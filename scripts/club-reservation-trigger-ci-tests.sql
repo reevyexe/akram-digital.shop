@@ -27,8 +27,9 @@ BEGIN
   IF has_function_privilege('anon', function_oid, 'EXECUTE')
      OR has_function_privilege('authenticated', function_oid, 'EXECUTE')
      OR has_function_privilege('service_role', function_oid, 'EXECUTE')
-     OR has_function_privilege('supabase_auth_admin', function_oid, 'EXECUTE') THEN
-    RAISE EXCEPTION 'A client/service role can directly execute the trigger function';
+     OR has_function_privilege('supabase_auth_admin', function_oid, 'EXECUTE')
+     OR has_function_privilege('arena_unexpected_executor', function_oid, 'EXECUTE') THEN
+    RAISE EXCEPTION 'A client/service/custom role can directly execute the trigger function';
   END IF;
 
   IF NOT EXISTS (
