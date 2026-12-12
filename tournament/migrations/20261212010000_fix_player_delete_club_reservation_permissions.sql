@@ -244,6 +244,10 @@ $function_acl$;
 ALTER FUNCTION public.sync_club_reservation()
   OWNER TO arena_club_reservation_trigger;
 
+-- PostgreSQL 16+ gives a CREATEROLE role ADMIN OPTION on roles it
+-- creates. Revoke that option explicitly, then remove any remaining
+-- membership options so the trigger owner has no members.
+REVOKE ADMIN OPTION FOR arena_club_reservation_trigger FROM CURRENT_USER;
 REVOKE arena_club_reservation_trigger FROM CURRENT_USER;
 
 REVOKE CREATE ON SCHEMA public
