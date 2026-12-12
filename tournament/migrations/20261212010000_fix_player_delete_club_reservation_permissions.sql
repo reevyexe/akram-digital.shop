@@ -200,6 +200,30 @@ COMMENT ON FUNCTION public.sync_club_reservation() IS
 REVOKE ALL ON FUNCTION public.sync_club_reservation()
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 
+-- CREATE OR REPLACE preserves prior ACLs. Remove every explicit grant to
+-- non-owner roles, including custom roles not known to this migration.
+DO $function_acl$
+DECLARE
+  grantee record;
+BEGIN
+  FOR grantee IN
+    SELECT DISTINCT r.rolname
+    FROM pg_catalog.pg_proc p
+    CROSS JOIN LATERAL pg_catalog.aclexplode(
+      COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))
+    ) acl
+    JOIN pg_catalog.pg_roles r ON r.oid = acl.grantee
+    WHERE p.oid = 'public.sync_club_reservation()'::regprocedure
+      AND acl.grantee <> p.proowner
+  LOOP
+    EXECUTE format(
+      'REVOKE ALL PRIVILEGES ON FUNCTION public.sync_club_reservation() FROM %I',
+      grantee.rolname
+    );
+  END LOOP;
+END;
+$function_acl$;
+
 -- The migration executor must be able to SET ROLE to transfer ownership.
 -- Remove the temporary membership immediately after the transfer.
 GRANT arena_club_reservation_trigger TO CURRENT_USER;
