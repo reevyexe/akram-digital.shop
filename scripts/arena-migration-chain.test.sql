@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(41);
+SELECT plan(42);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -173,6 +173,31 @@ SELECT ok(
       AND NOT polpermissive
   ),
   'matches has the restrictive active-session RLS policy'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    LEFT JOIN pg_catalog.pg_policy p
+      ON p.polrelid = c.oid
+     AND p.polname = 'require_active_auth_session'
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('r','p')
+      AND c.relrowsecurity
+      AND (
+        p.oid IS NULL
+        OR p.polpermissive
+        OR p.polcmd <> '*'
+        OR p.polroles <> ARRAY[(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='authenticated')]::oid[]
+        OR pg_catalog.strpos(pg_catalog.lower(coalesce(pg_catalog.pg_get_expr(p.polqual,p.polrelid),'')), 'private.has_active_session') = 0
+        OR pg_catalog.strpos(pg_catalog.lower(coalesce(pg_catalog.pg_get_expr(p.polwithcheck,p.polrelid),'')), 'private.has_active_session') = 0
+      )
+  )
+  AND NOT has_function_privilege('anon', to_regprocedure('private.ensure_active_session_policy(oid)')::oid, 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', to_regprocedure('private.ensure_active_session_policy(oid)')::oid, 'EXECUTE'),
+  'all existing public RLS tables have a correct session policy and the policy helper is not client-executable'
 );
 
 SELECT ok(
