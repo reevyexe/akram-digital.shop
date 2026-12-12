@@ -1,4 +1,4 @@
-import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser, safeError } from "../_shared/http.ts";
+import { createAdminClient, enforceRateLimit, handleOptions, hasRecentAuthSession, jsonResponse, requireVerifiedUser, safeError } from "../_shared/http.ts";
 
 type Json = Record<string, unknown>;
 
@@ -107,6 +107,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "review_result") {
+      if (!(await hasRecentAuthSession(req,user.id,admin))) return corsError("For security, sign in again before reviewing match results.",403,origin);
       const reportId=String(body.report_id||"");
       const decision=String(body.decision||"");
       if(!reportId)return corsError("A screenshot report is required.",400,origin);
@@ -122,6 +123,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "resolve_fixture") {
+      if (!(await hasRecentAuthSession(req,user.id,admin))) return corsError("For security, sign in again before resolving fixtures.",403,origin);
       const payload={match_id:String(body.match_id||""),score_1:body.score_1,score_2:body.score_2,
         winner_player_id:body.winner_player_id||null,no_show_resolution:body.no_show_resolution||null,
         cancelled:body.cancelled===true,is_surrender:body.is_surrender===true,
@@ -164,6 +166,8 @@ Deno.serve(async (req: Request) => {
       if(!reportId||!["dismiss","warn","ban","delete_content"].includes(decision)){
         return corsError("Choose a report and dismiss, warn, ban or delete_content.",400,origin);
       }
+      if((decision==="ban"||decision==="delete_content")&&!(await hasRecentAuthSession(req,user.id,admin)))
+        return corsError("For security, sign in again before applying this moderation action.",403,origin);
 
       let authBanApplied=false;
       let priorAuthBanActive=false;
@@ -231,6 +235,8 @@ Deno.serve(async (req: Request) => {
       const targetId=String(body.player_id||""),decision=String(body.decision||"");
       const reason=String(body.reason||"Administrator decision").slice(0,500);
       if(!targetId||!["warn","ban","delete"].includes(decision))return corsError("Choose a player and a valid action.",400,origin);
+      if((decision==="ban"||decision==="delete")&&!(await hasRecentAuthSession(req,user.id,admin)))
+        return corsError("For security, sign in again before applying this player action.",403,origin);
       const {data:target,error:targetError}=await admin.from("players").select("id,display_name,is_banned").eq("id",targetId).maybeSingle();
       if(targetError)throw targetError;
       if(!target)return corsError("Player not found.",404,origin);
