@@ -352,11 +352,20 @@ SELECT ok(
       AND NOT rolreplication
       AND NOT rolbypassrls
       AND NOT rolinherit
-      -- The dedicated owner must neither have members nor inherit membership.
+      -- Only the trusted migration executor may retain the unavoidable
+      -- creator ADMIN grant; it must not inherit or SET ROLE to this owner.
       AND NOT EXISTS (
         SELECT 1 FROM pg_auth_members m
-        WHERE m.roleid = pg_roles.oid
-           OR m.member = pg_roles.oid
+        WHERE m.member = pg_roles.oid
+           OR (
+             m.roleid = pg_roles.oid
+             AND (
+               m.member <> (SELECT oid FROM pg_roles WHERE rolname = current_user)
+               OR NOT m.admin_option
+               OR m.inherit_option
+               OR m.set_option
+             )
+           )
       )
   ),
   'club reservation trigger uses a non-login, non-bypass, non-inheriting owner with no client execute grant'
