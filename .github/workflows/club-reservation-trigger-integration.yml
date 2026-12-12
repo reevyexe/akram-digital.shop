@@ -161,9 +161,9 @@ jobs:
           expect_guard_rejection "migration rejected trigger-owner default privileges."
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE arena_club_reservation_trigger IN SCHEMA public REVOKE SELECT ON TABLES FROM anon"
 
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT SET ON PARAMETER work_mem TO arena_club_reservation_trigger"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT SET ON PARAMETER log_min_duration_statement TO arena_club_reservation_trigger"
           expect_guard_rejection "migration rejected trigger-owner parameter ACL."
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE SET ON PARAMETER work_mem FROM arena_club_reservation_trigger"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE SET ON PARAMETER log_min_duration_statement FROM arena_club_reservation_trigger"
 
           large_object_oid="$(psql "$DATABASE_URL" -Atqc 'SELECT lo_create(0)')"
           if ! [[ "$large_object_oid" =~ ^[0-9]+$ ]]; then
