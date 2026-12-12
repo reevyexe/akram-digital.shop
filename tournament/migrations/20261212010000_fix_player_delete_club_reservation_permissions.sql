@@ -17,7 +17,7 @@ END;
 $role$;
 
 ALTER ROLE arena_club_reservation_trigger
-  NOLOGIN NOINHERIT NOBYPASSRLS;
+  NOSUPERUSER NOLOGIN NOINHERIT NOBYPASSRLS;
 
 GRANT USAGE, CREATE ON SCHEMA public
   TO arena_club_reservation_trigger;
