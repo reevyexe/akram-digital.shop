@@ -45,10 +45,19 @@ BEGIN
       AND NOT r.rolinherit
       AND NOT EXISTS (
         SELECT 1 FROM pg_auth_members m
-        WHERE m.roleid = r.oid OR m.member = r.oid
+        WHERE m.member = r.oid
+           OR (
+             m.roleid = r.oid
+             AND (
+               m.member <> (SELECT oid FROM pg_roles WHERE rolname = current_user)
+               OR NOT m.admin_option
+               OR m.inherit_option
+               OR m.set_option
+             )
+           )
       )
   ) THEN
-    RAISE EXCEPTION 'Trigger owner role has unsafe attributes or memberships';
+    RAISE EXCEPTION 'Trigger owner role has unsafe attributes or untrusted memberships';
   END IF;
 
   IF EXISTS (
@@ -124,8 +133,16 @@ BEGIN
         AND NOT rolinherit
         AND NOT EXISTS (
           SELECT 1 FROM pg_auth_members m
-          WHERE m.roleid = pg_roles.oid
-             OR m.member = pg_roles.oid
+          WHERE m.member = pg_roles.oid
+             OR (
+               m.roleid = pg_roles.oid
+               AND (
+                 m.member <> (SELECT oid FROM pg_roles WHERE rolname = current_user)
+                 OR NOT m.admin_option
+                 OR m.inherit_option
+                 OR m.set_option
+               )
+             )
         )
     )
   ) THEN
