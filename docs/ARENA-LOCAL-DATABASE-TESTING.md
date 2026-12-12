@@ -38,7 +38,7 @@ This workflow tests Arena SQL migrations on an isolated Supabase stack running o
 
 ## Test the complete pending Arena migration chain
 
-The combined review branch `test-arena-migrations-integrated` contains the eight pending SQL migrations in dependency order, plus this test script. Use it to test the complete chain together rather than testing dependent migrations separately.
+The combined review branch `test-arena-migrations-integrated` contains the nine pending SQL migrations in dependency order, plus this test script. Use it to test the complete chain together rather than testing dependent migrations separately.
 
 ```powershell
 git fetch origin
