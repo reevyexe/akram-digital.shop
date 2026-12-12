@@ -100,7 +100,7 @@ jobs:
               "arena_trigger_unrelated_policy",
               "arena_ci_future_table",
               "ensure_rls",
-              "polroles @> ARRAY['authenticated'::regrole]",
+              "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
               "arena-migration-ci-baseline.sql",
               "Execute all 41 pgTAP assertions",
