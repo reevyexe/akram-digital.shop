@@ -26,3 +26,17 @@ CREATE TABLE public.players (
 
 ALTER TABLE public.players ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clubs ENABLE ROW LEVEL SECURITY;
+
+-- Model a pre-existing function ACL: CREATE OR REPLACE must not preserve
+-- EXECUTE access granted to an unrelated custom role.
+CREATE ROLE arena_unexpected_executor NOLOGIN;
+CREATE OR REPLACE FUNCTION public.sync_club_reservation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $function$
+BEGIN
+  RETURN COALESCE(NEW, OLD);
+END;
+$function$;
+GRANT EXECUTE ON FUNCTION public.sync_club_reservation()
+  TO arena_unexpected_executor;
