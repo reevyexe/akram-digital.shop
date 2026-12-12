@@ -7,7 +7,7 @@ This workflow tests Arena SQL migrations on an isolated Supabase stack running o
 - The production project is used only to export a **schema-only** snapshot. The dump command does not export table data by default.
 - The snapshot stays in `.local/`, which is git-ignored. Never commit or upload it.
 - The test script copies the snapshot and only the migration files you select into a temporary Supabase workspace.
-- That workspace has no linked-project metadata. The script runs `supabase start`, the default local `supabase db reset`, `supabase test db` for the 24 pgTAP smoke checks, and finally `supabase stop --no-backup` to remove disposable test database volumes; it never runs `db push`, `db reset --linked`, `apply_migration`, or any production write.
+- That workspace has no linked-project metadata. The script runs `supabase start`, the default local `supabase db reset`, `supabase test db` for the 28 pgTAP smoke checks, and finally `supabase stop --no-backup` to remove disposable test database volumes; it never runs `db push`, `db reset --linked`, `apply_migration`, or any production write.
 - Do not put production users, match evidence, secrets, API keys, or database passwords into test fixtures.
 
 ## One-time setup (Windows)
@@ -42,7 +42,7 @@ This workflow tests Arena SQL migrations on an isolated Supabase stack running o
 
 ## Test the complete pending Arena migration chain
 
-The combined review branch `test-arena-migrations-integrated` contains the seven pending SQL migrations in dependency order, plus this test script. Use it to test the complete chain together rather than testing dependent migrations separately.
+The combined review branch `test-arena-migrations-integrated` contains the eight pending SQL migrations in dependency order, plus this test script. Use it to test the complete chain together rather than testing dependent migrations separately.
 
 ```powershell
 git fetch origin
@@ -55,7 +55,8 @@ git switch --track origin/test-arena-migrations-integrated
   "tournament/migrations/20261211001600_record_ai_evidence_consent.sql",
   "tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql",
   "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql",
-  "tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql"
+  "tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql",
+  "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
 )
 ```
 
@@ -65,7 +66,7 @@ For an individual migration, pass its path with `-SkipSmokeTests`; this explicit
 .\\scripts\\test-arena-migrations.ps1 -Migration "tournament/migrations/<migration-file>.sql" -SkipSmokeTests
 ```
 
-The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. The complete seven-migration chain is required for the 24 schema/privilege smoke checks. Those checks do not replace application-level, concurrency, or multi-user behavior tests.
+The script builds a disposable workspace under `.local/arena-migration-test`, applies the local schema baseline first, and replays the selected migration(s) against a fresh local database. The complete eight-migration chain is required for the 28 schema/privilege smoke checks. Those checks do not replace application-level, concurrency, or multi-user behavior tests.
 
 ## Important limitations
 
