@@ -141,6 +141,7 @@ jobs:
               "CREATE TRIGGER players_archive_before_delete",
               "CREATE TRIGGER players_sync_club_reservation",
               "CREATE EVENT TRIGGER ensure_rls",
+              "AS $rls_stub$",
               "CREATE TRIGGER players_close_registration_when_full",
               "CREATE OR REPLACE FUNCTION public.admin_transition_match",
               "CREATE OR REPLACE FUNCTION private.advance_arena_bracket",
