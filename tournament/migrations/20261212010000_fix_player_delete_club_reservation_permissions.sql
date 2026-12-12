@@ -138,11 +138,42 @@ CREATE POLICY "club reservation trigger updates reservation flag"
   USING (true)
   WITH CHECK (true);
 
--- Re-acquire temporary membership before replacing the function. On a
--- replay, the dedicated role already owns the function, so the migration
--- executor must be able to SET ROLE to that owner before CREATE OR REPLACE.
+-- Add a temporary SET-capable membership for ownership transfer and
+-- replacement. The CREATEROLE creator's bootstrap ADMIN-only membership
+-- remains separate and cannot be changed by that creator.
 GRANT arena_club_reservation_trigger TO CURRENT_USER
   WITH INHERIT FALSE, SET TRUE;
+
+-- On first application the executor owns the existing function and can
+-- transfer it. On replay it is already owned by the dedicated role.
+DO $transfer$
+DECLARE
+  existing_owner oid;
+  executor_oid oid;
+  trigger_owner_oid oid;
+BEGIN
+  SELECT p.proowner INTO existing_owner
+  FROM pg_catalog.pg_proc p
+  WHERE p.oid = 'public.sync_club_reservation()'::regprocedure;
+
+  SELECT oid INTO executor_oid
+  FROM pg_catalog.pg_roles
+  WHERE rolname = current_user;
+
+  SELECT oid INTO trigger_owner_oid
+  FROM pg_catalog.pg_roles
+  WHERE rolname = 'arena_club_reservation_trigger';
+
+  IF existing_owner = executor_oid THEN
+    EXECUTE 'ALTER FUNCTION public.sync_club_reservation() OWNER TO arena_club_reservation_trigger';
+  ELSIF existing_owner IS DISTINCT FROM trigger_owner_oid THEN
+    RAISE EXCEPTION 'sync_club_reservation() has an unexpected owner; refusing to replace it';
+  END IF;
+END;
+$transfer$;
+
+-- CREATE OR REPLACE and ACL maintenance must run as the function owner.
+SET ROLE arena_club_reservation_trigger;
 
 CREATE OR REPLACE FUNCTION public.sync_club_reservation()
 RETURNS trigger
@@ -228,8 +259,6 @@ COMMENT ON FUNCTION public.sync_club_reservation() IS
 REVOKE ALL ON FUNCTION public.sync_club_reservation()
   FROM PUBLIC, anon, authenticated, service_role, supabase_auth_admin;
 
--- CREATE OR REPLACE preserves prior ACLs. Remove every explicit grant to
--- non-owner roles, including custom roles not known to this migration.
 DO $function_acl$
 DECLARE
   grantee record;
@@ -252,13 +281,10 @@ BEGIN
 END;
 $function_acl$;
 
--- Transfer ownership while the migration executor has temporary membership.
-ALTER FUNCTION public.sync_club_reservation()
-  OWNER TO arena_club_reservation_trigger;
+RESET ROLE;
 
--- Remove only the temporary membership used for ownership transfer.
--- PostgreSQL retains the bootstrap-superuser-granted, admin-only creator
--- membership for a non-superuser CREATEROLE executor; it has no SET/INHERIT.
+-- Remove the temporary SET-capable grant. The trusted creator ADMIN-only
+-- membership, if PostgreSQL created one, remains with SET and INHERIT false.
 REVOKE arena_club_reservation_trigger FROM CURRENT_USER;
 
 REVOKE CREATE ON SCHEMA public
