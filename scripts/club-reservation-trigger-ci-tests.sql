@@ -97,6 +97,39 @@ BEGIN
     RAISE EXCEPTION 'Trigger owner has unrelated direct object privileges';
   END IF;
 
+  -- Reproduce the exact compound predicate from assertion 28 in the
+  -- disposable PostgreSQL fixture, not just its individual subconditions.
+  IF NOT (
+    (
+      SELECT p.prosecdef
+        AND pg_get_userbyid(p.proowner) = 'arena_club_reservation_trigger'
+        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+        AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
+        AND NOT has_function_privilege('supabase_auth_admin', p.oid, 'EXECUTE')
+      FROM pg_proc p
+      WHERE p.oid = function_oid
+    )
+    AND EXISTS (
+      SELECT 1 FROM pg_roles
+      WHERE rolname = 'arena_club_reservation_trigger'
+        AND NOT rolcanlogin
+        AND NOT rolsuper
+        AND NOT rolcreaterole
+        AND NOT rolcreatedb
+        AND NOT rolreplication
+        AND NOT rolbypassrls
+        AND NOT rolinherit
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_auth_members m
+          WHERE m.roleid = pg_roles.oid
+             OR m.member = pg_roles.oid
+        )
+    )
+  ) THEN
+    RAISE EXCEPTION 'Equivalent of Arena pgTAP assertion 28 failed in the isolated PostgreSQL fixture';
+  END IF;
+
   IF NOT has_schema_privilege('arena_club_reservation_trigger', 'public', 'USAGE')
      OR has_schema_privilege('arena_club_reservation_trigger', 'public', 'CREATE')
      OR has_column_privilege('arena_club_reservation_trigger', 'public.players', 'club_id', 'SELECT') IS NOT TRUE
