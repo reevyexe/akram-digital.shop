@@ -54,59 +54,59 @@ jobs:
       - name: Apply fixture and migration twice
         run: |
           set -euo pipefail
+          expect_guard_rejection() {
+            local label="$1"
+            local log_file
+            local status
+            log_file="$(mktemp)"
+            set +e
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql >"$log_file" 2>&1
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              cat "$log_file"
+              rm -f "$log_file"
+              echo "FAIL: migration unexpectedly accepted $label"
+              exit 1
+            fi
+            if [ "$status" -ne 3 ] || ! grep -Fq "Existing arena_club_reservation_trigger role is not least-privilege." "$log_file"; then
+              cat "$log_file"
+              rm -f "$log_file"
+              echo "FAIL: $label failed for an unexpected SQL error (psql exit $status)"
+              exit 1
+            fi
+            rm -f "$log_file"
+            echo "PASS: $label"
+          }
+
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/club-reservation-trigger-ci-setup.sql
 
           # A pre-existing role with broad table access must be rejected.
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE arena_club_reservation_trigger NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOLOGIN NOINHERIT NOBYPASSRLS"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT SELECT ON public.players TO arena_club_reservation_trigger"
-          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql; then
-            echo "Migration accepted a polluted pre-existing trigger-owner role."
-            exit 1
-          else
-            echo "PASS: migration rejected a pre-existing role with broad table privileges."
-          fi
+          expect_guard_rejection "migration rejected a pre-existing role with broad table privileges."
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE SELECT ON public.players FROM arena_club_reservation_trigger"
 
           # Membership in another role must be rejected in either direction.
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE arena_membership_source NOLOGIN"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT arena_membership_source TO arena_club_reservation_trigger"
-          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql; then
-            echo "Migration accepted a trigger owner that is a member of another role."
-            exit 1
-          else
-            echo "PASS: migration rejected outbound role membership."
-          fi
+          expect_guard_rejection "migration rejected outbound role membership."
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE arena_membership_source FROM arena_club_reservation_trigger"
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT arena_club_reservation_trigger TO arena_membership_source"
-          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql; then
-            echo "Migration accepted a trigger owner with another role as a member."
-            exit 1
-          else
-            echo "PASS: migration rejected inbound role membership."
-          fi
+          expect_guard_rejection "migration rejected inbound role membership."
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REVOKE arena_club_reservation_trigger FROM arena_membership_source"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP ROLE arena_membership_source"
 
           # Ownership of any unrelated schema must also be rejected.
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE SCHEMA arena_trigger_owned_schema AUTHORIZATION arena_club_reservation_trigger"
-          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql; then
-            echo "Migration accepted an unrelated schema owned by the trigger role."
-            exit 1
-          else
-            echo "PASS: migration rejected unrelated schema ownership."
-          fi
+          expect_guard_rejection "migration rejected unrelated schema ownership."
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA arena_trigger_owned_schema"
 
           # Database ownership is also broader than the trigger's required rights.
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DATABASE arena_test OWNER TO arena_club_reservation_trigger"
-          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql; then
-            echo "Migration accepted a trigger owner that owns the current database."
-            exit 1
-          else
-            echo "PASS: migration rejected current-database ownership."
-          fi
+          expect_guard_rejection "migration rejected current-database ownership."
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER DATABASE arena_test OWNER TO postgres"
 
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
@@ -162,8 +162,28 @@ jobs:
             exit 1
           fi
 
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DELETE FROM public.players WHERE id='00000000-0000-4000-8000-000000004002'"
+          PGAPPNAME=club-reservation-second-delete psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DELETE FROM public.players WHERE id='00000000-0000-4000-8000-000000004002'" &
+          second_delete_pid=$!
+
+          second_delete_waiting=false
+          for attempt in $(seq 1 40); do
+            if [ "$(psql "$DATABASE_URL" -Atqc "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name='club-reservation-second-delete' AND wait_event_type='Lock' AND query LIKE '%DELETE FROM public.players%')")" = "t" ]; then
+              second_delete_waiting=true
+              break
+            fi
+            sleep 0.1
+          done
+
+          if [ "$second_delete_waiting" != "true" ]; then
+            kill "$holder_pid" "$second_delete_pid" 2>/dev/null || true
+            wait "$holder_pid" || true
+            wait "$second_delete_pid" || true
+            echo "The second delete never entered a lock wait behind the first transaction."
+            exit 1
+          fi
+
           wait "$holder_pid"
+          wait "$second_delete_pid"
 
           reserved=$(psql "$DATABASE_URL" -Atqc "SELECT is_reserved FROM public.clubs WHERE id='00000000-0000-4000-8000-000000003001'")
           if [ "$reserved" != "f" ]; then
@@ -173,6 +193,63 @@ jobs:
 
           echo "PASS: concurrent deletes leave the club reservation released."
  
+  migration-runner-replay:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: arena_runner_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d arena_runner_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/arena_runner_test
+      PGPASSWORD: postgres
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Replay migration as a non-superuser CREATEROLE executor
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/club-reservation-trigger-ci-setup.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE arena_migration_runner CREATEROLE NOLOGIN NOINHERIT NOBYPASSRLS;
+          GRANT arena_migration_runner TO postgres;
+          GRANT CREATE ON SCHEMA public TO arena_migration_runner;
+          ALTER TABLE public.players OWNER TO arena_migration_runner;
+          ALTER TABLE public.clubs OWNER TO arena_migration_runner;
+          ALTER FUNCTION public.sync_club_reservation() OWNER TO arena_migration_runner;
+          SQL
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE arena_migration_runner;
+          \i tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
+          RESET ROLE;
+          SQL
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE arena_migration_runner;
+          \i tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
+          RESET ROLE;
+          SQL
+
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT CASE WHEN (SELECT prosecdef AND pg_get_userbyid(proowner)='arena_club_reservation_trigger' FROM pg_proc WHERE oid='public.sync_club_reservation()'::regprocedure) THEN 'PASS: non-superuser migration executor applied and replayed the migration' ELSE pg_catalog.raise_exception('trigger owner verification failed') END"
+
       - name: Verify concurrent inserts do not deadlock on club foreign keys
         shell: bash
         run: |
