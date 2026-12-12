@@ -1,4 +1,5 @@
 name: Club Reservation Trigger PostgreSQL Integration
+# Includes a data-free synthetic baseline job for full-chain migration and pgTAP execution.
 
 on:
   pull_request:
