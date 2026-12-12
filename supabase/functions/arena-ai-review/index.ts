@@ -80,6 +80,15 @@ async function createAdminReview(admin: any, category: string, title: string, bo
   }
 }
 
+async function ensurePendingCommunityReview(admin: any, contentType: string, contentId: string, authorId: string, reportId: string) {
+  const { data: player, error: playerError } = await admin.from("players").select("display_name").eq("id",authorId).maybeSingle();
+  if (playerError) throw playerError;
+  const body = (player?.display_name || "A player") + " · " + contentType
+    + "\nExisting AI moderation report: " + reportId
+    + "\nThe report is still pending. Ensure it receives administrator review.";
+  await createAdminReview(admin,"moderation","Community content needs administrator review",body,contentId);
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   let action = "unknown";
@@ -230,7 +239,15 @@ Deno.serve(async (req: Request) => {
         .eq("content_type",contentType).eq("content_id",contentId).in("ai_status",["pending","actioned"])
         .order("created_at",{ascending:false}).limit(1).maybeSingle();
       if(existingReportError)throw existingReportError;
-      if(existingReport)return jsonResponse({success:true,status:existingReport.admin_decision==="automatic_first_warning"?"automatic_first_warning":"administrator_review",report_id:existingReport.id},200,origin);
+      if(existingReport){
+        if(existingReport.admin_decision==="automatic_first_warning")
+          return jsonResponse({success:true,status:"automatic_first_warning",report_id:existingReport.id},200,origin);
+        if(existingReport.ai_status==="pending"||!existingReport.admin_decision){
+          await ensurePendingCommunityReview(admin,contentType,contentId,authorId,existingReport.id);
+          return jsonResponse({success:true,status:"administrator_review",report_id:existingReport.id},200,origin);
+        }
+        return jsonResponse({success:true,status:"already_reviewed",report_id:existingReport.id},200,origin);
+      }
       const textContent=contentType==="poll"?String(content.question||""):String(content.body||"");
       if(!textContent.trim())return jsonResponse({success:true,status:"empty"},200,origin);
       if(!Deno.env.get("OPENAI_API_KEY"))return jsonResponse({success:true,status:"not_configured"},200,origin);
@@ -272,7 +289,15 @@ Deno.serve(async (req: Request) => {
           .select("id,ai_status,admin_decision").eq("content_type",contentType).eq("content_id",contentId)
           .eq("reported_by",user.id).in("ai_status",["pending","actioned"]).maybeSingle();
         if(existingError)throw existingError;
-        if(existing)return jsonResponse({success:true,status:existing.admin_decision==="automatic_first_warning"?"automatic_first_warning":"administrator_review",report_id:existing.id},200,origin);
+        if(existing){
+          if(existing.admin_decision==="automatic_first_warning")
+            return jsonResponse({success:true,status:"automatic_first_warning",report_id:existing.id},200,origin);
+          if(existing.ai_status==="pending"||!existing.admin_decision){
+            await ensurePendingCommunityReview(admin,contentType,contentId,authorId,existing.id);
+            return jsonResponse({success:true,status:"administrator_review",report_id:existing.id},200,origin);
+          }
+          return jsonResponse({success:true,status:"already_reviewed",report_id:existing.id},200,origin);
+        }
       }
       if(reportError)throw reportError;
       const adminMessage=(player?.display_name||"A player")+" · "+contentType+" · "+result.severity+"\n"+result.summary+"\nReason: "+result.reason;
