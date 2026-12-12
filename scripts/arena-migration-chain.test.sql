@@ -394,6 +394,21 @@ SELECT ok(
   AND has_column_privilege('arena_club_reservation_trigger', 'public.clubs', 'id', 'SELECT')
   AND has_column_privilege('arena_club_reservation_trigger', 'public.clubs', 'is_reserved', 'UPDATE')
   AND NOT has_table_privilege('arena_club_reservation_trigger', 'public.clubs', 'UPDATE')
+  AND NOT EXISTS (
+    SELECT 1
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid=a.attrelid
+    CROSS JOIN LATERAL aclexplode(a.attacl) acl
+    WHERE acl.grantee=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
+      AND acl.is_grantable
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM pg_namespace n
+    CROSS JOIN LATERAL aclexplode(n.nspacl) acl
+    WHERE acl.grantee=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
+      AND acl.is_grantable
+  )
   AND EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public'
