@@ -201,8 +201,13 @@ SELECT ok(
     (SELECT pg_get_userbyid(p.proowner) FROM pg_proc p WHERE p.oid = 'public.sync_club_reservation()'::regprocedure),
     'public.clubs',
     'UPDATE'
+  )
+  AND has_table_privilege(
+    (SELECT pg_get_userbyid(p.proowner) FROM pg_proc p WHERE p.oid = 'public.sync_club_reservation()'::regprocedure),
+    'public.players',
+    'SELECT'
   ),
-  'trigger owner can update club reservation state'
+  'trigger owner can read players and update club reservation state'
 );
 
 SELECT ok(
