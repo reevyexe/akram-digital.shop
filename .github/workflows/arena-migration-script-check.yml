@@ -136,7 +136,7 @@ jobs:
 
           if 'Join-Path $repoRoot ".local/arena-migration-test"' in powershell_source:
               raise SystemExit("Arena migration runner must not reuse the shared fixed test directory")
-          normalized_powershell = re.sub(r"\\s+", " ", powershell_source)
+          normalized_powershell = " ".join(powershell_source.split())
           if "if (Test-Path -LiteralPath $testRoot) { Remove-Item" in normalized_powershell:
               raise SystemExit("Arena migration runner must not delete a pre-existing workspace")
 
