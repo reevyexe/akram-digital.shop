@@ -136,6 +136,7 @@ AS $function$
 DECLARE
   old_club_id public.clubs.id%TYPE;
   new_club_id public.clubs.id%TYPE;
+  club_lock record;
 BEGIN
   IF TG_OP IN ('DELETE', 'UPDATE') THEN
     old_club_id := OLD.club_id;
@@ -145,16 +146,22 @@ BEGIN
     new_club_id := NEW.club_id;
   END IF;
 
-  -- Serialize recalculations for every affected club before reading players.
-  -- A separate lock statement is important: after waiting, the following
-  -- UPDATE gets a fresh READ COMMITTED snapshot and sees the committed player
-  -- changes that were waiting on this same club row.
-  -- Lock both clubs in a stable order when a player changes clubs.
-  PERFORM c.id
-  FROM public.clubs AS c
-  WHERE c.id IN (old_club_id, new_club_id)
-  ORDER BY c.id
-  FOR UPDATE;
+  -- Serialize recalculations with transaction-scoped advisory locks.
+  -- Do not use FOR UPDATE on clubs here: concurrent player INSERTs already
+  -- hold FK KEY SHARE locks on the parent club row, and upgrading multiple
+  -- concurrent KEY SHARE locks to FOR UPDATE can deadlock.
+  -- Acquire locks in stable UUID order when a player changes clubs. Hash
+  -- collisions only cause harmless extra serialization.
+  FOR club_lock IN
+    SELECT c.id
+    FROM public.clubs AS c
+    WHERE c.id IN (old_club_id, new_club_id)
+    ORDER BY c.id
+  LOOP
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(club_lock.id::text, 0::bigint)
+    );
+  END LOOP;
 
   IF TG_OP = 'DELETE' THEN
     IF old_club_id IS NOT NULL THEN
