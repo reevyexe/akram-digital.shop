@@ -70,6 +70,7 @@ foreach ($migrationPath in $Migration) {
     }
 }
 
+# Keep this ordered allowlist aligned with the eight pending migration files in the integration branch.
 $expectedMigrationNames = @(
     "20261211000200_enforce_account_deletion_session_freshness.sql",
     "20261211000300_wait_for_no_show_review_before_bracket.sql",
