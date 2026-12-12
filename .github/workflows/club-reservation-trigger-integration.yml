@@ -317,7 +317,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/club-reservation-trigger-ci-setup.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE arena_migration_runner CREATEROLE NOLOGIN NOINHERIT NOBYPASSRLS;
-          ALTER SCHEMA public OWNER TO arena_migration_runner;
+          ALTER DATABASE arena_runner_test OWNER TO arena_migration_runner;
           ALTER TABLE public.players OWNER TO arena_migration_runner;
           ALTER TABLE public.clubs OWNER TO arena_migration_runner;
           ALTER FUNCTION public.sync_club_reservation() OWNER TO arena_migration_runner;
@@ -329,6 +329,7 @@ jobs:
           BEGIN
             IF current_user <> 'arena_migration_runner'
                OR session_user <> current_user
+               OR pg_get_userbyid((SELECT datdba FROM pg_database WHERE datname=current_database())) <> current_user
                OR (SELECT rolsuper FROM pg_roles WHERE rolname=current_user)
                OR NOT (SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user) THEN
               RAISE EXCEPTION 'Migration executor fixture is not a non-superuser CREATEROLE role';
