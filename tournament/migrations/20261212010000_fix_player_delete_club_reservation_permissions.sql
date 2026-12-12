@@ -158,6 +158,29 @@ BEGIN
           )
         )
       )
+  ) OR EXISTS (
+    -- Only the three reservation policies created below may name this role.
+    SELECT 1
+    FROM pg_catalog.pg_shdepend d
+    WHERE d.refclassid = 'pg_catalog.pg_authid'::regclass
+      AND d.refobjid = existing_role
+      AND d.deptype = 'r'
+      AND NOT (
+        d.classid = 'pg_catalog.pg_policy'::regclass
+        AND d.objid IN (
+          SELECT p.oid
+          FROM pg_catalog.pg_policy p
+          WHERE p.polname IN (
+            'club reservation trigger reads players',
+            'club reservation trigger reads club ids',
+            'club reservation trigger updates reservation flag'
+          )
+            AND p.polrelid IN (
+              'public.players'::regclass,
+              'public.clubs'::regclass
+            )
+        )
+      )
   ) THEN
     RAISE EXCEPTION 'Existing arena_club_reservation_trigger role has unexpected attributes, memberships, ownership, or catalog-tracked ACLs outside the allowlist.';
   END IF;
