@@ -305,6 +305,28 @@ jobs:
           RESET ROLE;
           SQL
 
+          psql "$DATABASE_URL" -x -v ON_ERROR_STOP=1 <<'SQL'
+          WITH r AS (
+            SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger'
+          )
+          SELECT
+            EXISTS (SELECT 1 FROM pg_auth_members m, r WHERE m.roleid=r.oid OR m.member=r.oid) AS has_memberships,
+            EXISTS (SELECT 1 FROM pg_database d, r WHERE d.datdba=r.oid) AS owns_database,
+            EXISTS (SELECT 1 FROM pg_class c, r WHERE c.relowner=r.oid) AS owns_relation,
+            EXISTS (SELECT 1 FROM pg_proc p, r WHERE p.proowner=r.oid AND p.oid IS DISTINCT FROM to_regprocedure('public.sync_club_reservation()')) AS owns_other_function,
+            EXISTS (SELECT 1 FROM pg_namespace n, r WHERE n.nspowner=r.oid) AS owns_schema,
+            EXISTS (SELECT 1 FROM pg_type t, r WHERE t.typowner=r.oid) AS owns_type,
+            EXISTS (SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a, r WHERE a.grantee=r.oid) AS has_relation_acl,
+            EXISTS (SELECT 1 FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(a.attacl) x, r WHERE x.grantee=r.oid AND NOT (n.nspname='public' AND ((c.relname='players' AND a.attname IN ('club_id','status') AND x.privilege_type='SELECT') OR (c.relname='clubs' AND a.attname='id' AND x.privilege_type='SELECT') OR (c.relname='clubs' AND a.attname='is_reserved' AND x.privilege_type='UPDATE'))) AS has_unexpected_column_acl,
+            EXISTS (SELECT 1 FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) x, r WHERE x.grantee=r.oid AND NOT (n.nspname='public' AND x.privilege_type='USAGE')) AS has_unexpected_schema_acl,
+            EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) x, r WHERE x.grantee=r.oid AND NOT (p.oid=to_regprocedure('public.sync_club_reservation()') AND x.privilege_type='EXECUTE')) AS has_unexpected_function_acl
+          ;
+          SELECT m.roleid::regrole AS granted_role, m.member::regrole AS member_role, m.admin_option, m.inherit_option, m.set_option
+          FROM pg_auth_members m
+          WHERE m.roleid=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger')
+             OR m.member=(SELECT oid FROM pg_roles WHERE rolname='arena_club_reservation_trigger');
+          SQL
+
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           SET ROLE arena_migration_runner;
           \i tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
