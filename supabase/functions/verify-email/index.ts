@@ -1,7 +1,8 @@
 import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser, safeError } from "../_shared/http.ts";
 
 // Supabase Auth owns the verification token lifecycle. This function verifies the
-// authenticated JWT against Auth and synchronizes the verified state to the player row.
+// authenticated JWT and active session through the shared helper before synchronizing
+// the verified state to the player row. Redeploy this function with _shared/http.ts.
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   const options = handleOptions(req);
