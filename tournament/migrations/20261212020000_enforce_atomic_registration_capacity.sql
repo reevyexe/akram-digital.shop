@@ -9,38 +9,36 @@ DECLARE
   v_service_role_oid oid;
   v_security_definer boolean;
 BEGIN
-  IF v_function_oid IS NULL THEN
-    RETURN;
-  END IF;
-
-  SELECT p.proowner, p.prosecdef
-    INTO v_owner_oid, v_security_definer
-  FROM pg_catalog.pg_proc p
-  WHERE p.oid = v_function_oid;
-
-  SELECT r.oid INTO v_service_role_oid
-  FROM pg_catalog.pg_roles r
-  WHERE r.rolname = 'service_role';
-
-  IF v_owner_oid <> (SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname = current_user) THEN
-    RAISE EXCEPTION 'Unexpected owner on register_arena_player_atomic(); refusing to replace it.';
-  END IF;
-
-  IF v_security_definer THEN
-    RAISE EXCEPTION 'register_arena_player_atomic() must remain SECURITY INVOKER.';
-  END IF;
-
-  IF v_service_role_oid IS NULL OR EXISTS (
-    SELECT 1
+  IF v_function_oid IS NOT NULL THEN
+    SELECT p.proowner, p.prosecdef
+      INTO v_owner_oid, v_security_definer
     FROM pg_catalog.pg_proc p
-    CROSS JOIN LATERAL pg_catalog.aclexplode(
-      coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))
-    ) a
-    WHERE p.oid = v_function_oid
-      AND a.privilege_type = 'EXECUTE'
-      AND a.grantee NOT IN (p.proowner, v_service_role_oid)
-  ) THEN
-    RAISE EXCEPTION 'Unexpected EXECUTE grants on register_arena_player_atomic(); refusing to replace it.';
+    WHERE p.oid = v_function_oid;
+
+    SELECT r.oid INTO v_service_role_oid
+    FROM pg_catalog.pg_roles r
+    WHERE r.rolname = 'service_role';
+
+    IF v_owner_oid <> (SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname = current_user) THEN
+      RAISE EXCEPTION 'Unexpected owner on register_arena_player_atomic(); refusing to replace it.';
+    END IF;
+
+    IF v_security_definer THEN
+      RAISE EXCEPTION 'register_arena_player_atomic() must remain SECURITY INVOKER.';
+    END IF;
+
+    IF v_service_role_oid IS NULL OR EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_proc p
+      CROSS JOIN LATERAL pg_catalog.aclexplode(
+        coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))
+      ) a
+      WHERE p.oid = v_function_oid
+        AND a.privilege_type = 'EXECUTE'
+        AND a.grantee NOT IN (p.proowner, v_service_role_oid)
+    ) THEN
+      RAISE EXCEPTION 'Unexpected EXECUTE grants on register_arena_player_atomic(); refusing to replace it.';
+    END IF;
   END IF;
 END;
 $registration_guard$;
