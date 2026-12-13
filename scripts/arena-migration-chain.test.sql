@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(50);
+SELECT plan(54);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -134,6 +134,31 @@ SELECT ok(
   'active-session verification is service-role only'
 );
 
+SELECT is(
+  public.is_active_auth_session(
+    '00000000-0000-4000-8000-000000000201'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid
+  ),
+  true,
+  'active-session verification accepts a live session belonging to its user'
+);
+
+SELECT ok(
+  NOT public.is_active_auth_session(
+    '00000000-0000-4000-8000-000000000203'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid
+  ),
+  'active-session verification rejects an expired session'
+);
+
+SELECT ok(
+  NOT public.is_active_auth_session(
+    '00000000-0000-4000-8000-000000000204'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid
+  ),
+  'active-session verification rejects a session owned by another user'
+);
+
 SELECT ok(
   to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid IS NOT NULL,
   'recent-session verification function exists'
@@ -220,6 +245,14 @@ SELECT ok(
     600
   ),
   'deleting an Auth user removes the session freshness record'
+);
+
+SELECT ok(
+  NOT public.is_active_auth_session(
+    '00000000-0000-4000-8000-000000000201'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid
+  ),
+  'deleting an Auth user revokes the exact active-session record'
 );
 
 SELECT ok(
