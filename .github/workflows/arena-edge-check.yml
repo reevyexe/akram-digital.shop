@@ -2,7 +2,7 @@ name: Arena Edge Function Checks
 
 on:
   push:
-    branches: [main, arena-a-b-implementation]
+    branches: [main, arena-a-b-implementation, test-arena-migrations-integrated]
     paths:
       - "supabase/functions/**"
       - ".github/workflows/arena-edge-check.yml"
@@ -30,3 +30,4 @@ jobs:
           deno check supabase/functions/arena-ai-review/index.ts
           deno check supabase/functions/register-player/index.ts
           deno check supabase/functions/verify-email/index.ts
+          deno test supabase/functions/_shared/session_test.ts
