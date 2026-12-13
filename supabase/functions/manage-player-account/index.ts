@@ -94,6 +94,13 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    stage = "rate_limit";
+    const { data: rateAllowed, error: rateError } = await admin.rpc("consume_function_rate_limit", {
+      p_user_id: caller.id, p_action: "manage-player-account", p_max_requests: 3, p_window_seconds: 600,
+    });
+    if (rateError) throw rateError;
+    if (rateAllowed !== true) return respond({ error: "Too many account-management attempts. Please try again later." }, 429, origin);
+
     // Self-deletion is confirmed by the exact profile name. Removing another
     // player's account remains restricted to a recently reauthenticated owner.
     if (targetId !== caller.id) {
@@ -116,13 +123,6 @@ Deno.serve(async (req: Request) => {
         return respond({ error: "For security, sign in again before removing another player's account." }, 403, origin);
       }
     }
-
-    stage = "rate_limit";
-    const { data: rateAllowed, error: rateError } = await admin.rpc("consume_function_rate_limit", {
-      p_user_id: caller.id, p_action: "manage-player-account", p_max_requests: 3, p_window_seconds: 600,
-    });
-    if (rateError) throw rateError;
-    if (rateAllowed !== true) return respond({ error: "Too many account-management attempts. Please try again later." }, 429, origin);
 
     stage = "load_target_player";
     const { data: target, error: targetError } = await admin
