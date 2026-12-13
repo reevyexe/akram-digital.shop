@@ -89,6 +89,11 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "Choose a valid player account." }, 400, origin);
     }
 
+    stage = "create_admin_client";
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
     // Self-deletion is confirmed by the exact profile name. Removing another
     // player's account remains restricted to a recently reauthenticated owner.
     if (targetId !== caller.id) {
@@ -111,11 +116,6 @@ Deno.serve(async (req: Request) => {
         return respond({ error: "For security, sign in again before removing another player's account." }, 403, origin);
       }
     }
-
-    stage = "create_admin_client";
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
 
     stage = "rate_limit";
     const { data: rateAllowed, error: rateError } = await admin.rpc("consume_function_rate_limit", {
