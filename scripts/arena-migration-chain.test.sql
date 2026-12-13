@@ -18,30 +18,6 @@ VALUES
   ('00000000-0000-4000-8000-000000000203', '00000000-0000-4000-8000-000000000101', statement_timestamp() - interval '1 minute', statement_timestamp() - interval '1 second'),
   ('00000000-0000-4000-8000-000000000204', '00000000-0000-4000-8000-000000000104', statement_timestamp() - interval '1 minute', statement_timestamp() + interval '1 hour');
 
-SELECT diag(
-  'fresh-session fixture=' ||
-  coalesce((
-    SELECT jsonb_build_object(
-      'id', s.id,
-      'user_id', s.user_id,
-      'created_at', s.created_at,
-      'not_after', s.not_after,
-      'is_recent', public.is_recent_auth_session(s.id, s.user_id, 600)
-    )::text
-    FROM auth.sessions s
-    WHERE s.id='00000000-0000-4000-8000-000000000201'
-  ), 'missing')
-);
-
-SELECT diag(
-  'literal recent-session result=' ||
-  public.is_recent_auth_session(
-    '00000000-0000-4000-8000-000000000201'::uuid,
-    '00000000-0000-4000-8000-000000000101'::uuid,
-    600
-  )::text
-);
-
 INSERT INTO public.tournaments (id, name, status, max_players)
 VALUES (
   '00000000-0000-4000-8000-000000000102',
@@ -169,12 +145,13 @@ SELECT ok(
   'recent-session verification function exists'
 );
 
-SELECT ok(
+SELECT is(
   public.is_recent_auth_session(
-    '00000000-0000-4000-8000-000000000201',
-    '00000000-0000-4000-8000-000000000101',
+    '00000000-0000-4000-8000-000000000201'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid,
     600
   ),
+  true,
   'recent-session verification accepts a fresh active session for its owner'
 );
 
