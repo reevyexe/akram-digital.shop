@@ -61,8 +61,8 @@ jobs:
           assertions = len(re.findall(r"(?im)^\s*SELECT\s+(?:ok|is)\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
               raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
-          if assertions != 45:
-              raise SystemExit(f"Expected 45 Arena assertions, found {assertions}")
+          if assertions != 46:
+              raise SystemExit(f"Expected 46 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
@@ -103,8 +103,8 @@ jobs:
               "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
               "arena-migration-ci-baseline.sql",
-              "Execute all 45 pgTAP assertions",
-              "all 45 Arena pgTAP assertions executed and passed",
+              "Execute all 46 pgTAP assertions",
+              "all 46 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
