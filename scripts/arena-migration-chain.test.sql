@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(54);
+SELECT plan(58);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -69,6 +69,18 @@ VALUES (
   'group',
   1,
   'scheduled'
+);
+
+INSERT INTO public.match_reports (
+  id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
+)
+VALUES (
+  '00000000-0000-4000-8000-000000000106',
+  '00000000-0000-4000-8000-000000000105',
+  '00000000-0000-4000-8000-000000000101',
+  2,
+  1,
+  'pending'
 );
 
 SELECT ok(
@@ -272,6 +284,36 @@ SELECT ok(
   AND NOT has_function_privilege('authenticated', to_regprocedure('public.claim_arena_ai_review(uuid)')::oid, 'EXECUTE')
   AND has_function_privilege('service_role', to_regprocedure('public.claim_arena_ai_review(uuid)')::oid, 'EXECUTE'),
   'AI review lease claim is service-role only'
+);
+
+SELECT is(
+  public.claim_arena_ai_review('00000000-0000-4000-8000-000000000106'::uuid),
+  true,
+  'AI review lease grants the first eligible claim'
+);
+
+SELECT ok(
+  NOT public.claim_arena_ai_review('00000000-0000-4000-8000-000000000106'::uuid),
+  'AI review lease rejects a concurrent claim while the first claim is fresh'
+);
+
+UPDATE public.match_reports
+SET ai_review_started_at = statement_timestamp() - interval '6 minutes'
+WHERE id = '00000000-0000-4000-8000-000000000106';
+
+SELECT is(
+  public.claim_arena_ai_review('00000000-0000-4000-8000-000000000106'::uuid),
+  true,
+  'AI review lease allows recovery after the five-minute claim timeout'
+);
+
+UPDATE public.match_reports
+SET ai_review_status = 'clear'
+WHERE id = '00000000-0000-4000-8000-000000000106';
+
+SELECT ok(
+  NOT public.claim_arena_ai_review('00000000-0000-4000-8000-000000000106'::uuid),
+  'AI review lease refuses to reclaim a completed review'
 );
 
 SELECT ok(
