@@ -51,9 +51,14 @@ jobs:
               "supabase/functions/arena-admin/index.ts": [
                   'admin.rpc("is_recent_auth_session"',
                   'sessionIdFromValidatedJwt(token)',
+                  'admin.from("admin_audit_log")',
+                  "retained administrator audit records",
               ],
               "supabase/functions/arena-ai-review/index.ts": [
                   'admin.rpc("claim_arena_ai_review"',
+                  '.select("ai_review_started_at")',
+                  '.eq("ai_review_started_at",claimStartedAt)',
+                  '.eq("status","pending")',
                   'report.ai_processing_consent_version!=="2026-12-10-v1"',
                   "report.ai_processing_consent_at",
               ],

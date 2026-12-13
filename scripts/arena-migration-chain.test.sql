@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(58);
+SELECT plan(60);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -75,7 +75,8 @@ VALUES (
 );
 
 INSERT INTO public.match_reports (
-  id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
+  id, match_id, submitted_by, proposed_score_1, proposed_score_2, status,
+  ai_processing_consent_version
 )
 VALUES (
   '00000000-0000-4000-8000-000000000106',
@@ -83,7 +84,16 @@ VALUES (
   '00000000-0000-4000-8000-000000000101',
   2,
   1,
-  'pending'
+  'pending',
+  '2026-12-10-v1'
+), (
+  '00000000-0000-4000-8000-000000000107',
+  '00000000-0000-4000-8000-000000000105',
+  '00000000-0000-4000-8000-000000000104',
+  0,
+  2,
+  'pending',
+  NULL
 );
 
 SELECT ok(
@@ -287,6 +297,17 @@ SELECT ok(
   AND NOT has_function_privilege('authenticated', to_regprocedure('public.claim_arena_ai_review(uuid)')::oid, 'EXECUTE')
   AND has_function_privilege('service_role', to_regprocedure('public.claim_arena_ai_review(uuid)')::oid, 'EXECUTE'),
   'AI review lease claim is service-role only'
+);
+
+SELECT ok(
+  position('ai_processing_consent_version' in pg_get_functiondef('public.claim_arena_ai_review(uuid)'::regprocedure)) > 0
+  AND position('ai_processing_consent_at' in pg_get_functiondef('public.claim_arena_ai_review(uuid)'::regprocedure)) > 0,
+  'AI review lease claim requires the versioned consent record'
+);
+
+SELECT ok(
+  NOT public.claim_arena_ai_review('00000000-0000-4000-8000-000000000107'::uuid),
+  'AI review lease refuses a report without the consent attestation'
 );
 
 SELECT is(
