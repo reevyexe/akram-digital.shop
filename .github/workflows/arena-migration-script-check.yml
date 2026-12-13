@@ -12,8 +12,8 @@ on:
       - "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql"
       - "tournament/migrations/20261211001600_record_ai_evidence_consent.sql"
       - "tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql"
-      - "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql"
-      - "tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql"
+      - "tournament/migrations/20261211034540_serialize_arena_scheduler_per_tournament.sql"
+      - "tournament/migrations/20261211054000_schedule_tournaments_ten_days_after_registration.sql"
       - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - ".github/workflows/arena-migration-script-check.yml"
   push:
@@ -28,8 +28,8 @@ on:
       - "tournament/migrations/20261211001000_add_ai_review_claim_lease.sql"
       - "tournament/migrations/20261211001600_record_ai_evidence_consent.sql"
       - "tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql"
-      - "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql"
-      - "tournament/migrations/20261211050000_schedule_tournaments_ten_days_after_registration.sql"
+      - "tournament/migrations/20261211034540_serialize_arena_scheduler_per_tournament.sql"
+      - "tournament/migrations/20261211054000_schedule_tournaments_ten_days_after_registration.sql"
       - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - ".github/workflows/arena-migration-script-check.yml"
 
@@ -61,8 +61,8 @@ jobs:
           assertions = len(re.findall(r"(?im)^\s*SELECT\s+(?:ok|is)\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
               raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
-          if assertions != 50:
-              raise SystemExit(f"Expected 50 Arena assertions, found {assertions}")
+          if assertions != 54:
+              raise SystemExit(f"Expected 54 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
@@ -72,8 +72,8 @@ jobs:
               "20261211001000_add_ai_review_claim_lease.sql",
               "20261211001600_record_ai_evidence_consent.sql",
               "20261211001800_allow_cleanup_of_unlinked_match_evidence.sql",
-              "20261211034500_serialize_arena_scheduler_per_tournament.sql",
-              "20261211050000_schedule_tournaments_ten_days_after_registration.sql",
+              "20261211034540_serialize_arena_scheduler_per_tournament.sql",
+              "20261211054000_schedule_tournaments_ten_days_after_registration.sql",
               "20261212010000_fix_player_delete_club_reservation_permissions.sql",
           ]
           migration_dir = Path("tournament/migrations")
@@ -103,8 +103,8 @@ jobs:
               "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
               "arena-migration-ci-baseline.sql",
-              "Execute all 50 pgTAP assertions",
-              "all 50 Arena pgTAP assertions executed and passed",
+              "Execute all 54 pgTAP assertions",
+              "all 54 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
