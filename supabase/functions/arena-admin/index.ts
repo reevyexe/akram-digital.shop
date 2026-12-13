@@ -242,6 +242,10 @@ Deno.serve(async (req: Request) => {
       if(targetAdmin)return corsError("Administrator accounts are protected from player actions.",403,origin);
 
       if(decision==="delete"){
+        const {data:targetAuditRows,error:targetAuditError}=await admin.from("admin_audit_log")
+          .select("id").eq("admin_user_id",targetId).limit(1);
+        if(targetAuditError)throw targetAuditError;
+        if(targetAuditRows?.length)return corsError("This account has retained administrator audit records and cannot be deleted.",409,origin);
         // Require fresh authentication for destructive owner actions. The shared
         // auth helper already verified this exact session is still active.
         const authHeader=req.headers.get("Authorization")||"";
