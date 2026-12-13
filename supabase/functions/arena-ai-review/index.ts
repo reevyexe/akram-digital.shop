@@ -106,8 +106,8 @@ Deno.serve(async (req: Request) => {
       if(!isAdmin && report.submitted_by!==user.id && match.player_1!==user.id && match.player_2!==user.id)
         return jsonResponse({error:"You cannot review this fixture."},403,origin);
 
-      // Reports without the explicit, versioned two-player consent stay on the
-      // manual-review path. Never create a signed URL or send evidence to AI.
+      // Reports without the submitter's versioned attestation that both players
+      // agreed stay on manual review. Never sign or send evidence to AI.
       if(report.ai_processing_consent_version!=="2026-12-10-v1"||!report.ai_processing_consent_at){
         const {error:manualReviewUpdateError}=await admin.from("match_reports").update({
           ai_review_status:"not_configured",
