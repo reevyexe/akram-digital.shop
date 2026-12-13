@@ -373,8 +373,7 @@ begin
 
   return new;
 end;
-$function$
-
+$function$;
 
 CREATE TRIGGER players_close_registration_when_full
 AFTER INSERT OR UPDATE OF status ON public.players
