@@ -17,6 +17,25 @@ function cors(origin: string | null): Record<string, string> {
   };
 }
 
+function sessionIdFromValidatedJwt(token: string): string | null {
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[1]) return null;
+
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const bytes = Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes));
+    const sessionId = claims?.session_id;
+    return typeof sessionId === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)
+      ? sessionId
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function respond(body: Record<string, unknown>, status: number, origin: string | null) {
   return new Response(JSON.stringify(body), {
     status,
@@ -73,9 +92,22 @@ Deno.serve(async (req: Request) => {
     // Self-deletion is confirmed by the exact profile name. Removing another
     // player's account remains restricted to a recently reauthenticated owner.
     if (targetId !== caller.id) {
-      const lastSignInAt = caller.last_sign_in_at ? Date.parse(caller.last_sign_in_at) : Number.NaN;
-      const signInAgeMs = Date.now() - lastSignInAt;
-      if (!Number.isFinite(lastSignInAt) || signInAgeMs < -60_000 || signInAgeMs > 10 * 60_000) {
+      // getUser(token) above validates the JWT before its session_id claim is read.
+      // Check this exact session rather than last_sign_in_at, which another device
+      // can refresh without making the caller's current session recent.
+      const sessionId = sessionIdFromValidatedJwt(token);
+      if (!sessionId) {
+        return respond({ error: "For security, sign in again before removing another player's account." }, 403, origin);
+      }
+
+      stage = "verify_recent_session";
+      const { data: recentSession, error: recentSessionError } = await admin.rpc("is_recent_auth_session", {
+        p_session_id: sessionId,
+        p_user_id: caller.id,
+        p_max_age_seconds: 600,
+      });
+      if (recentSessionError) throw recentSessionError;
+      if (recentSession !== true) {
         return respond({ error: "For security, sign in again before removing another player's account." }, 403, origin);
       }
     }
