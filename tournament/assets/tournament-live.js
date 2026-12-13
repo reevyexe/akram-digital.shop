@@ -26,7 +26,7 @@
       return;
     }
     const { count, error: countError } = await db
-      .from('players')
+      .from('arena_player_directory')
       .select('id', { count: 'exact', head: true })
       .eq('tournament_id', event.id)
       .in('status', ['registered', 'active']);
