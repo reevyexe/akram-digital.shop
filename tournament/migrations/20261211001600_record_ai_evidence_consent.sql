@@ -120,3 +120,42 @@ BEFORE INSERT OR UPDATE
 ON public.match_reports
 FOR EACH ROW
 EXECUTE FUNCTION private.enforce_match_report_ai_consent();
+
+-- Enforce the consent requirement at the database claim boundary as well as
+-- in the Edge Function. A service-role caller cannot claim a report unless
+-- the versioned attestation and server-generated timestamp are both present.
+CREATE OR REPLACE FUNCTION public.claim_arena_ai_review(p_report_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  claimed boolean := false;
+BEGIN
+  UPDATE public.match_reports
+  SET ai_review_status = 'pending',
+      ai_review_started_at = statement_timestamp(),
+      ai_review_notes = 'AI visual review is in progress. Administrator approval is still required.'
+  WHERE id = p_report_id
+    AND status = 'pending'
+    AND ai_processing_consent_version = '2026-12-10-v1'
+    AND ai_processing_consent_at IS NOT NULL
+    AND (
+      ai_review_status = 'not_configured'
+      OR (
+        ai_review_status = 'pending'
+        AND (
+          ai_review_started_at IS NULL
+          OR ai_review_started_at < statement_timestamp() - interval '5 minutes'
+        )
+      )
+    )
+  RETURNING true INTO claimed;
+
+  RETURN coalesce(claimed, false);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.claim_arena_ai_review(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_arena_ai_review(uuid) TO service_role;
