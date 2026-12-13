@@ -59,7 +59,8 @@ VALUES
   );
 
 INSERT INTO public.matches (
-  id, tournament_id, player_1, player_2, stage, match_number, status
+  id, tournament_id, player_1, player_2, stage, match_number, status,
+  preparation_started_at, result_deadline_at
 )
 VALUES (
   '00000000-0000-4000-8000-000000000105',
@@ -68,7 +69,9 @@ VALUES (
   '00000000-0000-4000-8000-000000000104',
   'group',
   1,
-  'scheduled'
+  'scheduled',
+  statement_timestamp() - interval '13 hours',
+  statement_timestamp() + interval '1 hour'
 );
 
 INSERT INTO public.match_reports (
