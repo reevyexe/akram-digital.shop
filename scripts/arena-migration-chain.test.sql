@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(46);
+SELECT plan(50);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -181,6 +181,30 @@ SELECT ok(
   AND NOT has_function_privilege('authenticated', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid, 'EXECUTE')
   AND has_function_privilege('service_role', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid, 'EXECUTE'),
   'recent-session verification is service-role only'
+);
+
+SELECT ok(
+  NOT has_function_privilege('anon', to_regprocedure('private.can_post()')::oid, 'EXECUTE')
+  AND has_function_privilege('authenticated', to_regprocedure('private.can_post()')::oid, 'EXECUTE'),
+  'can_post is not callable by anon and remains available to authenticated users'
+);
+
+SELECT ok(
+  NOT has_function_privilege('anon', to_regprocedure('private.is_arena_admin()')::oid, 'EXECUTE')
+  AND has_function_privilege('authenticated', to_regprocedure('private.is_arena_admin()')::oid, 'EXECUTE'),
+  'is_arena_admin is not callable by anon and remains available to authenticated users'
+);
+
+SELECT ok(
+  NOT has_function_privilege('anon', to_regprocedure('private.is_arena_staff()')::oid, 'EXECUTE')
+  AND has_function_privilege('authenticated', to_regprocedure('private.is_arena_staff()')::oid, 'EXECUTE'),
+  'is_arena_staff remains authenticated-only'
+);
+
+SELECT ok(
+  NOT has_function_privilege('anon', to_regprocedure('private.visible_instagram_url(uuid)')::oid, 'EXECUTE')
+  AND has_function_privilege('authenticated', to_regprocedure('private.visible_instagram_url(uuid)')::oid, 'EXECUTE'),
+  'visible_instagram_url is not callable by anon and remains available to authenticated users'
 );
 
 -- Delete the synthetic Auth user as the test connection. The player-delete
