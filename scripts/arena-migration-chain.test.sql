@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(41);
+SELECT plan(45);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -10,6 +10,13 @@ INSERT INTO auth.users (id, email)
 VALUES
   ('00000000-0000-4000-8000-000000000101', 'arena-delete-trigger-test-1@example.invalid'),
   ('00000000-0000-4000-8000-000000000104', 'arena-delete-trigger-test-2@example.invalid');
+
+INSERT INTO auth.sessions (id, user_id, created_at, not_after)
+VALUES
+  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000101', statement_timestamp() - interval '5 minutes', statement_timestamp() + interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000101', statement_timestamp() - interval '11 minutes', statement_timestamp() + interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000203', '00000000-0000-4000-8000-000000000101', statement_timestamp() - interval '1 minute', statement_timestamp() - interval '1 second'),
+  ('00000000-0000-4000-8000-000000000204', '00000000-0000-4000-8000-000000000104', statement_timestamp() - interval '1 minute', statement_timestamp() + interval '1 hour');
 
 INSERT INTO public.tournaments (id, name, status, max_players)
 VALUES (
@@ -136,6 +143,42 @@ SELECT ok(
 SELECT ok(
   to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid IS NOT NULL,
   'recent-session verification function exists'
+);
+
+SELECT ok(
+  public.is_recent_auth_session(
+    '00000000-0000-4000-8000-000000000201',
+    '00000000-0000-4000-8000-000000000101',
+    600
+  ),
+  'recent-session verification accepts a fresh active session for its owner'
+);
+
+SELECT ok(
+  NOT public.is_recent_auth_session(
+    '00000000-0000-4000-8000-000000000202',
+    '00000000-0000-4000-8000-000000000101',
+    600
+  ),
+  'recent-session verification rejects a stale session'
+);
+
+SELECT ok(
+  NOT public.is_recent_auth_session(
+    '00000000-0000-4000-8000-000000000203',
+    '00000000-0000-4000-8000-000000000101',
+    600
+  ),
+  'recent-session verification rejects an expired session'
+);
+
+SELECT ok(
+  NOT public.is_recent_auth_session(
+    '00000000-0000-4000-8000-000000000204',
+    '00000000-0000-4000-8000-000000000101',
+    600
+  ),
+  'recent-session verification rejects a session belonging to another user'
 );
 
 SELECT ok(
