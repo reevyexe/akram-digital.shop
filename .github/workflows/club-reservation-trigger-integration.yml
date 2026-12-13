@@ -521,7 +521,7 @@ jobs:
           SQL
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DROP TABLE public.arena_ci_future_table"
 
-      - name: Execute all 50 pgTAP assertions
+      - name: Execute all 58 pgTAP assertions
         run: |
           set -euo pipefail
           output_file="$(mktemp)"
@@ -532,13 +532,13 @@ jobs:
             echo "At least one Arena pgTAP assertion failed."
             exit 1
           fi
-          if ! grep -Fxq '1..50' "$output_file"; then
-            echo "pgTAP did not emit the expected 1..50 plan."
+          if ! grep -Fxq '1..58' "$output_file"; then
+            echo "pgTAP did not emit the expected 1..58 plan."
             exit 1
           fi
           assertion_count="$(grep -Ec '^ok [0-9]+ ' "$output_file" || true)"
-          if [ "$assertion_count" -ne 50 ]; then
-            echo "Expected 50 passing pgTAP assertions; observed $assertion_count."
+          if [ "$assertion_count" -ne 58 ]; then
+            echo "Expected 58 passing pgTAP assertions; observed $assertion_count."
             exit 1
           fi
-          echo "PASS: all 50 Arena pgTAP assertions executed and passed on the synthetic baseline."
+          echo "PASS: all 58 Arena pgTAP assertions executed and passed on the synthetic baseline."

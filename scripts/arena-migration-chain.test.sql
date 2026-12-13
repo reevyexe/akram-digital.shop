@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(50);
+SELECT plan(58);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -59,7 +59,8 @@ VALUES
   );
 
 INSERT INTO public.matches (
-  id, tournament_id, player_1, player_2, stage, match_number, status
+  id, tournament_id, player_1, player_2, stage, match_number, status,
+  preparation_started_at, result_deadline_at
 )
 VALUES (
   '00000000-0000-4000-8000-000000000105',
@@ -68,7 +69,21 @@ VALUES (
   '00000000-0000-4000-8000-000000000104',
   'group',
   1,
-  'scheduled'
+  'scheduled',
+  statement_timestamp() - interval '13 hours',
+  statement_timestamp() + interval '1 hour'
+);
+
+INSERT INTO public.match_reports (
+  id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
+)
+VALUES (
+  '00000000-0000-4000-8000-000000000106',
+  '00000000-0000-4000-8000-000000000105',
+  '00000000-0000-4000-8000-000000000101',
+  2,
+  1,
+  'pending'
 );
 
 SELECT ok(
@@ -132,6 +147,31 @@ SELECT ok(
   AND NOT has_function_privilege('authenticated', to_regprocedure('public.is_active_auth_session(uuid,uuid)')::oid, 'EXECUTE')
   AND has_function_privilege('service_role', to_regprocedure('public.is_active_auth_session(uuid,uuid)')::oid, 'EXECUTE'),
   'active-session verification is service-role only'
+);
+
+SELECT is(
+  public.is_active_auth_session(
+    '00000000-0000-4000-8000-000000000201'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid
+  ),
+  true,
+  'active-session verification accepts a live session belonging to its user'
+);
+
+SELECT ok(
+  NOT public.is_active_auth_session(
+    '00000000-0000-4000-8000-000000000203'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid
+  ),
+  'active-session verification rejects an expired session'
+);
+
+SELECT ok(
+  NOT public.is_active_auth_session(
+    '00000000-0000-4000-8000-000000000204'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid
+  ),
+  'active-session verification rejects a session owned by another user'
 );
 
 SELECT ok(
@@ -223,6 +263,14 @@ SELECT ok(
 );
 
 SELECT ok(
+  NOT public.is_active_auth_session(
+    '00000000-0000-4000-8000-000000000201'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid
+  ),
+  'deleting an Auth user revokes the exact active-session record'
+);
+
+SELECT ok(
   to_regprocedure('private.has_active_session()')::oid IS NOT NULL
   AND NOT has_function_privilege('anon', to_regprocedure('private.has_active_session()')::oid, 'EXECUTE')
   AND has_function_privilege('authenticated', to_regprocedure('private.has_active_session()')::oid, 'EXECUTE'),
@@ -239,6 +287,36 @@ SELECT ok(
   AND NOT has_function_privilege('authenticated', to_regprocedure('public.claim_arena_ai_review(uuid)')::oid, 'EXECUTE')
   AND has_function_privilege('service_role', to_regprocedure('public.claim_arena_ai_review(uuid)')::oid, 'EXECUTE'),
   'AI review lease claim is service-role only'
+);
+
+SELECT is(
+  public.claim_arena_ai_review('00000000-0000-4000-8000-000000000106'::uuid),
+  true,
+  'AI review lease grants the first eligible claim'
+);
+
+SELECT ok(
+  NOT public.claim_arena_ai_review('00000000-0000-4000-8000-000000000106'::uuid),
+  'AI review lease rejects a concurrent claim while the first claim is fresh'
+);
+
+UPDATE public.match_reports
+SET ai_review_started_at = statement_timestamp() - interval '6 minutes'
+WHERE id = '00000000-0000-4000-8000-000000000106';
+
+SELECT is(
+  public.claim_arena_ai_review('00000000-0000-4000-8000-000000000106'::uuid),
+  true,
+  'AI review lease allows recovery after the five-minute claim timeout'
+);
+
+UPDATE public.match_reports
+SET ai_review_status = 'clear'
+WHERE id = '00000000-0000-4000-8000-000000000106';
+
+SELECT ok(
+  NOT public.claim_arena_ai_review('00000000-0000-4000-8000-000000000106'::uuid),
+  'AI review lease refuses to reclaim a completed review'
 );
 
 SELECT ok(

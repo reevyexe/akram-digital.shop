@@ -105,12 +105,32 @@ Deno.serve(async (req: Request) => {
       if(report.status!=="pending"||match.status!=="reported")return jsonResponse({error:"This screenshot is no longer awaiting review."},409,origin);
       if(!isAdmin && report.submitted_by!==user.id && match.player_1!==user.id && match.player_2!==user.id)
         return jsonResponse({error:"You cannot review this fixture."},403,origin);
+
+      // Reports without the submitter's versioned attestation that both players
+      // agreed stay on manual review. Never sign or send evidence to AI.
+      if(report.ai_processing_consent_version!=="2026-12-10-v1"||!report.ai_processing_consent_at){
+        const {error:manualReviewUpdateError}=await admin.from("match_reports").update({
+          ai_review_status:"not_configured",
+          ai_review_notes:"AI visual review was not requested. Administrator review is required."
+        }).eq("id",reportId);
+        if(manualReviewUpdateError)throw manualReviewUpdateError;
+        return jsonResponse({success:true,status:"manual_review_required",message:"AI visual review was not consented to; administrator review is required."},200,origin);
+      }
+
       const key=Deno.env.get("OPENAI_API_KEY");
       if(!key){
         const {error:unconfiguredUpdateError}=await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
         if(unconfiguredUpdateError)throw unconfiguredUpdateError;
         return jsonResponse({success:true,status:"not_configured",message:"AI review is not configured; the administrator can still review the screenshot."},200,origin);
       }
+
+      // Claim atomically before opening the evidence or calling the AI provider.
+      // Concurrent requests are rejected; interrupted claims become retryable
+      // after the database lease expires.
+      const {data:claimed,error:claimError}=await admin.rpc("claim_arena_ai_review",{p_report_id:reportId});
+      if(claimError)throw claimError;
+      if(claimed!==true)return jsonResponse({error:"This screenshot is already being reviewed or is no longer eligible."},409,origin);
+
       const {data:signed,error:signedError}=await admin.storage.from("arena-match-evidence").createSignedUrl(report.screenshot_path,600);
       if(signedError||!signed?.signedUrl)throw new Error("Screenshot could not be opened for AI review.");
       const playerIds=[match.player_1||match.player_1_archived_id,match.player_2||match.player_2_archived_id].filter(Boolean);

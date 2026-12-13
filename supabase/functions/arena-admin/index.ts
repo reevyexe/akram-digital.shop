@@ -1,4 +1,5 @@
 import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser, safeError } from "../_shared/http.ts";
+import { sessionIdFromValidatedJwt } from "../_shared/session.ts";
 
 type Json = Record<string, unknown>;
 
@@ -241,6 +242,18 @@ Deno.serve(async (req: Request) => {
       if(targetAdmin)return corsError("Administrator accounts are protected from player actions.",403,origin);
 
       if(decision==="delete"){
+        // Require fresh authentication for destructive owner actions. The shared
+        // auth helper already verified this exact session is still active.
+        const authHeader=req.headers.get("Authorization")||"";
+        const token=authHeader.startsWith("Bearer ")?authHeader.slice(7):"";
+        const sessionId=sessionIdFromValidatedJwt(token);
+        if(!sessionId)return corsError("For security, sign in again before deleting another player's account.",403,origin);
+        const {data:recentSession,error:recentSessionError}=await admin.rpc("is_recent_auth_session",{
+          p_session_id:sessionId,p_user_id:user.id,p_max_age_seconds:600
+        });
+        if(recentSessionError)throw recentSessionError;
+        if(recentSession!==true)return corsError("For security, sign in again before deleting another player's account.",403,origin);
+
         // Record the intent before the external Auth deletion so an audit failure cannot
         // leave a successfully deleted account with no corresponding audit trail.
         await writeAudit(admin,user.id,"player_delete_requested","player",targetId,{reason:"Owner-confirmed account deletion"});
