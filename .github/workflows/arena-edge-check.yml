@@ -2,9 +2,12 @@ name: Arena Edge Function Checks
 
 on:
   push:
-    branches: [main, arena-a-b-implementation]
+    branches: [main, arena-a-b-implementation, test-arena-migrations-integrated]
     paths:
       - "supabase/functions/**"
+      - "tournament/fixtures.html"
+      - "tournament/rules.html"
+      - "legal.html"
       - ".github/workflows/arena-edge-check.yml"
   pull_request:
     paths:
@@ -30,3 +33,63 @@ jobs:
           deno check supabase/functions/arena-ai-review/index.ts
           deno check supabase/functions/register-player/index.ts
           deno check supabase/functions/verify-email/index.ts
+          deno test supabase/functions/_shared/session_test.ts
+      - name: Verify privileged session and AI lease guards are wired
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          checks = {
+              "supabase/functions/_shared/http.ts": [
+                  'admin.rpc("is_active_auth_session"',
+                  "sessionIdFromValidatedJwt(token)",
+              ],
+              "supabase/functions/manage-player-account/index.ts": [
+                  'admin.rpc("is_active_auth_session"',
+                  'admin.rpc("is_recent_auth_session"',
+              ],
+              "supabase/functions/arena-admin/index.ts": [
+                  'admin.rpc("is_recent_auth_session"',
+                  'sessionIdFromValidatedJwt(token)',
+                  'admin.from("admin_audit_log")',
+                  "retained administrator audit records",
+              ],
+              "supabase/functions/arena-ai-review/index.ts": [
+                  'admin.rpc("claim_arena_ai_review"',
+                  '.select("ai_review_started_at")',
+                  '.eq("ai_review_started_at",claimStartedAt)',
+                  '.eq("status","pending")',
+                  'report.ai_processing_consent_version!=="2026-12-10-v1"',
+                  "report.ai_processing_consent_at",
+              ],
+              "tournament/fixtures.html": [
+                  "ai_processing_consent_version",
+                  "aiConsent.checked",
+                  "I confirm both players agree",
+              ],
+              "legal.html": [
+                  "only when the submitting player records the versioned attestation",
+                  "Without that attestation, the screenshot is not sent for AI processing",
+              ],
+              "tournament/rules.html": [
+                  "AI assistance is optional",
+                  "Without that attestation, no AI processing occurs",
+              ],
+          }
+
+          for filename, markers in checks.items():
+              source = Path(filename).read_text(encoding="utf-8")
+              for marker in markers:
+                  if marker not in source:
+                      raise SystemExit(f"Missing security guard {marker!r} in {filename}")
+
+          ai_source = Path("supabase/functions/arena-ai-review/index.ts").read_text(encoding="utf-8")
+          if ai_source.index("report.ai_processing_consent_version") > ai_source.index("claim_arena_ai_review"):
+              raise SystemExit("AI consent must be checked before attempting to claim a review.")
+          if ai_source.index("report.ai_processing_consent_version") > ai_source.index("createSignedUrl"):
+              raise SystemExit("AI consent must be checked before evidence retrieval.")
+          if ai_source.index("claim_arena_ai_review") > ai_source.index("createSignedUrl"):
+              raise SystemExit("AI review lease must be claimed before evidence retrieval.")
+
+          print("PASS: active-session, recent-owner-session, and AI-review lease guards are wired.")
+          PY

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { sessionIdFromValidatedJwt } from "../_shared/session.ts";
 
 const allowedOrigins = new Set([
   "https://reevyexe.store",
@@ -52,6 +53,9 @@ Deno.serve(async (req: Request) => {
     const { data: authData, error: authError } = await verifier.auth.getUser(token);
     if (authError || !authData.user) return respond({ error: "Your session is invalid. Sign in again." }, 401, origin);
     const caller = authData.user;
+    // Extract the session claim only after Auth has validated the JWT.
+    const sessionId = sessionIdFromValidatedJwt(token);
+    if (!sessionId) return respond({ error: "Your session is invalid. Sign in again." }, 401, origin);
 
     stage = "verify_recent_identity";
     if (!caller.email_confirmed_at) {
@@ -70,20 +74,20 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "Choose a valid player account." }, 400, origin);
     }
 
-    // Self-deletion is confirmed by the exact profile name. Removing another
-    // player's account remains restricted to a recently reauthenticated owner.
-    if (targetId !== caller.id) {
-      const lastSignInAt = caller.last_sign_in_at ? Date.parse(caller.last_sign_in_at) : Number.NaN;
-      const signInAgeMs = Date.now() - lastSignInAt;
-      if (!Number.isFinite(lastSignInAt) || signInAgeMs < -60_000 || signInAgeMs > 10 * 60_000) {
-        return respond({ error: "For security, sign in again before removing another player's account." }, 403, origin);
-      }
-    }
-
     stage = "create_admin_client";
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+
+    stage = "verify_active_session";
+    const { data: activeSession, error: activeSessionError } = await admin.rpc("is_active_auth_session", {
+      p_session_id: sessionId,
+      p_user_id: caller.id,
+    });
+    if (activeSessionError) throw activeSessionError;
+    if (activeSession !== true) {
+      return respond({ error: "Your session is invalid. Sign in again." }, 401, origin);
+    }
 
     stage = "rate_limit";
     const { data: rateAllowed, error: rateError } = await admin.rpc("consume_function_rate_limit", {
@@ -92,6 +96,23 @@ Deno.serve(async (req: Request) => {
     if (rateError) throw rateError;
     if (rateAllowed !== true) return respond({ error: "Too many account-management attempts. Please try again later." }, 429, origin);
 
+    // This endpoint is self-service only. Owner-driven removal goes through
+    // arena-admin, which records the administrative action before deletion.
+    if (targetId !== caller.id) {
+      return respond({ error: "Use the administrator account-removal workflow to remove another player." }, 403, origin);
+    }
+
+    stage = "verify_recent_session";
+    const { data: recentSession, error: recentSessionError } = await admin.rpc("is_recent_auth_session", {
+      p_session_id: sessionId,
+      p_user_id: caller.id,
+      p_max_age_seconds: 600,
+    });
+    if (recentSessionError) throw recentSessionError;
+    if (recentSession !== true) {
+      return respond({ error: "For security, sign in again before deleting your account." }, 403, origin);
+    }
+
     stage = "load_target_player";
     const { data: target, error: targetError } = await admin
       .from("players").select("id,display_name").eq("id", targetId).maybeSingle();
@@ -99,15 +120,6 @@ Deno.serve(async (req: Request) => {
     if (!target) return respond({ error: "That player profile no longer exists." }, 404, origin);
     if (!confirmation || confirmation !== target.display_name) {
       return respond({ error: "Type the player's exact display name to confirm deletion." }, 400, origin);
-    }
-
-    const deletingSomeoneElse = targetId !== caller.id;
-    stage = "check_caller_role";
-    const { data: callerRole, error: callerRoleError } = await admin
-      .from("tournament_admins").select("role").eq("user_id", caller.id).maybeSingle();
-    if (callerRoleError) throw callerRoleError;
-    if (deletingSomeoneElse && callerRole?.role !== "owner") {
-      return respond({ error: "Only the site owner can remove another player's account." }, 403, origin);
     }
 
     stage = "protect_target_role";
@@ -126,17 +138,15 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "This account has retained administrator audit records and cannot be deleted." }, 409, origin);
     }
 
-    if (!deletingSomeoneElse) {
-      stage = "revoke_self_sessions";
-      const { error: revokeError } = await admin.auth.admin.signOut(token, "global");
-      if (revokeError) {
-        console.error("manage-player-account session revocation failed", {
-          stage, code: revokeError.code ?? "unknown",
-        });
-        return respond({
-          error: "Your sessions could not be revoked, so the account was not deleted. Please try again.",
-        }, 503, origin);
-      }
+    stage = "revoke_self_sessions";
+    const { error: revokeError } = await admin.auth.admin.signOut(token, "global");
+    if (revokeError) {
+      console.error("manage-player-account session revocation failed", {
+        stage, code: revokeError.code ?? "unknown",
+      });
+      return respond({
+        error: "Your sessions could not be revoked, so the account was not deleted. Please try again.",
+      }, 503, origin);
     }
 
     stage = "delete_auth_user";
@@ -150,7 +160,7 @@ Deno.serve(async (req: Request) => {
       }, 409, origin);
     }
 
-    return respond({ success: true, self_deleted: !deletingSomeoneElse }, 200, origin);
+    return respond({ success: true, self_deleted: true }, 200, origin);
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "UnknownError";
     const errorCode = error && typeof error === "object" && "code" in error

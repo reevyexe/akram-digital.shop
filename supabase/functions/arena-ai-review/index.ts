@@ -30,6 +30,7 @@ async function askAI(input: any[], schemaName: string, schema: Record<string, un
     headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL,
+      store: false,
       input,
       max_output_tokens: 700,
       text: { format: { type: "json_schema", name: schemaName, strict: true, schema } }
@@ -105,12 +106,38 @@ Deno.serve(async (req: Request) => {
       if(report.status!=="pending"||match.status!=="reported")return jsonResponse({error:"This screenshot is no longer awaiting review."},409,origin);
       if(!isAdmin && report.submitted_by!==user.id && match.player_1!==user.id && match.player_2!==user.id)
         return jsonResponse({error:"You cannot review this fixture."},403,origin);
+
+      // Reports without the submitter's versioned attestation that both players
+      // agreed stay on manual review. Never sign or send evidence to AI.
+      if(report.ai_processing_consent_version!=="2026-12-10-v1"||!report.ai_processing_consent_at){
+        const {error:manualReviewUpdateError}=await admin.from("match_reports").update({
+          ai_review_status:"not_configured",
+          ai_review_notes:"AI visual review was not requested. Administrator review is required."
+        }).eq("id",reportId);
+        if(manualReviewUpdateError)throw manualReviewUpdateError;
+        return jsonResponse({success:true,status:"manual_review_required",message:"AI visual review was not consented to; administrator review is required."},200,origin);
+      }
+
       const key=Deno.env.get("OPENAI_API_KEY");
       if(!key){
         const {error:unconfiguredUpdateError}=await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
         if(unconfiguredUpdateError)throw unconfiguredUpdateError;
         return jsonResponse({success:true,status:"not_configured",message:"AI review is not configured; the administrator can still review the screenshot."},200,origin);
       }
+
+      // Claim atomically before opening the evidence or calling the AI provider.
+      // Concurrent requests are rejected; interrupted claims become retryable
+      // after the database lease expires.
+      const {data:claimed,error:claimError}=await admin.rpc("claim_arena_ai_review",{p_report_id:reportId});
+      if(claimError)throw claimError;
+      if(claimed!==true)return jsonResponse({error:"This screenshot is already being reviewed or is no longer eligible."},409,origin);
+
+      const {data:claimRow,error:claimReadError}=await admin.from("match_reports")
+        .select("ai_review_started_at").eq("id",reportId).maybeSingle();
+      if(claimReadError)throw claimReadError;
+      const claimStartedAt=claimRow?.ai_review_started_at;
+      if(!claimStartedAt)throw new Error("The AI review lease could not be confirmed.");
+
       const {data:signed,error:signedError}=await admin.storage.from("arena-match-evidence").createSignedUrl(report.screenshot_path,600);
       if(signedError||!signed?.signedUrl)throw new Error("Screenshot could not be opened for AI review.");
       const playerIds=[match.player_1||match.player_1_archived_id,match.player_2||match.player_2_archived_id].filter(Boolean);
@@ -125,7 +152,7 @@ Deno.serve(async (req: Request) => {
         "Identify the two displayed base teams, the visible final score, and any visible match statistics if present.",
         "Compare the displayed teams to the declared base teams below. Player choices and formations are unrestricted; only each base team identity must match.",
         "A screenshot can be edited or fabricated. You cannot authenticate its origin. Never declare it genuine or approve a result; only report visual consistency and uncertainty.",
-        `Fixture: ${p1?.display_name||"Player 1"} (base team: ${p1?.base_team_name||"unknown"}) vs ${p2?.display_name||"Player 2"} (base team: ${p2?.base_team_name||"unknown"}).`,
+        `Fixture: Player 1 (base team: ${p1?.base_team_name||"unknown"}) vs Player 2 (base team: ${p2?.base_team_name||"unknown"}).`,
         `Submitted score, Player 1–Player 2: ${proposed1}–${proposed2}.`,
         "If text or logos are unclear, set screenshot_clear false and mark confidence low. Compare score orientation carefully."
       ].join("\n");
@@ -163,8 +190,12 @@ Deno.serve(async (req: Request) => {
         "Summary: "+result.summary,
         "Issues: "+(result.issues||[]).join("; ")
       ].join("\n");
-      const {error:reviewUpdateError}=await admin.from("match_reports").update({ai_review_status:status,ai_review_notes:notes}).eq("id",reportId);
+      const {data:updatedReport,error:reviewUpdateError}=await admin.from("match_reports")
+        .update({ai_review_status:status,ai_review_notes:notes})
+        .eq("id",reportId).eq("status","pending").eq("ai_review_started_at",claimStartedAt)
+        .select("id").maybeSingle();
       if(reviewUpdateError)throw reviewUpdateError;
+      if(!updatedReport)return jsonResponse({error:"The review lease expired or the screenshot was already resolved."},409,origin);
       if(status!=="clear"){
         const reviewBody=notes+"\nFixture: "+(p1?.display_name||"Player 1")+" vs "+(p2?.display_name||"Player 2")+".";
         await createAdminReview(admin,"screenshot_review","Screenshot needs manual review",reviewBody,match.id);
