@@ -33,6 +33,15 @@ SELECT diag(
   ), 'missing')
 );
 
+SELECT diag(
+  'literal recent-session result=' ||
+  public.is_recent_auth_session(
+    '00000000-0000-4000-8000-000000000201'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid,
+    600
+  )::text
+);
+
 INSERT INTO public.tournaments (id, name, status, max_players)
 VALUES (
   '00000000-0000-4000-8000-000000000102',
