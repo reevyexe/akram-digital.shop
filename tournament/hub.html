@@ -50,7 +50,8 @@ const moderateCommunityContent=async(type,id,table)=>{
  let result;
  try{result=await invoke()}catch(error){result={error}}
  if(result.error){try{result=await invoke()}catch(error){result={error}}}
- if(result.error||!result.data?.success){
+ const allowedStatuses=['administrator_review','automatic_first_warning','already_reviewed','safe','empty'];
+ if(result.error||!result.data?.success||!allowedStatuses.includes(result.data.status)){
   const {data:removed,error:cleanupError}=await db.from(table).delete().eq('id',id).select('id').maybeSingle();
   if(cleanupError||!removed){
    console.error('Community moderation failed and content withdrawal could not be confirmed.',{type,id,error:cleanupError?.message||result.error?.message});
