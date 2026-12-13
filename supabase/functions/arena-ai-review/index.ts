@@ -131,6 +131,12 @@ Deno.serve(async (req: Request) => {
       if(claimError)throw claimError;
       if(claimed!==true)return jsonResponse({error:"This screenshot is already being reviewed or is no longer eligible."},409,origin);
 
+      const {data:claimRow,error:claimReadError}=await admin.from("match_reports")
+        .select("ai_review_started_at").eq("id",reportId).maybeSingle();
+      if(claimReadError)throw claimReadError;
+      const claimStartedAt=claimRow?.ai_review_started_at;
+      if(!claimStartedAt)throw new Error("The AI review lease could not be confirmed.");
+
       const {data:signed,error:signedError}=await admin.storage.from("arena-match-evidence").createSignedUrl(report.screenshot_path,600);
       if(signedError||!signed?.signedUrl)throw new Error("Screenshot could not be opened for AI review.");
       const playerIds=[match.player_1||match.player_1_archived_id,match.player_2||match.player_2_archived_id].filter(Boolean);
@@ -183,8 +189,12 @@ Deno.serve(async (req: Request) => {
         "Summary: "+result.summary,
         "Issues: "+(result.issues||[]).join("; ")
       ].join("\n");
-      const {error:reviewUpdateError}=await admin.from("match_reports").update({ai_review_status:status,ai_review_notes:notes}).eq("id",reportId);
+      const {data:updatedReport,error:reviewUpdateError}=await admin.from("match_reports")
+        .update({ai_review_status:status,ai_review_notes:notes})
+        .eq("id",reportId).eq("status","pending").eq("ai_review_started_at",claimStartedAt)
+        .select("id").maybeSingle();
       if(reviewUpdateError)throw reviewUpdateError;
+      if(!updatedReport)return jsonResponse({error:"The review lease expired or the screenshot was already resolved."},409,origin);
       if(status!=="clear"){
         const reviewBody=notes+"\nFixture: "+(p1?.display_name||"Player 1")+" vs "+(p2?.display_name||"Player 2")+".";
         await createAdminReview(admin,"screenshot_review","Screenshot needs manual review",reviewBody,match.id);
