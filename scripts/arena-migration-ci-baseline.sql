@@ -283,14 +283,98 @@ CREATE TRIGGER players_sync_club_reservation
 AFTER INSERT OR DELETE OR UPDATE OF club_id, status ON public.players
 FOR EACH ROW EXECUTE FUNCTION public.sync_club_reservation();
 
+-- Preserve the current full-capacity group draw. The unapproved ten-day scheduling rule is intentionally absent.
 CREATE OR REPLACE FUNCTION private.close_registration_when_full()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  RETURN NEW;
-END;
-$$;
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  capacity integer;
+  current_status text;
+  registered_count integer;
+  player_ids uuid[];
+  new_group_id uuid;
+  group_index integer;
+  player_index integer;
+  group_names text[] := array['Group A','Group B','Group C','Group D'];
+begin
+  if new.status not in ('registered','active') then
+    return new;
+  end if;
+
+  select t.max_players,t.status into capacity,current_status
+  from public.tournaments t
+  where t.id = new.tournament_id
+  for update;
+
+  if capacity is null or current_status <> 'registration_open' then
+    return new;
+  end if;
+
+  select count(*) into registered_count
+  from public.players p
+  where p.tournament_id = new.tournament_id
+    and p.status in ('registered','active');
+
+  if registered_count < capacity then
+    return new;
+  end if;
+
+  update public.tournaments
+  set status = 'registration_closed',
+      registration_closed_at = coalesce(registration_closed_at,now())
+  where id = new.tournament_id and status = 'registration_open';
+
+  -- The first Arena tournament is a 16-player competition: draw once, then lock groups.
+  if capacity = 16
+     and not exists (select 1 from public.groups g where g.tournament_id = new.tournament_id) then
+    select array_agg(p.id order by random()) into player_ids
+    from public.players p
+    where p.tournament_id = new.tournament_id
+      and p.status in ('registered','active');
+
+    if coalesce(cardinality(player_ids),0) = 16 then
+      for group_index in 1..4 loop
+        insert into public.groups(tournament_id,name)
+        values (new.tournament_id,group_names[group_index])
+        returning id into new_group_id;
+
+        for player_index in ((group_index - 1) * 4 + 1)..(group_index * 4) loop
+          update public.players
+          set group_id = new_group_id
+          where id = player_ids[player_index];
+        end loop;
+      end loop;
+
+      insert into public.matches(tournament_id,group_id,player_1,player_2,stage,match_number,status,
+                                 player_1_base_team_snapshot,player_2_base_team_snapshot)
+      select new.tournament_id,pairs.group_id,pairs.player_1,pairs.player_2,'group',pairs.match_number,'scheduled',
+             c1.name,c2.name
+      from (
+        select g.id as group_id,p1.id as player_1,p2.id as player_2,
+               row_number() over (partition by g.id order by random())::integer as match_number
+        from public.groups g
+        join public.players p1 on p1.group_id = g.id
+        join public.players p2 on p2.group_id = g.id and p1.id < p2.id
+        where g.tournament_id = new.tournament_id
+      ) pairs
+      join public.players p1 on p1.id=pairs.player_1
+      join public.players p2 on p2.id=pairs.player_2
+      left join public.clubs c1 on c1.id=p1.club_id
+      left join public.clubs c2 on c2.id=p2.club_id;
+
+      update public.tournaments
+      set draw_at = coalesce(draw_at,now())
+      where id = new.tournament_id;
+    end if;
+  end if;
+
+  return new;
+end;
+$function$
+
 
 CREATE TRIGGER players_close_registration_when_full
 AFTER INSERT OR UPDATE OF status ON public.players

@@ -433,13 +433,10 @@ SELECT ok(
 );
 
 SELECT ok(
-  position(
-    'coalesce(registration_closed_at,now())+interval''10days'''
-    in replace(lower(pg_get_functiondef('private.close_registration_when_full()'::regprocedure)), ' ', '')
-  ) > 0,
-  'full registration sets the scheduled start to ten days after the closure timestamp'
+  position('insert into public.matches' in lower(pg_get_functiondef('private.close_registration_when_full()'::regprocedure))) > 0
+  AND position('scheduled_start_at' in lower(pg_get_functiondef('private.close_registration_when_full()'::regprocedure))) = 0,
+  'full registration retains the existing group draw without overriding the owner-selected start date'
 );
-
 SELECT ok(
   EXISTS (
     SELECT 1
