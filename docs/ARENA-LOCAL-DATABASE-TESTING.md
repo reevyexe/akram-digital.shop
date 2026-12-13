@@ -7,7 +7,7 @@ This workflow tests Arena SQL migrations on an isolated Supabase stack running o
 - The production project is used only to export a **schema-only** snapshot. The dump command does not export table data by default.
 - The snapshot stays in `.local/`, which is git-ignored. Never commit or upload it.
 - The test script copies the snapshot and only the migration files you select into a temporary Supabase workspace.
-- That workspace has no linked-project metadata. The script runs `supabase start`, the default local `supabase db reset`, `supabase test db` for the 41 pgTAP smoke checks, and finally `supabase stop --no-backup` to remove disposable test database volumes; it never runs `db push`, `db reset --linked`, `apply_migration`, or any production write.
+- That workspace has no linked-project metadata. The script runs `supabase start`, the default local `supabase db reset`, `supabase test db` for the 45 pgTAP smoke checks, and finally `supabase stop --no-backup` to remove disposable test database volumes; it never runs `db push`, `db reset --linked`, `apply_migration`, or any production write.
 - Do not put production users, match evidence, secrets, API keys, or database passwords into test fixtures.
 
 ## One-time setup (Windows)
@@ -56,20 +56,20 @@ git switch --track origin/test-arena-migrations-integrated
 )
 ```
 
-For an individual migration, pass its path with `-SkipSmokeTests`; this explicitly performs SQL replay only and does not run the 41-check suite:
+For an individual migration, pass its path with `-SkipSmokeTests`; this explicitly performs SQL replay only and does not run the 45-check suite:
 
 ```powershell
 .\\scripts\\test-arena-migrations.ps1 -Migration "tournament/migrations/<migration-file>.sql" -SkipSmokeTests
 ```
 
-The script creates a fresh, GUID-suffixed disposable workspace under `.local/arena-migration-test-*`; it refuses to reuse a path that already exists. Workspace preparation, stack shutdown, and cleanup are protected by nested `try/finally` blocks. Cleanup verifies the generated workspace name and `.local` parent before deleting only that run's workspace, including when setup or shutdown fails. It never recursively deletes the former shared `.local/arena-migration-test` path. The script applies the local schema baseline first and replays the selected migration(s) against a fresh local database. The complete eight-migration chain is required for the 41 schema/privilege, deletion-behavior and screenshot-submission smoke checks. Those checks do not replace application-level, concurrency, or multi-user behavior tests.
+The script creates a fresh, GUID-suffixed disposable workspace under `.local/arena-migration-test-*`; it refuses to reuse a path that already exists. Workspace preparation, stack shutdown, and cleanup are protected by nested `try/finally` blocks. Cleanup verifies the generated workspace name and `.local` parent before deleting only that run's workspace, including when setup or shutdown fails. It never recursively deletes the former shared `.local/arena-migration-test` path. The script applies the local schema baseline first and replays the selected migration(s) against a fresh local database. The complete eight-migration chain is required for the 45 schema/privilege, deletion-behavior and screenshot-submission smoke checks. Those checks do not replace application-level, concurrency, or multi-user behavior tests.
 
 ## Important limitations
 
 - The snapshot includes `public` and `private`. Supabase's local stack supplies its own Auth and Storage schemas. If a migration depends on custom production triggers or policies inside managed schemas, those customizations must be captured and reviewed separately before claiming a complete integration test.
 - This is a snapshot of the database at the time of export. Refresh it after production schema changes.
 - The repository currently stores Arena migrations in `tournament/migrations/`, not the standard `supabase/migrations/` directory. The test script deliberately copies only the selected files into a temporary standard Supabase migration directory; it does not move or rewrite the repository's migration history.
-- GitHub Actions also runs a separate, data-free synthetic PostgreSQL 17 baseline: it replays all eight pending migrations and executes the same 41 pgTAP assertions. The synthetic fixture models the pre-chain contracts required by those migrations and uses the repository's actual account-deletion trigger implementation. It contains no production rows, credentials, or private schema dump. At the time of this review, the live catalog has 28 public tables with RLS enabled, while the synthetic fixture defines 13 public tables; it therefore does not reproduce the complete production table set or every table-specific policy and ACL.
+- GitHub Actions also runs a separate, data-free synthetic PostgreSQL 17 baseline: it replays all eight pending migrations and executes the same 45 pgTAP assertions. The synthetic fixture models the pre-chain contracts required by those migrations and uses the repository's actual account-deletion trigger implementation. It contains no production rows, credentials, or private schema dump. At the time of this review, the live catalog has 28 public tables with RLS enabled, while the synthetic fixture defines 13 public tables; it therefore does not reproduce the complete production table set or every table-specific policy and ACL.
 - The synthetic CI baseline is useful for deterministic SQL-chain regression coverage, but it is not a substitute for replay against the private schema-only snapshot. It cannot prove that every pre-chain object, policy, trigger, extension, or privilege in the live database matches the synthetic fixture.
 - The private baseline remains local-only and must never be committed or uploaded. A green synthetic CI run must not be described as proof of private-baseline compatibility.
 
