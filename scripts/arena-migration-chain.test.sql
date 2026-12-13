@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(41);
+SELECT plan(46);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -10,6 +10,13 @@ INSERT INTO auth.users (id, email)
 VALUES
   ('00000000-0000-4000-8000-000000000101', 'arena-delete-trigger-test-1@example.invalid'),
   ('00000000-0000-4000-8000-000000000104', 'arena-delete-trigger-test-2@example.invalid');
+
+INSERT INTO auth.sessions (id, user_id, created_at, not_after)
+VALUES
+  ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000101', statement_timestamp() - interval '5 minutes', statement_timestamp() + interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000101', statement_timestamp() - interval '11 minutes', statement_timestamp() + interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000203', '00000000-0000-4000-8000-000000000101', statement_timestamp() - interval '1 minute', statement_timestamp() - interval '1 second'),
+  ('00000000-0000-4000-8000-000000000204', '00000000-0000-4000-8000-000000000104', statement_timestamp() - interval '1 minute', statement_timestamp() + interval '1 hour');
 
 INSERT INTO public.tournaments (id, name, status, max_players)
 VALUES (
@@ -63,12 +70,6 @@ VALUES (
   1,
   'scheduled'
 );
-
--- Delete the synthetic Auth user as the test connection. The player-delete
--- trigger itself runs as its dedicated SECURITY DEFINER owner, matching the
--- privilege boundary exercised by a Supabase Auth cascade.
-DELETE FROM auth.users
-WHERE id = '00000000-0000-4000-8000-000000000101';
 
 SELECT ok(
   EXISTS (
@@ -138,11 +139,63 @@ SELECT ok(
   'recent-session verification function exists'
 );
 
+SELECT is(
+  public.is_recent_auth_session(
+    '00000000-0000-4000-8000-000000000201'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid,
+    600
+  ),
+  true,
+  'recent-session verification accepts a fresh active session for its owner'
+);
+
+SELECT ok(
+  NOT public.is_recent_auth_session(
+    '00000000-0000-4000-8000-000000000202',
+    '00000000-0000-4000-8000-000000000101',
+    600
+  ),
+  'recent-session verification rejects a stale session'
+);
+
+SELECT ok(
+  NOT public.is_recent_auth_session(
+    '00000000-0000-4000-8000-000000000203',
+    '00000000-0000-4000-8000-000000000101',
+    600
+  ),
+  'recent-session verification rejects an expired session'
+);
+
+SELECT ok(
+  NOT public.is_recent_auth_session(
+    '00000000-0000-4000-8000-000000000204',
+    '00000000-0000-4000-8000-000000000101',
+    600
+  ),
+  'recent-session verification rejects a session belonging to another user'
+);
+
 SELECT ok(
   NOT has_function_privilege('anon', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid, 'EXECUTE')
   AND NOT has_function_privilege('authenticated', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid, 'EXECUTE')
   AND has_function_privilege('service_role', to_regprocedure('public.is_recent_auth_session(uuid,uuid,integer)')::oid, 'EXECUTE'),
   'recent-session verification is service-role only'
+);
+
+-- Delete the synthetic Auth user as the test connection. The player-delete
+-- trigger itself runs as its dedicated SECURITY DEFINER owner, matching the
+-- privilege boundary exercised by a Supabase Auth cascade.
+DELETE FROM auth.users
+WHERE id = '00000000-0000-4000-8000-000000000101';
+
+SELECT ok(
+  NOT public.is_recent_auth_session(
+    '00000000-0000-4000-8000-000000000201'::uuid,
+    '00000000-0000-4000-8000-000000000101'::uuid,
+    600
+  ),
+  'deleting an Auth user removes the session freshness record'
 );
 
 SELECT ok(
