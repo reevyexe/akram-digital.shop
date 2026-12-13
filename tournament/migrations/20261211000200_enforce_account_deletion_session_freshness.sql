@@ -142,6 +142,22 @@ as $function$
     );
 $function$;
 
+-- These RPC helpers are only needed by authenticated Arena clients. Their
+-- previous anon EXECUTE grants were unnecessary, even though the helpers
+-- returned false/null for anonymous callers. Remove both direct and inherited
+-- PUBLIC access, then retain the authenticated policy/UI call path.
+revoke all on function private.can_post() from public, anon;
+grant execute on function private.can_post() to authenticated;
+
+revoke all on function private.is_arena_admin() from public, anon;
+grant execute on function private.is_arena_admin() to authenticated;
+
+revoke all on function private.is_arena_staff() from public, anon;
+grant execute on function private.is_arena_staff() to authenticated;
+
+revoke all on function private.visible_instagram_url(uuid) from public, anon;
+grant execute on function private.visible_instagram_url(uuid) to authenticated;
+
 create or replace function public.is_active_auth_session(
   p_session_id uuid,
   p_user_id uuid
