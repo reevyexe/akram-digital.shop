@@ -6,6 +6,8 @@ on:
     paths:
       - "supabase/functions/**"
       - "tournament/fixtures.html"
+      - "tournament/rules.html"
+      - "legal.html"
       - ".github/workflows/arena-edge-check.yml"
   pull_request:
     paths:
@@ -59,6 +61,14 @@ jobs:
                   "ai_processing_consent_version",
                   "aiConsent.checked",
                   "I confirm both players agree",
+              ],
+              "legal.html": [
+                  "only when the submitting player records the versioned attestation",
+                  "Without that attestation, the screenshot is not sent for AI processing",
+              ],
+              "tournament/rules.html": [
+                  "AI assistance is optional",
+                  "Without that attestation, no AI processing occurs",
               ],
           }
 
