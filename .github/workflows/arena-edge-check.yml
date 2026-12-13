@@ -69,6 +69,8 @@ jobs:
                       raise SystemExit(f"Missing security guard {marker!r} in {filename}")
 
           ai_source = Path("supabase/functions/arena-ai-review/index.ts").read_text(encoding="utf-8")
+          if ai_source.index("report.ai_processing_consent_version") > ai_source.index("claim_arena_ai_review"):
+              raise SystemExit("AI consent must be checked before attempting to claim a review.")
           if ai_source.index("report.ai_processing_consent_version") > ai_source.index("createSignedUrl"):
               raise SystemExit("AI consent must be checked before evidence retrieval.")
           if ai_source.index("claim_arena_ai_review") > ai_source.index("createSignedUrl"):
