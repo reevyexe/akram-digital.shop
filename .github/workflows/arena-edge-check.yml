@@ -31,3 +31,38 @@ jobs:
           deno check supabase/functions/register-player/index.ts
           deno check supabase/functions/verify-email/index.ts
           deno test supabase/functions/_shared/session_test.ts
+      - name: Verify privileged session and AI lease guards are wired
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          checks = {
+              "supabase/functions/_shared/http.ts": [
+                  'admin.rpc("is_active_auth_session"',
+                  "sessionIdFromValidatedJwt(token)",
+              ],
+              "supabase/functions/manage-player-account/index.ts": [
+                  'admin.rpc("is_active_auth_session"',
+                  'admin.rpc("is_recent_auth_session"',
+              ],
+              "supabase/functions/arena-admin/index.ts": [
+                  'admin.rpc("is_recent_auth_session"',
+                  'sessionIdFromValidatedJwt(token)',
+              ],
+              "supabase/functions/arena-ai-review/index.ts": [
+                  'admin.rpc("claim_arena_ai_review"',
+              ],
+          }
+
+          for filename, markers in checks.items():
+              source = Path(filename).read_text(encoding="utf-8")
+              for marker in markers:
+                  if marker not in source:
+                      raise SystemExit(f"Missing security guard {marker!r} in {filename}")
+
+          ai_source = Path("supabase/functions/arena-ai-review/index.ts").read_text(encoding="utf-8")
+          if ai_source.index("claim_arena_ai_review") > ai_source.index("createSignedUrl"):
+              raise SystemExit("AI review lease must be claimed before evidence retrieval.")
+
+          print("PASS: active-session, recent-owner-session, and AI-review lease guards are wired.")
+          PY
