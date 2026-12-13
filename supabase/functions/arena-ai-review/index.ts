@@ -111,6 +111,14 @@ Deno.serve(async (req: Request) => {
         if(unconfiguredUpdateError)throw unconfiguredUpdateError;
         return jsonResponse({success:true,status:"not_configured",message:"AI review is not configured; the administrator can still review the screenshot."},200,origin);
       }
+
+      // Claim atomically before opening the evidence or calling the AI provider.
+      // Concurrent requests are rejected; interrupted claims become retryable
+      // after the database lease expires.
+      const {data:claimed,error:claimError}=await admin.rpc("claim_arena_ai_review",{p_report_id:reportId});
+      if(claimError)throw claimError;
+      if(claimed!==true)return jsonResponse({error:"This screenshot is already being reviewed or is no longer eligible."},409,origin);
+
       const {data:signed,error:signedError}=await admin.storage.from("arena-match-evidence").createSignedUrl(report.screenshot_path,600);
       if(signedError||!signed?.signedUrl)throw new Error("Screenshot could not be opened for AI review.");
       const playerIds=[match.player_1||match.player_1_archived_id,match.player_2||match.player_2_archived_id].filter(Boolean);
