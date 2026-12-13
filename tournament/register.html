@@ -92,7 +92,7 @@
     }
 
     const { data: existing, error: existingError } = await client
-      .from("players").select("id").eq("id", session.user.id).maybeSingle();
+      .from("arena_player_directory").select("id").eq("id", session.user.id).maybeSingle();
     if (existingError) throw existingError;
     if (existing) {
       clearPending(session.user.email);
