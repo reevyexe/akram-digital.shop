@@ -77,7 +77,6 @@ $expectedMigrationNames = @(
     "20261211001600_record_ai_evidence_consent.sql",
     "20261211001800_allow_cleanup_of_unlinked_match_evidence.sql",
     "20261211034500_serialize_arena_scheduler_per_tournament.sql",
-    "",
     "20261212010000_fix_player_delete_club_reservation_permissions.sql"
 )
 if (-not $SkipSmokeTests) {
