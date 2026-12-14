@@ -44,6 +44,18 @@ try {
     throw new Error("Authenticated browser identity did not match the configured ordinary test account.");
   }
 
+  const adminRole = await page.evaluate(async () => {
+    const user = (await window.arenaSupabase.auth.getUser()).data.user;
+    const { data, error } = await window.arenaSupabase
+      .from("tournament_admins")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    return { role: data?.role || null, error: error?.message || null };
+  });
+  if (adminRole.error) throw new Error("Could not verify ordinary test account role: " + adminRole.error);
+  if (adminRole.role === "owner") throw new Error("Refusing test: configured ordinary account has the owner role.");
+
   await page.goto(new URL("/tournament/community.html", base).toString(), {
     waitUntil: "domcontentloaded",
     timeout: 45000,
