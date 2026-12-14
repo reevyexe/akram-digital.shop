@@ -491,7 +491,7 @@ jobs:
             tournament/migrations/20261214180318_restrict_legacy_player_profiles.sql
             tournament/migrations/20261214180343_allow_owner_instagram_visibility.sql
             tournament/migrations/20261214205823_allow_resubmission_after_report_rejection.sql
-            tournament/migrations/20261214211000_add_tactical_profile_visibility.sql
+            tournament/migrations/20261214210754_add_tactical_profile_visibility.sql
           )
           for migration in "${migrations[@]}"; do
             echo "::group::Replay $migration"
