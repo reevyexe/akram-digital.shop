@@ -1,0 +1,1 @@
+drop policy if exists "public can read public player fields" on public.players; create policy "public can read public player fields" on public.players for select to anon, authenticated using (status = any (array['registered'::text,'active'::text,'waitlisted'::text]));
