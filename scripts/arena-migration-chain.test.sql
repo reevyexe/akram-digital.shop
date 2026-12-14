@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(72);
+SELECT plan(76);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -944,6 +944,65 @@ SELECT throws_ok(
   '23505',
   NULL,
   'second simultaneous pending report from the same player is blocked'
+);
+
+INSERT INTO public.player_tactical_profiles (user_id, is_public)
+VALUES
+  ('00000000-0000-4000-8000-000000000109', false),
+  ('00000000-0000-4000-8000-000000000112', true);
+
+CREATE TEMP TABLE tactical_visibility_probe (visible_rows integer);
+GRANT INSERT ON tactical_visibility_probe TO anon, authenticated;
+
+SET LOCAL ROLE anon;
+INSERT INTO pg_temp.tactical_visibility_probe
+SELECT count(*)::integer FROM public.player_tactical_profiles
+WHERE user_id = '00000000-0000-4000-8000-000000000109';
+RESET ROLE;
+SELECT is(
+  (SELECT visible_rows FROM pg_temp.tactical_visibility_probe),
+  0,
+  'anonymous visitors cannot read a hidden tactical profile'
+);
+
+TRUNCATE pg_temp.tactical_visibility_probe;
+SET LOCAL ROLE anon;
+INSERT INTO pg_temp.tactical_visibility_probe
+SELECT count(*)::integer FROM public.player_tactical_profiles
+WHERE user_id = '00000000-0000-4000-8000-000000000112';
+RESET ROLE;
+SELECT is(
+  (SELECT visible_rows FROM pg_temp.tactical_visibility_probe),
+  1,
+  'anonymous visitors can still read a public tactical profile'
+);
+
+TRUNCATE pg_temp.tactical_visibility_probe;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000109',true);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000109","session_id":"00000000-0000-4000-8000-000000000209"}',true);
+SET LOCAL ROLE authenticated;
+INSERT INTO pg_temp.tactical_visibility_probe
+SELECT count(*)::integer FROM public.player_tactical_profiles
+WHERE user_id = '00000000-0000-4000-8000-000000000109';
+RESET ROLE;
+SELECT is(
+  (SELECT visible_rows FROM pg_temp.tactical_visibility_probe),
+  1,
+  'profile owner can read their own hidden tactical profile'
+);
+
+TRUNCATE pg_temp.tactical_visibility_probe;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000112',true);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000112","session_id":"00000000-0000-4000-8000-000000000212"}',true);
+SET LOCAL ROLE authenticated;
+INSERT INTO pg_temp.tactical_visibility_probe
+SELECT count(*)::integer FROM public.player_tactical_profiles
+WHERE user_id = '00000000-0000-4000-8000-000000000109';
+RESET ROLE;
+SELECT is(
+  (SELECT visible_rows FROM pg_temp.tactical_visibility_probe),
+  0,
+  'another authenticated player cannot read a hidden tactical profile'
 );
 
 SELECT * FROM finish();
