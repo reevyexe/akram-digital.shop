@@ -123,9 +123,15 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "resolve_fixture") {
+      // A cancelled group fixture prevents the 24-match gate from completing;
+      // a cancelled knockout fixture has no winner to advance. Resolve group
+      // both-absent matches as 0–0 and require an explicit result/winner instead.
+      if (body.cancelled === true) {
+        return corsError("Fixtures cannot be cancelled. Resolve a both-absent group fixture as 0–0, or record the administrator's match decision.",400,origin);
+      }
       const payload={match_id:String(body.match_id||""),score_1:body.score_1,score_2:body.score_2,
         winner_player_id:body.winner_player_id||null,no_show_resolution:body.no_show_resolution||null,
-        cancelled:body.cancelled===true,is_surrender:body.is_surrender===true,
+        is_surrender:body.is_surrender===true,
         reason:String(body.reason||"Administrator fixture decision").slice(0,1000)};
       const {data:transition,error:transitionError}=await admin.rpc("admin_transition_match",{
         p_admin_id:user.id,p_action:"resolve_fixture",p_payload:payload
