@@ -134,6 +134,18 @@ CREATE TABLE public.player_profiles (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE public.player_profiles ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.player_profiles TO anon, authenticated;
+GRANT INSERT, UPDATE ON public.player_profiles TO authenticated;
+CREATE POLICY "Public can read player profiles"
+ON public.player_profiles FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Players can insert own profile"
+ON public.player_profiles FOR INSERT TO authenticated
+WITH CHECK (user_id = (SELECT auth.uid()));
+CREATE POLICY "Players can update own profile"
+ON public.player_profiles FOR UPDATE TO authenticated
+USING (user_id = (SELECT auth.uid()))
+WITH CHECK (user_id = (SELECT auth.uid()));
 
 CREATE TABLE public.tournament_admins (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
