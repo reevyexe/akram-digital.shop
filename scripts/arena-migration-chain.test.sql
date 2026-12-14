@@ -896,7 +896,7 @@ INSERT INTO auth.users(id,email)
 SELECT
   ('00000000-0000-4000-8000-' || lpad((600 + n)::text,12,'0'))::uuid,
   'draw-guard-' || n || '@example.invalid'
-FROM generate_series(1,16) AS n;
+FROM generate_series(1,16) AS gs(n);
 
 INSERT INTO public.clubs(id,name,region,country,sort_order)
 SELECT
@@ -905,7 +905,7 @@ SELECT
   'Test',
   'Test',
   700 + n
-FROM generate_series(1,16) AS n;
+FROM generate_series(1,16) AS gs(n);
 
 INSERT INTO public.players(
   id,tournament_id,email,email_verified,display_name,club_id,status,
@@ -924,7 +924,7 @@ SELECT
   CASE WHEN n = 1 THEN NULL ELSE 'https://www.instagram.com/draw_guard_' || n || '/' END,
   CASE WHEN n = 1 THEN NULL ELSE now() END,
   CASE WHEN n = 1 THEN NULL ELSE 'arena-season-1-v1' END
-FROM generate_series(1,15) AS n;
+FROM generate_series(1,15) AS gs(n);
 
 SELECT throws_ok(
   $
