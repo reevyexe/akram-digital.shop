@@ -4,15 +4,17 @@ Last reconciled: 2026-12-14.
 
 ## Production ledger reconciliation
 
-The live Supabase migration ledger contains 66 applied entries. The repository now contains source SQL for all 66 applied entries, each with an exact version/name match. One additional SQL file, `20261210010000_create_player_cards_catalog.sql`, is retained as an unrecorded pre-ledger bootstrap step because the later applied player-card expansion migration assumes that table exists.
+The live Supabase migration ledger contains 67 applied entries. The repository contains exact version/name-matched SQL source for all 67 applied entries.
 
-The live `public.player_cards` table currently has zero rows, and no player profile references a favorite card. The current frontend does not use the card catalogue; it remains dormant for historical compatibility. Do not apply the unrecorded bootstrap file to the existing production database.
+The old player-card catalogue was retired by `20261214192639_retire_unused_player_cards_catalog.sql`. Before retirement, the live table contained zero rows, no player profile referenced a favorite card, and no current frontend code referenced the catalogue. The migration refuses to run if card records or profile references exist; it then drops `public.player_cards` and `public.player_profiles.favorite_card_id`.
+
+The original `20261210010000_create_player_cards_catalog.sql` file was not recorded in the live migration ledger. It is archived under `tournament/bootstrap/` because the later historical expansion migration assumes that table exists. It is only a pre-ledger reconstruction prerequisite; do not apply it to the existing production database.
 
 ## Safe testing
 
-The local and CI migration runners use an explicit, ordered 13-migration allowlist. The 68-assertion pgTAP suite is a synthetic-baseline integration test, not proof that every historical migration has been replayed from an empty Supabase stack. Capacity and Instagram registration also have dedicated PostgreSQL 17 integration tests.
+The local migration runner uses an explicit, ordered 14-migration allowlist. The 68-assertion pgTAP suite is a synthetic-baseline integration test, not proof that every historical migration has been replayed from an empty Supabase stack. Capacity, quota scheduling, Instagram registration, and player-card retirement also have dedicated PostgreSQL integration tests.
 
-Do not run every file in this directory against production with `supabase db push`. The live database already has its 66 applied migrations. Use the reviewed migration runner and the exact allowlist.
+Do not run every file in this directory against production with `supabase db push`. The live database already has its 67 applied migrations. Use the reviewed migration runner and the exact allowlist.
 
 ## Future migration naming
 
