@@ -476,7 +476,7 @@ jobs:
           docker exec "$container_id" bash -lc 'apt-get update && apt-get install --yes postgresql-17-pgtap'
           docker exec "$container_id" bash -lc 'test -f /usr/share/postgresql/17/extension/pgtap.control'
 
-      - name: Replay all fourteen migrations on the synthetic baseline
+      - name: Replay all fifteen migrations on the synthetic baseline
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql
@@ -495,6 +495,7 @@ jobs:
             tournament/migrations/20261214215903_grant_anonymous_community_read_helpers.sql
             tournament/migrations/20261214220303_guard_incomplete_arena_draw.sql
             tournament/migrations/20261214220751_complete_arena_player_registration_details.sql
+            tournament/migrations/20261214221956_move_registration_completion_implementation_private.sql
           )
           for migration in "${migrations[@]}"; do
             echo "::group::Replay $migration"
