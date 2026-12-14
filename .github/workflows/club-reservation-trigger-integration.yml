@@ -476,7 +476,7 @@ jobs:
           docker exec "$container_id" bash -lc 'apt-get update && apt-get install --yes postgresql-17-pgtap'
           docker exec "$container_id" bash -lc 'test -f /usr/share/postgresql/17/extension/pgtap.control'
 
-      - name: Replay all eleven migrations on the synthetic baseline
+      - name: Replay all twelve migrations on the synthetic baseline
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql
@@ -492,6 +492,7 @@ jobs:
             tournament/migrations/20261214180343_allow_owner_instagram_visibility.sql
             tournament/migrations/20261214205823_allow_resubmission_after_report_rejection.sql
             tournament/migrations/20261214210754_add_tactical_profile_visibility.sql
+            tournament/migrations/20261214215903_grant_anonymous_community_read_helpers.sql
           )
           for migration in "${migrations[@]}"; do
             echo "::group::Replay $migration"
@@ -526,7 +527,7 @@ jobs:
           SQL
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DROP TABLE public.arena_ci_future_table"
 
-      - name: Execute all 85 pgTAP assertions
+      - name: Execute all 87 pgTAP assertions
         run: |
           set -euo pipefail
           output_file="$(mktemp)"
@@ -537,13 +538,13 @@ jobs:
             echo "At least one Arena pgTAP assertion failed."
             exit 1
           fi
-          if ! grep -Fxq '1..85' "$output_file"; then
-            echo "pgTAP did not emit the expected 1..85 plan."
+          if ! grep -Fxq '1..87' "$output_file"; then
+            echo "pgTAP did not emit the expected 1..87 plan."
             exit 1
           fi
           assertion_count="$(grep -Ec '^ok [0-9]+ ' "$output_file" || true)"
-          if [ "$assertion_count" -ne 85 ]; then
-            echo "Expected 85 passing pgTAP assertions; observed $assertion_count."
+          if [ "$assertion_count" -ne 87 ]; then
+            echo "Expected 87 passing pgTAP assertions; observed $assertion_count."
             exit 1
           fi
-          echo "PASS: all 85 Arena pgTAP assertions executed and passed on the synthetic baseline."
+          echo "PASS: all 87 Arena pgTAP assertions executed and passed on the synthetic baseline."

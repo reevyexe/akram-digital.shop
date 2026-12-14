@@ -4,7 +4,7 @@ Last reconciled: 2026-12-14.
 
 ## Production ledger reconciliation
 
-The live Supabase migration ledger contains 69 applied entries. The repository contains exact version/name-matched SQL source for all 69 applied entries.
+The live Supabase migration ledger contains 70 applied entries. The repository contains exact version/name-matched SQL source for all 70 applied entries.
 
 The old player-card catalogue was retired by `20261214192639_retire_unused_player_cards_catalog.sql`. Before retirement, the live table contained zero rows, no player profile referenced a favorite card, and no current frontend code referenced the catalogue. The migration refuses to run if card records or profile references exist; it then drops `public.player_cards` and `public.player_profiles.favorite_card_id`.
 
@@ -12,9 +12,9 @@ The original `20261210010000_create_player_cards_catalog.sql` file was not recor
 
 ## Safe testing
 
-The local migration runner uses an explicit, ordered 16-migration allowlist for the current reviewed chain. The 85-assertion pgTAP suite exercises that chain against a synthetic baseline, including a full 16-player group-to-final progression with a withdrawal. It is not proof that every historical migration has been replayed from an empty Supabase stack. Capacity, quota scheduling, Instagram registration, and player-card retirement also have dedicated PostgreSQL integration tests.
+The local migration runner uses an explicit, ordered 17-migration allowlist for the current reviewed chain. The 87-assertion pgTAP suite exercises that chain against a synthetic baseline, including a full 16-player group-to-final progression with a withdrawal. It is not proof that every historical migration has been replayed from an empty Supabase stack. Capacity, quota scheduling, Instagram registration, and player-card retirement also have dedicated PostgreSQL integration tests.
 
-Do not run every file in this directory against production with `supabase db push`. The live database already has its 69 applied migrations. Use the reviewed migration runner and the exact allowlist.
+Do not run every file in this directory against production with `supabase db push`. The live database already has its 70 applied migrations. Use the reviewed migration runner and the exact allowlist.
 
 ## Future migration naming
 

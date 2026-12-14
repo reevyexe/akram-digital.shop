@@ -32,7 +32,7 @@ Pull-request Pages validation packages the candidate site but does not deploy it
 | `build` | Packages the GitHub Pages artifact for PR validation. The production Pages workflow separately builds and deploys main. |
 | `syntax` | Runs Node syntax checks over JavaScript files and inline HTML scripts. |
 | `Arena Edge Function Checks` | Deno type-checks the five Arena Edge Functions, runs shared session tests, and checks selected security guards. |
-| `Club Reservation Trigger PostgreSQL Integration` | Runs PostgreSQL 17 integration tests, migration replay and the 68-assertion Arena pgTAP suite against a synthetic CI baseline. |
+| `Club Reservation Trigger PostgreSQL Integration` | Runs PostgreSQL 17 integration tests, migration replay and the 87-assertion Arena pgTAP suite against a synthetic CI baseline. |
 | `Arena Migration SQL Static Check` | Checks migration-chain and pgTAP contracts. |
 | `Arena 48-hour quota scheduling integration` | Tests the 48-hour scheduling migration and related SQL behavior. |
 

@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(85);
+SELECT plan(87);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -263,9 +263,11 @@ SELECT ok(
 );
 
 SELECT ok(
-  NOT has_function_privilege('anon', to_regprocedure('private.is_arena_admin()')::oid, 'EXECUTE')
-  AND has_function_privilege('authenticated', to_regprocedure('private.is_arena_admin()')::oid, 'EXECUTE'),
-  'is_arena_admin is not callable by anon and remains available to authenticated users'
+  has_schema_privilege('anon', 'private', 'USAGE')
+  AND has_function_privilege('anon', to_regprocedure('private.is_arena_admin()')::oid, 'EXECUTE')
+  AND has_function_privilege('authenticated', to_regprocedure('private.is_arena_admin()')::oid, 'EXECUTE')
+  AND private.is_arena_admin() IS FALSE,
+  'anonymous callers can evaluate the owner helper but cannot become an owner'
 );
 
 SELECT ok(
@@ -1169,6 +1171,27 @@ SELECT ok(
   'champion and completed tournament state are recorded after the final'
 );
 
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = 'private.is_arena_admin()'::regprocedure
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=""']
+  ),
+  'owner helper remains SECURITY DEFINER with an empty search_path'
+);
+
+SELECT ok(
+  has_function_privilege('anon', 'private.community_poll_result_counts()', 'EXECUTE')
+  AND EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = 'private.community_poll_result_counts()'::regprocedure
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=""']
+  ),
+  'anonymous visitors can read only aggregate poll results through the hardened helper'
+);
 
 SELECT * FROM finish();
 ROLLBACK;
