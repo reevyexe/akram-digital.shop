@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(76);
+SELECT plan(85);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1004,6 +1004,171 @@ SELECT is(
   0,
   'another authenticated player cannot read a hidden tactical profile'
 );
+
+
+-- Full 16-player season simulation, including one account withdrawal after
+-- all group fixtures are recorded. This proves the archived participant is
+-- excluded from qualification while the remaining three players can advance.
+INSERT INTO public.tournaments (id,name,status,max_players)
+VALUES ('00000000-0000-4000-8000-000000000300','Arena 16-player bracket simulation','in_progress',16);
+
+CREATE TEMP TABLE arena_sim_groups (
+  group_name text PRIMARY KEY,
+  group_id uuid NOT NULL UNIQUE
+);
+INSERT INTO arena_sim_groups VALUES
+  ('Group A',gen_random_uuid()),
+  ('Group B',gen_random_uuid()),
+  ('Group C',gen_random_uuid()),
+  ('Group D',gen_random_uuid());
+
+INSERT INTO public.groups (id,tournament_id,name)
+SELECT group_id,'00000000-0000-4000-8000-000000000300',group_name
+FROM arena_sim_groups;
+
+CREATE TEMP TABLE arena_sim_players (
+  player_id uuid PRIMARY KEY,
+  group_name text NOT NULL,
+  seed integer NOT NULL CHECK (seed BETWEEN 1 AND 4),
+  UNIQUE(group_name,seed)
+);
+INSERT INTO arena_sim_players
+SELECT gen_random_uuid(),g.group_name,s.seed
+FROM arena_sim_groups g
+CROSS JOIN generate_series(1,4) AS s(seed);
+
+INSERT INTO auth.users (id,email)
+SELECT player_id,'arena-sim-'||replace(player_id::text,'-','')||'@example.invalid'
+FROM arena_sim_players;
+
+INSERT INTO public.players (
+  id,tournament_id,email,email_verified,display_name,group_id,status,instagram_url
+)
+SELECT
+  p.player_id,
+  '00000000-0000-4000-8000-000000000300',
+  'arena-sim-'||replace(p.player_id::text,'-','')||'@example.invalid',
+  true,
+  'Arena Simulation '||replace(p.group_name,'Group ','')||p.seed,
+  g.group_id,
+  'active',
+  'https://instagram.com/arena_sim_'||substr(replace(p.player_id::text,'-',''),1,16)
+FROM arena_sim_players p
+JOIN arena_sim_groups g USING(group_name);
+
+WITH pairings AS (
+  SELECT
+    p1.player_id AS player_1,
+    p2.player_id AS player_2,
+    g.group_id,
+    row_number() OVER (PARTITION BY g.group_id ORDER BY p1.seed,p2.seed)::integer AS match_number,
+    p1.seed AS seed_1,
+    p2.seed AS seed_2
+  FROM arena_sim_players p1
+  JOIN arena_sim_players p2
+    ON p2.group_name=p1.group_name AND p1.seed<p2.seed
+  JOIN arena_sim_groups g ON g.group_name=p1.group_name
+)
+INSERT INTO public.matches (
+  tournament_id,group_id,player_1,player_2,score_1,score_2,winner_player_id,
+  status,confirmed_at,stage,match_number
+)
+SELECT
+  '00000000-0000-4000-8000-000000000300',
+  group_id,player_1,player_2,5-seed_1,5-seed_2,player_1,
+  'confirmed',statement_timestamp(),'group',match_number
+FROM pairings;
+
+-- Remove Group D's fourth seed after the group results are recorded.
+DELETE FROM auth.users
+WHERE id=(SELECT player_id FROM arena_sim_players WHERE group_name='Group D' AND seed=4);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.archived_players a
+    JOIN arena_sim_players p ON p.player_id=a.id
+    WHERE p.group_name='Group D' AND p.seed=4 AND a.status='withdrawn'
+  ),
+  'withdrawn group-stage participant is preserved in the archive'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.arena_group_standings
+   WHERE tournament_id='00000000-0000-4000-8000-000000000300'
+     AND group_name='Group D' AND status IN ('registered','active','waitlisted')),
+  3,
+  'withdrawn participant is excluded while three eligible Group D players remain'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.matches
+   WHERE tournament_id='00000000-0000-4000-8000-000000000300'
+     AND stage='group' AND status='confirmed'),
+  24,
+  'simulation contains all 24 confirmed group-stage fixtures'
+);
+
+SELECT private.advance_arena_bracket('00000000-0000-4000-8000-000000000300');
+
+SELECT is(
+  (SELECT count(*)::integer FROM public.matches
+   WHERE tournament_id='00000000-0000-4000-8000-000000000300' AND stage='quarter_final'),
+  4,
+  'all four quarter-finals are generated after group completion and withdrawal'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.matches m
+   JOIN arena_sim_players p ON p.player_id IN (m.player_1,m.player_2)
+   WHERE m.tournament_id='00000000-0000-4000-8000-000000000300'
+     AND m.stage='quarter_final' AND p.group_name='Group D' AND p.seed IN (1,2)),
+  2,
+  'the two eligible Group D qualifiers are placed into quarter-final slots'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.matches m
+   WHERE m.tournament_id='00000000-0000-4000-8000-000000000300'
+     AND m.stage='quarter_final'
+     AND (m.player_1_archived_id IS NOT NULL OR m.player_2_archived_id IS NOT NULL)),
+  0,
+  'withdrawn Group D participant is not inserted into an active quarter-final slot'
+);
+
+UPDATE public.matches
+SET score_1=2,score_2=1,winner_player_id=player_1,status='confirmed',confirmed_at=statement_timestamp()
+WHERE tournament_id='00000000-0000-4000-8000-000000000300' AND stage='quarter_final';
+SELECT private.advance_arena_bracket('00000000-0000-4000-8000-000000000300');
+SELECT is(
+  (SELECT count(*)::integer FROM public.matches
+   WHERE tournament_id='00000000-0000-4000-8000-000000000300' AND stage='semi_final'),
+  2,
+  'two semi-finals are generated from the four confirmed quarter-finals'
+);
+
+UPDATE public.matches
+SET score_1=2,score_2=1,winner_player_id=player_1,status='confirmed',confirmed_at=statement_timestamp()
+WHERE tournament_id='00000000-0000-4000-8000-000000000300' AND stage='semi_final';
+SELECT private.advance_arena_bracket('00000000-0000-4000-8000-000000000300');
+SELECT is(
+  (SELECT count(*)::integer FROM public.matches
+   WHERE tournament_id='00000000-0000-4000-8000-000000000300' AND stage='final'),
+  1,
+  'one final is generated from the two confirmed semi-finals'
+);
+
+UPDATE public.matches
+SET score_1=2,score_2=1,winner_player_id=player_1,status='confirmed',confirmed_at=statement_timestamp()
+WHERE tournament_id='00000000-0000-4000-8000-000000000300' AND stage='final';
+SELECT private.advance_arena_bracket('00000000-0000-4000-8000-000000000300');
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.tournaments t
+    JOIN public.matches f ON f.tournament_id=t.id AND f.stage='final'
+    WHERE t.id='00000000-0000-4000-8000-000000000300'
+      AND t.status='completed'
+      AND t.champion_player_id=f.player_1
+      AND t.champion_player_id_archived IS NULL
+  ),
+  'champion and completed tournament state are recorded after the final'
+);
+
 
 SELECT * FROM finish();
 ROLLBACK;
