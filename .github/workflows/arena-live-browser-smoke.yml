@@ -44,6 +44,12 @@ jobs:
         run: npm install --no-save playwright
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Test authenticated player login (read-only)
+        env:
+          ARENA_BASE_URL: ${{ inputs.base_url || 'https://reevyexe.store' }}
+          ARENA_TEST_EMAIL: ${{ secrets.ARENA_TEST_EMAIL }}
+          ARENA_TEST_PASSWORD: ${{ secrets.ARENA_TEST_PASSWORD }}
+        run: node scripts/arena-authenticated-login-smoke.mjs
       - name: Test production Arena and shop on desktop and mobile
         env:
           ARENA_BASE_URL: ${{ inputs.base_url || 'https://reevyexe.store' }}
