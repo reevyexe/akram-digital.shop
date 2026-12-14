@@ -1350,12 +1350,7 @@ SELECT ok(
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000901',true);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000901","session_id":"00000000-0000-4000-8000-000000000212"}',true);
 SELECT throws_ok(
-  $SELECT public.complete_arena_player_registration_details(
-    '00000000-0000-4000-8000-000000000903'::uuid,
-    'https://www.instagram.com/arena_qa_completion/',
-    true,
-    'busy'
-  )$,
+  'SELECT public.complete_arena_player_registration_details(''00000000-0000-4000-8000-000000000903''::uuid, ''https://www.instagram.com/arena_qa_completion/'', true, ''busy'')',
   '42501',
   'An active authenticated session is required.',
   'registration completion rejects a mismatched or stale auth session'
@@ -1391,12 +1386,7 @@ SELECT ok(
 );
 
 SELECT throws_ok(
-  $SELECT public.complete_arena_player_registration_details(
-    '00000000-0000-4000-8000-000000000903'::uuid,
-    'https://www.instagram.com/arena_qa_completion/',
-    false,
-    'busy'
-  )$,
+  'SELECT public.complete_arena_player_registration_details(''00000000-0000-4000-8000-000000000903''::uuid, ''https://www.instagram.com/arena_qa_completion/'', false, ''busy'')',
   '23514',
   'Read and accept the current tournament rules before completing registration.',
   'registration completion requires explicit acceptance of current rules'
@@ -1407,12 +1397,7 @@ SET status='registration_closed'
 WHERE id='00000000-0000-4000-8000-000000000900';
 
 SELECT throws_ok(
-  $SELECT public.complete_arena_player_registration_details(
-    '00000000-0000-4000-8000-000000000903'::uuid,
-    'https://www.instagram.com/arena_qa_completion/',
-    true,
-    'busy'
-  )$,
+  'SELECT public.complete_arena_player_registration_details(''00000000-0000-4000-8000-000000000903''::uuid, ''https://www.instagram.com/arena_qa_completion/'', true, ''busy'')',
   '23514',
   'Registration details can only be completed while registration is open and before the group draw.',
   'registration completion is locked once registration closes'
