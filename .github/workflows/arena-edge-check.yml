@@ -34,6 +34,7 @@ jobs:
           deno check supabase/functions/register-player/index.ts
           deno check supabase/functions/verify-email/index.ts
           deno test supabase/functions/_shared/session_test.ts
+          deno test supabase/functions/_shared/community-moderation.test.ts
       - name: Verify privileged session and AI lease guards are wired
         run: |
           python - <<'PY'
