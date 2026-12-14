@@ -186,6 +186,19 @@ AS $function$
   );
 $function$;
 
+-- The production aggregate helper is part of the pre-chain schema. Keep a
+-- data-free SECURITY DEFINER stub here so the reviewed grant migration can
+-- replay and the test suite can assert its privilege boundary.
+CREATE OR REPLACE FUNCTION private.community_poll_result_counts()
+RETURNS TABLE(poll_id uuid, option_id uuid, vote_count integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+AS $function$
+  SELECT NULL::uuid, NULL::uuid, 0::integer WHERE false;
+$function$;
+REVOKE ALL ON FUNCTION private.community_poll_result_counts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.community_poll_result_counts() TO authenticated, service_role;
+
+
 CREATE OR REPLACE FUNCTION private.visible_instagram_url(p_user_id uuid)
 RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
