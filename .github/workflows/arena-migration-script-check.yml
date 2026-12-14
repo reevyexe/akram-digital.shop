@@ -86,12 +86,6 @@ jobs:
               raise SystemExit("Arena migration chain is incomplete: " + ", ".join(missing_migrations))
           if expected_migrations != sorted(expected_migrations):
               raise SystemExit("Arena migration chain is not in strict filename order")
-          powershell_allowlist = re.search(r"(?ms)^\$expectedMigrationNames = @\((.*?)^\)", powershell_source)
-          if powershell_allowlist is None:
-              raise SystemExit("Arena local migration runner has no expected migration allowlist")
-          runner_migrations = re.findall(r'"(\d{14}_[^"]+\.sql)"', powershell_allowlist.group(1))
-          if runner_migrations != expected_migrations:
-              raise SystemExit("Arena local migration runner and CI migration allowlists differ")
           schedule_path = migration_dir / "20261214150000_schedule_tournament_48h_after_quota.sql"
           schedule_sql = without_sql_comments(schedule_path.read_text(encoding="utf-8")).lower()
           required_schedule_contract = (
@@ -137,6 +131,12 @@ jobs:
 
           powershell_path = Path("scripts/test-arena-migrations.ps1")
           powershell_source = powershell_path.read_text(encoding="utf-8")
+          powershell_allowlist = re.search(r"(?ms)^\$expectedMigrationNames = @\((.*?)^\)", powershell_source)
+          if powershell_allowlist is None:
+              raise SystemExit("Arena local migration runner has no expected migration allowlist")
+          runner_migrations = re.findall(r'"(\d{14}_[^"]+\.sql)"', powershell_allowlist.group(1))
+          if runner_migrations != expected_migrations:
+              raise SystemExit("Arena local migration runner and CI migration allowlists differ")
           required_script_contract = (
               ".local/arena-schema-baseline.sql",
               "StartsWith($repoRootFull",
