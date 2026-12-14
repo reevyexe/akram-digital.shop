@@ -1,4 +1,4 @@
-import { chromium, devices } from "playwright";
+import { chromium } from "playwright";
 
 const base = process.env.ARENA_BASE_URL || "https://reevyexe.store";
 const routes = [
@@ -11,6 +11,13 @@ const routes = [
   "/tournament/friends.html",
   "/tournament/hub.html",
   "/tournament/fixtures.html",
+  "/tournament/reset-password.html",
+  "/tournament/profile.html",
+  "/tournament/archive.html",
+  "/tournament/notifications.html",
+  "/tournament/official.html",
+  "/tournament/stats.html",
+  "/tournament/admin.html",
 ];
 
 const browser = await chromium.launch({ headless: true });
@@ -37,6 +44,22 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (route === "/tournament/admin.html") {
+          await page.waitForFunction(() => {
+            const denied = document.querySelector("#admin-denied");
+            const app = document.querySelector("#admin-app");
+            return Boolean((denied && !denied.hidden) || (app && !app.hidden));
+          }, { timeout: 15000 });
+          const deniedVisible = await page.locator("#admin-denied").isVisible();
+          const appVisible = await page.locator("#admin-app").isVisible();
+          if (!deniedVisible || appVisible) {
+            throw new Error("An unauthenticated visitor was not kept out of the owner-only admin screen.");
+          }
+          const deniedText = await page.locator("#admin-denied").innerText();
+          if (!deniedText.includes("Site owner access only")) {
+            throw new Error("The restricted admin message was not displayed.");
+          }
+        }
         if (route === "/tournament/") {
           await page.waitForFunction(() => {
             const value = document.querySelectorAll(".stats .stat")[2]?.querySelector("strong")?.textContent || "";
