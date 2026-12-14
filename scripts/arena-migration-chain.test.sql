@@ -116,48 +116,7 @@ VALUES (
   NULL
 );
 
-SELECT ok(
-  NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.match_reports'::regclass
-      AND conname = 'match_reports_match_id_submitted_by_key'
-  ),
-  'permanent report uniqueness constraint is removed'
-);
-SELECT ok(
-  EXISTS (
-    SELECT 1 FROM pg_indexes
-    WHERE schemaname = 'public'
-      AND tablename = 'match_reports'
-      AND indexname = 'match_reports_one_pending_per_submitter_idx'
-      AND indexdef ILIKE '%WHERE (status = ''pending''::text)%'
-  ),
-  'replacement uniqueness index applies only to pending reports'
-);
-SELECT is(
-  (SELECT count(*)::integer FROM public.match_reports
-   WHERE match_id = '00000000-0000-4000-8000-000000000115'
-     AND submitted_by = '00000000-0000-4000-8000-000000000101'
-     AND status = 'pending'),
-  1,
-  'player can resubmit after the previous report is rejected'
-);
-SELECT throws_ok(
-  $resubmission$
-    INSERT INTO public.match_reports (
-      id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
-    )
-    VALUES (
-      '00000000-0000-4000-8000-000000000116',
-      '00000000-0000-4000-8000-000000000115',
-      '00000000-0000-4000-8000-000000000101',
-      2, 1, 'pending'
-    )
-  $resubmission$,
-  '23505',
-  NULL,
-  'second simultaneous pending report from the same player is blocked'
-);
+
 
 
 SELECT ok(
@@ -942,6 +901,49 @@ VALUES (
   2,
   1,
   'pending'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.match_reports'::regclass
+      AND conname = 'match_reports_match_id_submitted_by_key'
+  ),
+  'permanent report uniqueness constraint is removed'
+);
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'match_reports'
+      AND indexname = 'match_reports_one_pending_per_submitter_idx'
+      AND indexdef ILIKE '%WHERE (status = ''pending''::text)%'
+  ),
+  'replacement uniqueness index applies only to pending reports'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.match_reports
+   WHERE match_id = '00000000-0000-4000-8000-000000000115'
+     AND submitted_by = '00000000-0000-4000-8000-000000000101'
+     AND status = 'pending'),
+  1,
+  'player can resubmit after the previous report is rejected'
+);
+SELECT throws_ok(
+  $resubmission$
+    INSERT INTO public.match_reports (
+      id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
+    )
+    VALUES (
+      '00000000-0000-4000-8000-000000000116',
+      '00000000-0000-4000-8000-000000000115',
+      '00000000-0000-4000-8000-000000000101',
+      2, 1, 'pending'
+    )
+  $resubmission$,
+  '23505',
+  NULL,
+  'second simultaneous pending report from the same player is blocked'
 );
 
 SELECT * FROM finish();
