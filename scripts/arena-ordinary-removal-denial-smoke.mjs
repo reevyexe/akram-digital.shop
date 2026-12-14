@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 
-const base = process.env.ARENA_BASE_URL || "https://reevyexe.store";
+const base = process.env.ARENA_BASE_URL || "";
 const enabled = process.env.ARENA_RUN_ORDINARY_REMOVAL_DENIAL === "true";
 const email = process.env.ARENA_ORDINARY_TEST_EMAIL;
 const password = process.env.ARENA_ORDINARY_TEST_PASSWORD;
@@ -9,6 +9,13 @@ const targetName = process.env.ARENA_DISPOSABLE_TARGET_NAME;
 if (!enabled) {
   console.log("SKIP: ordinary-account denial test requires an explicit workflow_dispatch opt-in.");
   process.exit(0);
+}
+if (!base) {
+  throw new Error("Refusing authenticated test without an explicit staging URL.");
+}
+const parsedBase = new URL(base);
+if (parsedBase.protocol !== "https:" || ["reevyexe.store", "www.reevyexe.store"].includes(parsedBase.hostname.toLowerCase())) {
+  throw new Error("Refusing authenticated test against the production Reevyexe domain; supply an HTTPS staging site wired to a staging Supabase project.");
 }
 if (!email || !password || !targetName) {
   throw new Error("Opted-in ordinary-account test requires ordinary test credentials and the exact disposable target name in GitHub Actions secrets.");
