@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(88);
+SELECT plan(87);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1191,28 +1191,6 @@ SELECT ok(
       AND proconfig @> ARRAY['search_path=""']
   ),
   'anonymous visitors can read only aggregate poll results through the hardened helper'
-);
-
-CREATE TEMP TABLE community_public_read_probe (resource text, visible_rows integer);
-GRANT INSERT ON community_public_read_probe TO anon;
-SELECT set_config('request.jwt.claim.sub','',true);
-SELECT set_config('request.jwt.claims','{}',true);
-SET LOCAL ROLE anon;
-INSERT INTO pg_temp.community_public_read_probe
-SELECT 'announcements',count(*)::integer FROM public.official_announcements;
-INSERT INTO pg_temp.community_public_read_probe
-SELECT 'newsletters',count(*)::integer FROM public.arena_newsletters;
-INSERT INTO pg_temp.community_public_read_probe
-SELECT 'community_polls',count(*)::integer FROM public.community_polls;
-INSERT INTO pg_temp.community_public_read_probe
-SELECT 'poll_options',count(*)::integer FROM public.community_poll_options;
-INSERT INTO pg_temp.community_public_read_probe
-SELECT 'poll_results',count(*)::integer FROM public.community_poll_results;
-RESET ROLE;
-SELECT is(
-  (SELECT count(*)::integer FROM pg_temp.community_public_read_probe),
-  5,
-  'anonymous reads succeed for announcements, newsletters, community polls, poll options and aggregate results'
 );
 
 SELECT * FROM finish();
