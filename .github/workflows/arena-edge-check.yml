@@ -54,9 +54,8 @@ jobs:
                   'sessionIdFromValidatedJwt(token)',
                   'admin.from("admin_audit_log")',
                   "retained administrator audit records",
-              ,
-              "ai_processing_consent_version",
-            ],
+                  "ai_processing_consent_version",
+              ],
               "supabase/functions/arena-ai-review/index.ts": [
                   'admin.rpc("claim_arena_ai_review"',
                   '.select("ai_review_started_at")',
