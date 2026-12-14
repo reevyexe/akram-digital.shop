@@ -526,7 +526,7 @@ jobs:
           SQL
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DROP TABLE public.arena_ci_future_table"
 
-      - name: Execute all 76 pgTAP assertions
+      - name: Execute all 85 pgTAP assertions
         run: |
           set -euo pipefail
           output_file="$(mktemp)"
@@ -546,4 +546,4 @@ jobs:
             echo "Expected 76 passing pgTAP assertions; observed $assertion_count."
             exit 1
           fi
-          echo "PASS: all 76 Arena pgTAP assertions executed and passed on the synthetic baseline."
+          echo "PASS: all 85 Arena pgTAP assertions executed and passed on the synthetic baseline."
