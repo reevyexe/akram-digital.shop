@@ -75,7 +75,7 @@ jobs:
       - name: Test owner removal of an explicitly named disposable player
         if: github.event_name == 'workflow_dispatch' && inputs.run_disposable_owner_removal == true
         env:
-          ARENA_BASE_URL: ${{ inputs.base_url || 'https://reevyexe.store' }}
+          ARENA_BASE_URL: ${{ inputs.base_url }}
           ARENA_RUN_DISPOSABLE_OWNER_REMOVAL: "true"
           ARENA_OWNER_TEST_EMAIL: ${{ secrets.ARENA_OWNER_TEST_EMAIL }}
           ARENA_OWNER_TEST_PASSWORD: ${{ secrets.ARENA_OWNER_TEST_PASSWORD }}
@@ -84,7 +84,7 @@ jobs:
       - name: Test ordinary account is denied owner-only player removal
         if: github.event_name == 'workflow_dispatch' && inputs.run_ordinary_removal_denial == true
         env:
-          ARENA_BASE_URL: ${{ inputs.base_url || 'https://reevyexe.store' }}
+          ARENA_BASE_URL: ${{ inputs.base_url }}
           ARENA_RUN_ORDINARY_REMOVAL_DENIAL: "true"
           ARENA_ORDINARY_TEST_EMAIL: ${{ secrets.ARENA_ORDINARY_TEST_EMAIL }}
           ARENA_ORDINARY_TEST_PASSWORD: ${{ secrets.ARENA_ORDINARY_TEST_PASSWORD }}
