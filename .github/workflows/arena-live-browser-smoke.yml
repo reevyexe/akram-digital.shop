@@ -1,0 +1,46 @@
+name: Arena live browser smoke tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Optional public site URL to test"
+        required: false
+        default: "https://reevyexe.store"
+        type: string
+  schedule:
+    - cron: "17 */2 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/arena-live-browser-smoke.mjs"
+      - ".github/workflows/arena-live-browser-smoke.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arena-live-browser-smoke
+  cancel-in-progress: true
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@1a4442cacd436585916779262731d5b162bc6ec
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test production Arena and shop on desktop and mobile
+        env:
+          ARENA_BASE_URL: ${{ inputs.base_url || 'https://reevyexe.store' }}
+        run: node scripts/arena-live-browser-smoke.mjs
