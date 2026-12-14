@@ -61,8 +61,8 @@ jobs:
           assertions = len(re.findall(r"(?im)^\s*SELECT\s+(?:ok|is|throws_ok)\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
               raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
-          if assertions != 96:
-              raise SystemExit(f"Expected 96 Arena assertions, found {assertions}")
+          if assertions != 98:
+              raise SystemExit(f"Expected 98 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
@@ -90,6 +90,7 @@ jobs:
               "20261214222257_repair_verified_arena_email_flag_on_registration_completion.sql",
               "20261214222438_move_registration_completion_implementation_private_final.sql",
               "20261214222518_repair_private_registration_completion_email_flag.sql",
+              "20261214223956_add_own_arena_registration_details_rpc_and_block_banned_completion.sql",
           ]
           migration_dir = Path("tournament/migrations")
           missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
@@ -132,8 +133,8 @@ jobs:
               "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
               "arena-migration-ci-baseline.sql",
-              "Execute all 96 pgTAP assertions",
-              "all 96 Arena pgTAP assertions executed and passed",
+              "Execute all 98 pgTAP assertions",
+              "all 98 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
@@ -311,6 +312,37 @@ jobs:
           missing_final_private_markers = [marker for marker in required_final_private_markers if marker not in final_private_completion]
           if missing_final_private_markers:
               raise SystemExit("Final private registration completion migration is missing: " + ", ".join(missing_final_private_markers))
+
+          own_registration_path = Path("tournament/migrations/20261214223956_add_own_arena_registration_details_rpc_and_block_banned_completion.sql")
+          own_registration_migration = without_sql_comments(own_registration_path.read_text(encoding="utf-8"))
+          required_own_registration_markers = (
+              "CREATE OR REPLACE FUNCTION private.complete_arena_player_registration_details",
+              "v_is_banned boolean",
+              "p.is_banned",
+              "Banned players cannot complete registration details.",
+              "SET email_verified = TRUE",
+              "CREATE OR REPLACE FUNCTION private.get_own_arena_registration_details",
+              "private.has_active_session()",
+              "CREATE OR REPLACE FUNCTION public.get_own_arena_registration_details",
+              "SECURITY INVOKER",
+              "SELECT private.get_own_arena_registration_details()",
+              "REVOKE ALL ON FUNCTION private.get_own_arena_registration_details()",
+              "REVOKE ALL ON FUNCTION public.get_own_arena_registration_details()",
+              "GRANT EXECUTE ON FUNCTION private.get_own_arena_registration_details()",
+              "GRANT EXECUTE ON FUNCTION public.get_own_arena_registration_details()",
+          )
+          missing_own_registration_markers = [marker for marker in required_own_registration_markers if marker not in own_registration_migration]
+          if missing_own_registration_markers:
+              raise SystemExit("Own registration details RPC migration is missing: " + ", ".join(missing_own_registration_markers))
+
+          profile_path = Path("tournament/profile.html")
+          profile_source = profile_path.read_text(encoding="utf-8")
+          if "db.rpc('get_own_arena_registration_details')" not in profile_source:
+              raise SystemExit("Profile page must load private registration details through the own-registration RPC")
+          if ".from('players').select('club_id,instagram_url" in profile_source:
+              raise SystemExit("Profile page must not directly select private registration columns from players")
+          if "!ownRow.is_banned" not in profile_source:
+              raise SystemExit("Profile completion UI must not be offered to banned players")
 
           private_email_repair_path = Path("tournament/migrations/20261214222518_repair_private_registration_completion_email_flag.sql")
           private_email_repair = without_sql_comments(private_email_repair_path.read_text(encoding="utf-8"))
