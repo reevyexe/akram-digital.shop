@@ -1328,7 +1328,7 @@ INSERT INTO public.players (
   '00000000-0000-4000-8000-000000000901',
   '00000000-0000-4000-8000-000000000900',
   'arena-registration-completion@example.invalid',
-  true,
+  false,
   'Arena Registration Completion',
   NULL,
   'registered',
@@ -1374,6 +1374,7 @@ SELECT ok(
     JOIN public.player_profiles pp ON pp.user_id=p.id
     JOIN public.clubs c ON c.id=p.club_id
     WHERE p.id='00000000-0000-4000-8000-000000000901'
+      AND p.email_verified IS TRUE
       AND p.club_id='00000000-0000-4000-8000-000000000903'
       AND p.instagram_url='https://www.instagram.com/arena_qa_completion/'
       AND p.rules_accepted_at IS NOT NULL
