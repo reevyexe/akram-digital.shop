@@ -236,6 +236,46 @@ CREATE TABLE public.matches (
 ALTER TABLE public.matches ENABLE ROW LEVEL SECURITY;
 
 
+CREATE TABLE public.match_reports (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  match_id uuid NOT NULL REFERENCES public.matches(id) ON DELETE CASCADE,
+  submitted_by uuid REFERENCES public.players(id) ON DELETE SET NULL,
+  proposed_score_1 integer NOT NULL,
+  proposed_score_2 integer NOT NULL,
+  notes text,
+  status text NOT NULL DEFAULT 'pending',
+  reviewed_by uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  reviewed_at timestamptz,
+  proposed_winner_player_id uuid,
+  screenshot_path text,
+  submitted_at timestamptz NOT NULL DEFAULT now(),
+  ai_review_status text NOT NULL DEFAULT 'not_configured',
+  ai_review_notes text,
+  CONSTRAINT match_reports_match_id_submitted_by_key UNIQUE (match_id, submitted_by)
+);
+ALTER TABLE public.match_reports ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE ON public.match_reports TO authenticated;
+
+CREATE TABLE public.match_attendance (
+  match_id uuid NOT NULL REFERENCES public.matches(id) ON DELETE CASCADE,
+  player_id uuid NOT NULL REFERENCES public.players(id) ON DELETE CASCADE,
+  checked_in_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, player_id)
+);
+
+CREATE TABLE public.archived_players (
+  id uuid PRIMARY KEY,
+  tournament_id uuid,
+  group_id uuid,
+  display_name text NOT NULL,
+  base_team_name text,
+  status text NOT NULL DEFAULT 'withdrawn',
+  created_at timestamptz,
+  archived_at timestamptz NOT NULL DEFAULT now(),
+  archive_reason text NOT NULL DEFAULT 'account_deleted'
+);
+
 -- Production-equivalent standings projection used by bracket advancement.
 CREATE OR REPLACE VIEW public.arena_group_standings AS
 WITH sides AS (
@@ -281,45 +321,6 @@ JOIN public.groups g ON g.id=p.group_id
 LEFT JOIN sides s ON s.player_id=p.id AND s.group_id=p.group_id
 GROUP BY p.tournament_id,p.group_id,g.name,p.id,p.display_name,p.status;
 
-CREATE TABLE public.match_reports (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  match_id uuid NOT NULL REFERENCES public.matches(id) ON DELETE CASCADE,
-  submitted_by uuid REFERENCES public.players(id) ON DELETE SET NULL,
-  proposed_score_1 integer NOT NULL,
-  proposed_score_2 integer NOT NULL,
-  notes text,
-  status text NOT NULL DEFAULT 'pending',
-  reviewed_by uuid,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  reviewed_at timestamptz,
-  proposed_winner_player_id uuid,
-  screenshot_path text,
-  submitted_at timestamptz NOT NULL DEFAULT now(),
-  ai_review_status text NOT NULL DEFAULT 'not_configured',
-  ai_review_notes text,
-  CONSTRAINT match_reports_match_id_submitted_by_key UNIQUE (match_id, submitted_by)
-);
-ALTER TABLE public.match_reports ENABLE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE ON public.match_reports TO authenticated;
-
-CREATE TABLE public.match_attendance (
-  match_id uuid NOT NULL REFERENCES public.matches(id) ON DELETE CASCADE,
-  player_id uuid NOT NULL REFERENCES public.players(id) ON DELETE CASCADE,
-  checked_in_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (match_id, player_id)
-);
-
-CREATE TABLE public.archived_players (
-  id uuid PRIMARY KEY,
-  tournament_id uuid,
-  group_id uuid,
-  display_name text NOT NULL,
-  base_team_name text,
-  status text NOT NULL DEFAULT 'withdrawn',
-  created_at timestamptz,
-  archived_at timestamptz NOT NULL DEFAULT now(),
-  archive_reason text NOT NULL DEFAULT 'account_deleted'
-);
 
 CREATE TABLE public.match_result_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -592,7 +593,8 @@ BEGIN
        (SELECT p.display_name FROM public.players p WHERE p.id=(qualifiers->'Group D'->>'first')::uuid),
        (SELECT p.display_name FROM public.players p WHERE p.id=(qualifiers->'Group C'->>'second')::uuid),
        (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group D'->>'first')::uuid),
-       (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group D'->>'first')::uuid));
+       (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group C'->>'second')::uuid))
+    ON CONFLICT DO NOTHING;
   END IF;
 
   SELECT count(*),coalesce(bool_and(status='confirmed'
