@@ -116,22 +116,6 @@ VALUES (
   NULL
 );
 
-UPDATE public.match_reports
-SET status = 'rejected'
-WHERE id = '00000000-0000-4000-8000-000000000106';
-
-INSERT INTO public.match_reports (
-  id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
-)
-VALUES (
-  '00000000-0000-4000-8000-000000000113',
-  '00000000-0000-4000-8000-000000000105',
-  '00000000-0000-4000-8000-000000000101',
-  2,
-  1,
-  'pending'
-);
-
 SELECT ok(
   NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -923,6 +907,22 @@ SELECT set_config('request.jwt.claims','{}',true);
 SELECT ok(
   private.visible_instagram_url('00000000-0000-4000-8000-000000000112') IS NULL,
   'anonymous caller without an active Auth session cannot view Instagram links'
+);
+
+UPDATE public.match_reports
+SET status = 'rejected'
+WHERE id = '00000000-0000-4000-8000-000000000106';
+
+INSERT INTO public.match_reports (
+  id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
+)
+VALUES (
+  '00000000-0000-4000-8000-000000000113',
+  '00000000-0000-4000-8000-000000000105',
+  '00000000-0000-4000-8000-000000000101',
+  2,
+  1,
+  'pending'
 );
 
 SELECT * FROM finish();
