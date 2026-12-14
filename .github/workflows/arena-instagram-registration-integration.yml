@@ -1,0 +1,68 @@
+name: Arena Instagram registration integration
+
+on:
+  pull_request:
+    paths:
+      - "tournament/migrations/20261214200000_require_instagram_for_arena_registration.sql"
+      - "scripts/arena-registration-instagram-required.test.sql"
+      - "tournament/register.html"
+      - "tournament/profile.html"
+      - "supabase/functions/register-player/index.ts"
+      - ".github/workflows/arena-instagram-registration-integration.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tournament/migrations/20261214200000_require_instagram_for_arena_registration.sql"
+      - "scripts/arena-registration-instagram-required.test.sql"
+      - "tournament/register.html"
+      - "tournament/profile.html"
+      - "supabase/functions/register-player/index.ts"
+      - ".github/workflows/arena-instagram-registration-integration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: arena_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d arena_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Apply migration and test required Instagram registration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/arena_test" -X -v ON_ERROR_STOP=1 -f scripts/arena-registration-instagram-required.test.sql
+      - name: Verify browser and Edge Function registration guards
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          page = Path("tournament/register.html").read_text(encoding="utf-8")
+          edge = Path("supabase/functions/register-player/index.ts").read_text(encoding="utf-8")
+          profile = Path("tournament/profile.html").read_text(encoding="utf-8")
+
+          assert 'Instagram profile link (required;' in page
+          assert 'id="instagram-url" type="url"' in page and 'maxlength="300" required' in page
+          assert 'if (!rawInstagramUrl)' in page
+          assert 'An Instagram profile link is required to register.' in edge
+          assert 'if (!rawInstagramUrl)' in edge
+          assert 'Add Instagram before your first fixture' in profile
+          assert "An Instagram profile link is required before your first fixture." in profile
+          print("PASS: browser, Edge Function, and legacy-profile Instagram guards are present.")
+          PY
