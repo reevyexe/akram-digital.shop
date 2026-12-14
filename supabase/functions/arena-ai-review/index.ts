@@ -86,8 +86,8 @@ async function ensurePendingCommunityReview(admin: any, contentType: string, con
     .select("display_name").eq("id",authorId).maybeSingle();
   if (playerError) throw playerError;
   const body = (player?.display_name || "A player") + " · " + contentType
-    + "\\nPending moderation report: " + reportId
-    + "\\nThis report is awaiting administrator review. Confirm the content and complete the moderation decision.";
+    + "\nPending moderation report: " + reportId
+    + "\nThis report is awaiting administrator review. Confirm the content and complete the moderation decision.";
   await createAdminReview(
     admin,
     "moderation",
