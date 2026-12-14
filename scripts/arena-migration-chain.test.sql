@@ -868,12 +868,13 @@ SELECT ok(
 );
 
 SELECT ok(
-  has_table_privilege('anon', 'public.official_announcements', 'SELECT')
-  AND has_table_privilege('anon', 'public.arena_newsletters', 'SELECT')
-  AND has_table_privilege('anon', 'public.community_polls', 'SELECT')
-  AND has_table_privilege('anon', 'public.community_poll_options', 'SELECT')
-  AND has_table_privilege('anon', 'public.community_poll_results', 'SELECT'),
-  'anonymous visitors retain SELECT grants on the intended public content surfaces'
+  EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = 'private.is_arena_admin()'::regprocedure
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=""']
+  ),
+  'owner helper remains SECURITY DEFINER with an empty search_path'
 );
 
 SELECT ok(
