@@ -13,7 +13,7 @@ on:
       - "tournament/migrations/20261211001600_record_ai_evidence_consent.sql"
       - "tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql"
       - "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql"
-      - "tournament/migrations/"
+      - "tournament/migrations/**"
       - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - ".github/workflows/arena-migration-script-check.yml"
   push:
@@ -29,7 +29,7 @@ on:
       - "tournament/migrations/20261211001600_record_ai_evidence_consent.sql"
       - "tournament/migrations/20261211001800_allow_cleanup_of_unlinked_match_evidence.sql"
       - "tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql"
-      - "tournament/migrations/"
+      - "tournament/migrations/**"
       - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - ".github/workflows/arena-migration-script-check.yml"
 
@@ -76,6 +76,7 @@ jobs:
               "20261212010000_fix_player_delete_club_reservation_permissions.sql",
               "20261214170000_restrict_legacy_player_profiles.sql",
               "20261214180000_allow_owner_instagram_visibility.sql",
+              "20261214191000_clear_stale_pre_quota_start_date.sql",
           ]
           migration_dir = Path("tournament/migrations")
           missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
