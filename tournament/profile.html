@@ -149,12 +149,12 @@ if(viewer&&viewer.id===id){
 const defaultPositions=[{role:'GK',x:50,y:91},{role:'LB',x:17,y:75},{role:'CB',x:39,y:78},{role:'CB',x:61,y:78},{role:'RB',x:83,y:75},{role:'DMF',x:50,y:60},{role:'CMF',x:36,y:47},{role:'AMF',x:64,y:44},{role:'LWF',x:18,y:24},{role:'CF',x:50,y:17},{role:'RWF',x:82,y:24}];
 const defaultTactics={attacking_style:'Possession Game',build_up:'Short Pass',attacking_area:'Wide',defensive_style:'Frontline Pressure',pressing:'Aggressive',defensive_line:50,compactness:60,support_range:45,attacking_support:'Balanced'};
 const roleOptions=['GK','LB','CB','RB','DMF','CMF','AMF','LWF','RWF','CF','SS'];
-let tacticalRow=null,positions=defaultPositions.map(x=>({...x})),tactics={...defaultTactics},formation='4-1-2-3';
+let tacticalRow=null,positions=defaultPositions.map(x=>({...x})),tactics={...defaultTactics},formation='4-1-2-3',isPublic=true;
 const tacticalStatus=$('tactical-status'),canEdit=!!viewer&&viewer.id===id;
 const setTacticalStatus=(m)=>{tacticalStatus.textContent=m};
 try{
- const {data:tp,error:te}=await db.from('player_tactical_profiles').select('formation,positions,tactics').eq('user_id',id).maybeSingle();if(te)throw te;tacticalRow=tp;
- if(tp){formation=tp.formation||formation;positions=Array.isArray(tp.positions)?tp.positions:positions;tactics={...defaultTactics,...(tp.tactics||{})}}
+ const {data:tp,error:te}=await db.from('player_tactical_profiles').select('formation,positions,tactics,is_public').eq('user_id',id).maybeSingle();if(te)throw te;tacticalRow=tp;
+ if(tp){formation=tp.formation||formation;positions=Array.isArray(tp.positions)?tp.positions:positions;tactics={...defaultTactics,...(tp.tactics||{})};isPublic=tp.is_public!==false}else if(!canEdit){$('football-identity').hidden=true}
 }catch(e){setTacticalStatus('Tactical profile could not be loaded: '+(e.message||'unknown error'))}
 $('tactical-formation-heading').textContent=formation;
 $('tactic-formation').value=formation;
@@ -162,7 +162,7 @@ const controls={attacking_style:'tactic-attacking',build_up:'tactic-buildup',att
 Object.entries(controls).forEach(([key,elid])=>{$(elid).value=tactics[key]||defaultTactics[key];$(elid).disabled=!canEdit;$(elid).addEventListener('change',()=>{tactics[key]=$(elid).value})});
 [['defensive_line','tactic-line'],['compactness','tactic-compact'],['support_range','tactic-range']].forEach(([key,elid])=>{const el=$(elid),out=$(elid+'-value');el.value=tactics[key];out.textContent=el.value;el.disabled=!canEdit;el.addEventListener('input',()=>{tactics[key]=Number(el.value);out.textContent=el.value})});
 $('tactic-formation').disabled=!canEdit;$('tactic-formation').addEventListener('change',()=>{formation=$('tactic-formation').value;$('tactical-formation-heading').textContent=formation});
-$('tactical-help').textContent=canEdit?'Your saved formation is shown here. Open Tactical profile below to edit it.':'This is '+p.display_name+'’s preferred formation. Open Tactical profile below to view their tactical preferences.';
+$('tactical-help').textContent=canEdit?(isPublic?'Your saved formation is public. Open Tactical profile below to edit or hide it.':'Your saved formation is hidden from other players. Open Tactical profile below to edit or publish it.'):'This is '+p.display_name+'’s preferred formation. Open Tactical profile below to view their tactical preferences.';
 const tacticalDetails=$('tactical-details'),tacticalToggle=$('tactical-toggle');
 function closeTacticalDetails(){tacticalDetails.hidden=true;tacticalToggle.setAttribute('aria-expanded','false');tacticalToggle.innerHTML='Tactical profile <span aria-hidden="true">＋</span>'}
 tacticalToggle.addEventListener('click',()=>{const opening=tacticalDetails.hidden;tacticalDetails.hidden=!opening;tacticalToggle.setAttribute('aria-expanded',String(opening));tacticalToggle.innerHTML=opening?'Tactical profile <span aria-hidden="true">−</span>':'Tactical profile <span aria-hidden="true">＋</span>'});
@@ -178,7 +178,12 @@ function renderTactical(){
 }
 renderTactical();
 if(canEdit){
- const save=document.createElement('button');save.className='btn';save.type='button';save.textContent='Save football identity';save.addEventListener('click',async()=>{save.disabled=true;setTacticalStatus('Saving your formation and tactics…');try{const payload={user_id:id,formation,positions,tactics,updated_at:new Date().toISOString()};const {error}=await db.from('player_tactical_profiles').upsert(payload,{onConflict:'user_id'});if(error)throw error;setTacticalStatus('Your football identity has been saved.');closeTacticalDetails();}catch(e){setTacticalStatus(e.message||'Could not save your tactical profile.')}finally{save.disabled=false}});$('tactical-actions').append(save);
+ const visibility=document.createElement('button');visibility.className='btn secondary';visibility.type='button';
+ const updateVisibilityLabel=()=>{visibility.textContent=isPublic?'Hide tactical profile from others':'Show tactical profile to others'};
+ updateVisibilityLabel();
+ visibility.addEventListener('click',async()=>{visibility.disabled=true;setTacticalStatus('Updating tactical profile visibility…');const next=!isPublic;try{const payload={user_id:id,formation,positions,tactics,is_public:next,updated_at:new Date().toISOString()};const {error}=await db.from('player_tactical_profiles').upsert(payload,{onConflict:'user_id'});if(error)throw error;isPublic=next;tacticalRow={...(tacticalRow||{}),is_public:isPublic};updateVisibilityLabel();setTacticalStatus(isPublic?'Your tactical profile is now visible to other players.':'Your tactical profile is now hidden from other players.')}catch(e){setTacticalStatus(e.message||'Could not update tactical profile visibility.')}finally{visibility.disabled=false}});
+ $('tactical-actions').append(visibility);
+ const save=document.createElement('button');save.className='btn';save.type='button';save.textContent='Save football identity';save.addEventListener('click',async()=>{save.disabled=true;setTacticalStatus('Saving your formation and tactics…');try{const payload={user_id:id,formation,positions,tactics,is_public:isPublic,updated_at:new Date().toISOString()};const {error}=await db.from('player_tactical_profiles').upsert(payload,{onConflict:'user_id'});if(error)throw error;setTacticalStatus('Your football identity has been saved.');closeTacticalDetails();}catch(e){setTacticalStatus(e.message||'Could not save your tactical profile.')}finally{save.disabled=false}});$('tactical-actions').append(save);
  const reset=document.createElement('button');reset.className='btn secondary';reset.type='button';reset.textContent='Reset positions';reset.addEventListener('click',()=>{positions=defaultPositions.map(x=>({...x}));formation='4-1-2-3';$('tactic-formation').value=formation;$('tactical-formation-heading').textContent=formation;tactics={...defaultTactics};Object.entries(controls).forEach(([k,v])=>$(v).value=tactics[k]);[['defensive_line','tactic-line'],['compactness','tactic-compact'],['support_range','tactic-range']].forEach(([k,v])=>{$(v).value=tactics[k];$(v+'-value').textContent=tactics[k]});renderTactical();setTacticalStatus('Sample setup restored. Save to publish it to your profile.')});$('tactical-actions').append(reset);
  setTacticalStatus(tacticalRow?'Your saved football identity. Open Tactical profile to edit it.':'Choose your setup, then save it to your profile.');
 }else{
