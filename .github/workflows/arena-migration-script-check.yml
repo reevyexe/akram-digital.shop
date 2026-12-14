@@ -80,6 +80,7 @@ jobs:
               "20261214180343_allow_owner_instagram_visibility.sql",
               "20261214182014_clear_stale_pre_quota_start_date.sql",
               "20261214185946_require_instagram_for_arena_registration.sql",
+              "20261214192639_retire_unused_player_cards_catalog.sql",
           ]
           migration_dir = Path("tournament/migrations")
           missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
