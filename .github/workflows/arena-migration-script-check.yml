@@ -199,6 +199,7 @@ jobs:
               "CREATE TABLE public.players",
               "CREATE TABLE public.clubs",
               "CREATE TABLE public.matches",
+              "CREATE OR REPLACE VIEW public.arena_group_standings",
               "CREATE TABLE public.match_reports",
               "CREATE TABLE public.player_profiles",
               "CREATE POLICY \"Public can read player profiles\"",
