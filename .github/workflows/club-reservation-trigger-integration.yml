@@ -534,7 +534,7 @@ jobs:
             exit 1
           fi
           if ! grep -Fxq '1..62' "$output_file"; then
-            echo "pgTAP did not emit the expected 1..60 plan."
+            echo "pgTAP did not emit the expected 1..62 plan."
             exit 1
           fi
           assertion_count="$(grep -Ec '^ok [0-9]+ ' "$output_file" || true)"
