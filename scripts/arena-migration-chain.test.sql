@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(68);
+SELECT plan(70);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -863,6 +863,23 @@ SELECT set_config('request.jwt.claims','{}',true);
 SELECT ok(
   private.visible_instagram_url('00000000-0000-4000-8000-000000000112') IS NULL,
   'anonymous caller without an active Auth session cannot view Instagram links'
+);
+
+SELECT ok(
+  has_schema_privilege('anon', 'private', 'USAGE')
+  AND has_function_privilege('anon', 'private.is_arena_admin()', 'EXECUTE'),
+  'anonymous visitors can evaluate the owner-only RLS helper without gaining owner access'
+);
+
+SELECT ok(
+  has_function_privilege('anon', 'private.community_poll_result_counts()', 'EXECUTE')
+  AND EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = 'private.community_poll_result_counts()'::regprocedure
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=""']
+  ),
+  'anonymous visitors can read only the public aggregate poll-results view through its hardened helper'
 );
 
 SELECT * FROM finish();
