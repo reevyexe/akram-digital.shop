@@ -1023,6 +1023,12 @@ UPDATE public.match_reports
 SET status='rejected'
 WHERE id='00000000-0000-4000-8000-000000000118';
 
+-- Clear the two earlier synthetic pending rows before recreating the production
+-- one-pending-per-match partial unique index for this retry regression.
+UPDATE public.match_reports
+SET status='rejected'
+WHERE match_id='00000000-0000-4000-8000-000000000105';
+
 UPDATE public.matches
 SET status='scheduled',
     screenshot_submitted_at=NULL,
