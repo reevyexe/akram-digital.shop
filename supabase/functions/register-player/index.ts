@@ -37,7 +37,8 @@ Deno.serve(async (req: Request) => {
     if (displayName.length < 2) return jsonResponse({ error: "Display name must be at least 2 characters." }, 400, origin);
     if (!user.email) return jsonResponse({ error: "Account email is unavailable." }, 400, origin);
     if (!clubId) return jsonResponse({ error: "Choose your base team." }, 400, origin);
-    if (rawInstagramUrl && !instagramUrl) return jsonResponse({ error: "Enter a valid public Instagram profile link." }, 400, origin);
+    if (!rawInstagramUrl) return jsonResponse({ error: "An Instagram profile link is required to register." }, 400, origin);
+    if (!instagramUrl) return jsonResponse({ error: "Enter a valid public Instagram profile link." }, 400, origin);
     if (!accepted || rulesVersion !== RULES_VERSION) {
       return jsonResponse({ error: "Read and accept the current tournament rules before registering." }, 400, origin);
     }
