@@ -79,7 +79,7 @@ REVOKE ALL ON FUNCTION public.register_arena_player_atomic(uuid,uuid,text,text,u
 GRANT EXECUTE ON FUNCTION public.register_arena_player_atomic(uuid,uuid,text,text,uuid,text,text)
   TO service_role;
 
-\i tournament/migrations/20261214200000_require_instagram_for_arena_registration.sql
+\i tournament/migrations/20261214185946_require_instagram_for_arena_registration.sql
 
 INSERT INTO public.tournaments(id,status,max_players)
 VALUES ('00000000-0000-4000-8000-000000000001','registration_open',16);
