@@ -9,7 +9,6 @@ security definer
 set search_path = ''
 as $function$
 declare
-  capacity integer;
   registered_count integer;
   closed_at timestamptz;
 begin
@@ -18,11 +17,6 @@ begin
     return new;
   end if;
 
-  select t.max_players
-    into capacity
-  from public.tournaments t
-  where t.id = new.id;
-
   select count(*)::integer
     into registered_count
   from public.players p
@@ -30,7 +24,7 @@ begin
     and p.status in ('registered','active');
 
   -- Do not schedule an administrative early closure as if the quota were reached.
-  if capacity is null or registered_count < capacity then
+  if new.max_players is null or registered_count < new.max_players then
     return new;
   end if;
 
