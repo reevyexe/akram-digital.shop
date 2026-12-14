@@ -61,8 +61,8 @@ jobs:
           assertions = len(re.findall(r"(?im)^\s*SELECT\s+(?:ok|is)\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
               raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
-          if assertions != 68:
-              raise SystemExit(f"Expected 68 Arena assertions, found {assertions}")
+          if assertions != 70:
+              raise SystemExit(f"Expected 70 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
@@ -81,6 +81,7 @@ jobs:
               "20261214182014_clear_stale_pre_quota_start_date.sql",
               "20261214185946_require_instagram_for_arena_registration.sql",
               "20261214192639_retire_unused_player_cards_catalog.sql",
+              "20261214200500_grant_anonymous_community_read_helpers.sql",
           ]
           migration_dir = Path("tournament/migrations")
           missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
@@ -123,8 +124,8 @@ jobs:
               "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
               "arena-migration-ci-baseline.sql",
-              "Execute all 68 pgTAP assertions",
-              "all 68 Arena pgTAP assertions executed and passed",
+              "Execute all 70 pgTAP assertions",
+              "all 70 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
@@ -201,6 +202,7 @@ jobs:
               "CREATE TABLE public.player_profiles",
               "CREATE POLICY \"Public can read player profiles\"",
               "CREATE OR REPLACE FUNCTION private.is_arena_admin",
+              "CREATE OR REPLACE FUNCTION private.community_poll_result_counts",
               "CREATE OR REPLACE FUNCTION private.visible_instagram_url",
               "CREATE TRIGGER players_archive_before_delete",
               "CREATE TRIGGER players_sync_club_reservation",
