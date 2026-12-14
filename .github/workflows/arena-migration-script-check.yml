@@ -61,8 +61,8 @@ jobs:
           assertions = len(re.findall(r"(?im)^\s*SELECT\s+(?:ok|is|throws_ok)\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
               raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
-          if assertions != 73:
-              raise SystemExit(f"Expected 73 Arena assertions, found {assertions}")
+          if assertions != 75:
+              raise SystemExit(f"Expected 75 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
@@ -83,6 +83,7 @@ jobs:
               "20261214192639_retire_unused_player_cards_catalog.sql",
               "20261214200500_grant_anonymous_community_read_helpers.sql",
               "20261214203000_guard_incomplete_arena_draw.sql",
+              "20261214204500_allow_match_report_resubmission.sql",
           ]
           migration_dir = Path("tournament/migrations")
           missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
@@ -125,8 +126,8 @@ jobs:
               "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
               "arena-migration-ci-baseline.sql",
-              "Execute all 73 pgTAP assertions",
-              "all 73 Arena pgTAP assertions executed and passed",
+              "Execute all 75 pgTAP assertions",
+              "all 75 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
@@ -204,6 +205,7 @@ jobs:
               "CREATE POLICY \"Public can read player profiles\"",
               "CREATE OR REPLACE FUNCTION private.is_arena_admin",
               "CREATE OR REPLACE FUNCTION private.community_poll_result_counts",
+              "CREATE UNIQUE INDEX match_reports_match_id_submitted_by_key",
               "CREATE OR REPLACE FUNCTION private.visible_instagram_url",
               "CREATE TRIGGER players_archive_before_delete",
               "CREATE TRIGGER players_sync_club_reservation",
