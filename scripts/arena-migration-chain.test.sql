@@ -46,7 +46,7 @@ SELECT
 FROM public.clubs;
 
 INSERT INTO public.players (
-  id, tournament_id, email, email_verified, display_name, club_id, status
+  id, tournament_id, email, email_verified, display_name, club_id, status, instagram_url
 )
 VALUES
   (
@@ -56,7 +56,8 @@ VALUES
     true,
     'Arena Deletion Trigger Test Player One',
     '00000000-0000-4000-8000-000000000103',
-    'registered'
+    'registered',
+    NULL
   ),
   (
     '00000000-0000-4000-8000-000000000104',
@@ -65,7 +66,8 @@ VALUES
     true,
     'Arena Deletion Trigger Test Player Two',
     '00000000-0000-4000-8000-000000000103',
-    'registered'
+    'registered',
+    NULL
   ),
   ('00000000-0000-4000-8000-000000000108','00000000-0000-4000-8000-000000000102','arena-qa-owner@example.invalid',true,'Arena QA Owner','00000000-0000-4000-8000-000000000103','registered','https://instagram.com/arena_qa_owner'),
   ('00000000-0000-4000-8000-000000000109','00000000-0000-4000-8000-000000000102','arena-qa-active@example.invalid',true,'Arena QA Active','00000000-0000-4000-8000-000000000103','active','https://instagram.com/arena_qa_active'),
