@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(67);
+SELECT plan(68);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -856,6 +856,13 @@ SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-00000000
 SELECT ok(
   private.visible_instagram_url('00000000-0000-4000-8000-000000000112') IS NULL,
   'banned member cannot view another player Instagram link'
+);
+
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claims','{}',true);
+SELECT ok(
+  private.visible_instagram_url('00000000-0000-4000-8000-000000000112') IS NULL,
+  'anonymous caller without an active Auth session cannot view Instagram links'
 );
 
 SELECT * FROM finish();
