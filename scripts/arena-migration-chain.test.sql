@@ -136,7 +136,7 @@ SELECT ok(
 );
 SELECT is(
   (SELECT count(*)::integer FROM public.match_reports
-   WHERE match_id = '00000000-0000-4000-8000-000000000105'
+   WHERE match_id = '00000000-0000-4000-8000-000000000115'
      AND submitted_by = '00000000-0000-4000-8000-000000000101'
      AND status = 'pending'),
   1,
@@ -148,8 +148,8 @@ SELECT throws_ok(
       id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
     )
     VALUES (
-      '00000000-0000-4000-8000-000000000114',
-      '00000000-0000-4000-8000-000000000105',
+      '00000000-0000-4000-8000-000000000116',
+      '00000000-0000-4000-8000-000000000115',
       '00000000-0000-4000-8000-000000000101',
       2, 1, 'pending'
     )
@@ -909,16 +909,35 @@ SELECT ok(
   'anonymous caller without an active Auth session cannot view Instagram links'
 );
 
-UPDATE public.match_reports
-SET status = 'rejected'
-WHERE id = '00000000-0000-4000-8000-000000000106';
+INSERT INTO public.matches (
+  id, tournament_id, player_1, player_2, stage, match_number, status,
+  preparation_started_at, result_deadline_at
+)
+VALUES (
+  '00000000-0000-4000-8000-000000000115',
+  '00000000-0000-4000-8000-000000000102',
+  '00000000-0000-4000-8000-000000000101',
+  '00000000-0000-4000-8000-000000000104',
+  'group',
+  99,
+  'scheduled',
+  statement_timestamp() - interval '13 hours',
+  statement_timestamp() + interval '1 hour'
+);
 
 INSERT INTO public.match_reports (
   id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
 )
 VALUES (
   '00000000-0000-4000-8000-000000000113',
-  '00000000-0000-4000-8000-000000000105',
+  '00000000-0000-4000-8000-000000000115',
+  '00000000-0000-4000-8000-000000000101',
+  2,
+  1,
+  'rejected'
+), (
+  '00000000-0000-4000-8000-000000000114',
+  '00000000-0000-4000-8000-000000000115',
   '00000000-0000-4000-8000-000000000101',
   2,
   1,
