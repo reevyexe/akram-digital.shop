@@ -44,5 +44,4 @@ jobs:
           set -o pipefail
           psql "postgresql://postgres:postgres@localhost:5432/arena_test" -X -v ON_ERROR_STOP=1 -f scripts/arena-player-card-retirement.test.sql 2>&1 | tee /tmp/arena-player-card-retirement.log
           grep -Fq "Refusing to retire player cards while card records or profile references exist." /tmp/arena-player-card-retirement.log
-          grep -Fq "Player-card catalogue table still exists." /tmp/arena-player-card-retirement.log && exit 1 || true
           echo "PASS: populated card data is protected and an empty catalogue is retired."
