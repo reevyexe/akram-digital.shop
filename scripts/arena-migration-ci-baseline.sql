@@ -244,6 +244,8 @@ CREATE TABLE public.match_reports (
   ai_review_status text NOT NULL DEFAULT 'not_configured',
   ai_review_notes text
 );
+CREATE UNIQUE INDEX match_reports_match_id_submitted_by_key
+  ON public.match_reports(match_id,submitted_by);
 ALTER TABLE public.match_reports ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE ON public.match_reports TO authenticated;
 
