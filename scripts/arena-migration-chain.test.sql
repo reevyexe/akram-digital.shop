@@ -159,7 +159,7 @@ SELECT is(
   'player can resubmit after the previous report is rejected'
 );
 SELECT throws_ok(
-  $
+  $resubmission$
     INSERT INTO public.match_reports (
       id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
     )
@@ -169,7 +169,7 @@ SELECT throws_ok(
       '00000000-0000-4000-8000-000000000101',
       2, 1, 'pending'
     )
-  $,
+  $resubmission$,
   '23505',
   NULL,
   'second simultaneous pending report from the same player is blocked'
