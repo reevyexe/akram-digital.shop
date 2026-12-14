@@ -1338,13 +1338,22 @@ INSERT INTO public.players (
 SELECT ok(
   has_function_privilege('authenticated','public.complete_arena_player_registration_details(uuid,text,boolean,text)','EXECUTE')
   AND NOT has_function_privilege('anon','public.complete_arena_player_registration_details(uuid,text,boolean,text)','EXECUTE')
+  AND has_function_privilege('authenticated','private.complete_arena_player_registration_details(uuid,text,boolean,text)','EXECUTE')
+  AND NOT has_function_privilege('anon','private.complete_arena_player_registration_details(uuid,text,boolean,text)','EXECUTE')
+  AND has_schema_privilege('authenticated','private','USAGE')
   AND EXISTS (
     SELECT 1 FROM pg_proc
     WHERE oid='public.complete_arena_player_registration_details(uuid,text,boolean,text)'::regprocedure
+      AND NOT prosecdef
+      AND proconfig @> ARRAY['search_path=""']
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid='private.complete_arena_player_registration_details(uuid,text,boolean,text)'::regprocedure
       AND prosecdef
       AND proconfig @> ARRAY['search_path=""']
   ),
-  'registration completion RPC is authenticated-only and SECURITY DEFINER with an empty search_path'
+  'registration completion uses an authenticated invoker wrapper and a private SECURITY DEFINER implementation with empty search paths'
 );
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000901',true);
