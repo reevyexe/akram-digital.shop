@@ -4,12 +4,12 @@ on:
     branches:
       - "fix/arena-48h-quota-scheduling-on-current-main"
     paths:
-      - "tournament/migrations/20261214150000_schedule_tournament_48h_after_quota.sql"
+      - "tournament/migrations/20261214150413_20261214150000_schedule_tournament_48h_after_quota.sql"
       - "scripts/arena-48h-quota-scheduling.test.sql"
       - ".github/workflows/arena-48h-quota-scheduling.yml"
   pull_request:
     paths:
-      - "tournament/migrations/20261214150000_schedule_tournament_48h_after_quota.sql"
+      - "tournament/migrations/20261214150413_20261214150000_schedule_tournament_48h_after_quota.sql"
       - "scripts/arena-48h-quota-scheduling.test.sql"
       - ".github/workflows/arena-48h-quota-scheduling.yml"
 permissions:

@@ -19,7 +19,7 @@ CREATE TABLE public.players (
   status text NOT NULL
 );
 
-\i tournament/migrations/20261214150000_schedule_tournament_48h_after_quota.sql
+\i tournament/migrations/20261214150413_20261214150000_schedule_tournament_48h_after_quota.sql
 
 INSERT INTO public.tournaments(id,status,max_players,registration_closed_at,timezone)
 VALUES

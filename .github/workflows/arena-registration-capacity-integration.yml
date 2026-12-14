@@ -2,14 +2,14 @@ name: Arena atomic registration capacity integration
 on:
   pull_request:
     paths:
-      - "tournament/migrations/20261212020000_enforce_atomic_registration_capacity.sql"
+      - "tournament/migrations/20261214150408_20261212020000_enforce_atomic_registration_capacity.sql"
       - "scripts/arena-registration-capacity-ci.sql"
       - "scripts/arena-registration-capacity-concurrency-ci.sh"
       - ".github/workflows/arena-registration-capacity-integration.yml"
   push:
     branches: ["fix/atomic-registration-capacity-clean"]
     paths:
-      - "tournament/migrations/20261212020000_enforce_atomic_registration_capacity.sql"
+      - "tournament/migrations/20261214150408_20261212020000_enforce_atomic_registration_capacity.sql"
       - "scripts/arena-registration-capacity-ci.sql"
       - "scripts/arena-registration-capacity-concurrency-ci.sh"
       - ".github/workflows/arena-registration-capacity-integration.yml"
@@ -45,6 +45,6 @@ jobs:
       - name: Build isolated pre-fix baseline
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-registration-capacity-ci.sql
       - name: Apply atomic capacity migration
-        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tournament/migrations/20261212020000_enforce_atomic_registration_capacity.sql
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tournament/migrations/20261214150408_20261212020000_enforce_atomic_registration_capacity.sql
       - name: Exercise concurrent quota boundary
         run: bash scripts/arena-registration-capacity-concurrency-ci.sh
