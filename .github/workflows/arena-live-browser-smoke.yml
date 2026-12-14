@@ -55,9 +55,9 @@ jobs:
           cat /tmp/arena-preview.log
           exit 1
       - name: Install Playwright
-        run: npm install --no-save playwright
+        run: npm install --no-save playwright@1.66.0
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
       - name: Test Arena and shop on desktop and mobile
         env:
           ARENA_BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:4173' || inputs.base_url || 'https://reevyexe.store' }}
