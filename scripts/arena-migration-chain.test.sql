@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(68);
+SELECT plan(70);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -260,9 +260,11 @@ SELECT ok(
 );
 
 SELECT ok(
-  NOT has_function_privilege('anon', to_regprocedure('private.is_arena_admin()')::oid, 'EXECUTE')
-  AND has_function_privilege('authenticated', to_regprocedure('private.is_arena_admin()')::oid, 'EXECUTE'),
-  'is_arena_admin is not callable by anon and remains available to authenticated users'
+  has_schema_privilege('anon', 'private', 'USAGE')
+  AND has_function_privilege('anon', to_regprocedure('private.is_arena_admin()')::oid, 'EXECUTE')
+  AND has_function_privilege('authenticated', to_regprocedure('private.is_arena_admin()')::oid, 'EXECUTE')
+  AND private.is_arena_admin() IS FALSE,
+  'anonymous callers can evaluate the owner helper but cannot become an owner'
 );
 
 SELECT ok(
@@ -863,6 +865,26 @@ SELECT set_config('request.jwt.claims','{}',true);
 SELECT ok(
   private.visible_instagram_url('00000000-0000-4000-8000-000000000112') IS NULL,
   'anonymous caller without an active Auth session cannot view Instagram links'
+);
+
+SELECT ok(
+  has_table_privilege('anon', 'public.official_announcements', 'SELECT')
+  AND has_table_privilege('anon', 'public.arena_newsletters', 'SELECT')
+  AND has_table_privilege('anon', 'public.community_polls', 'SELECT')
+  AND has_table_privilege('anon', 'public.community_poll_options', 'SELECT')
+  AND has_table_privilege('anon', 'public.community_poll_results', 'SELECT'),
+  'anonymous visitors retain SELECT grants on the intended public content surfaces'
+);
+
+SELECT ok(
+  has_function_privilege('anon', 'private.community_poll_result_counts()', 'EXECUTE')
+  AND EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = 'private.community_poll_result_counts()'::regprocedure
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=""']
+  ),
+  'anonymous visitors can read only the public aggregate poll-results view through its hardened helper'
 );
 
 SELECT * FROM finish();
