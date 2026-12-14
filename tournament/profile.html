@@ -115,14 +115,14 @@ p.tournament_id?db.from('matches').select('id,player_1,player_2,player_1_archive
  ]);for(const r of [mr,tr,cr,fr,xr])if(r.error)throw r.error;
 let ownRegistration=null,registrationNeedsCompletion=false;
 if(viewer&&viewer.id===id){
- const {data:ownRow,error:ownRowError}=await db.from('players').select('club_id,instagram_url,rules_accepted_at,rules_version,status,group_id').eq('id',id).maybeSingle();
+ const {data:ownRow,error:ownRowError}=await db.from('players').select('club_id,instagram_url,rules_accepted_at,rules_version,status,group_id,email_verified').eq('id',id).maybeSingle();
  if(ownRowError)throw ownRowError;
  ownRegistration=ownRow;
  registrationNeedsCompletion=!!ownRow
   &&tr.data?.status==='registration_open'
   &&['registered','active','waitlisted'].includes(ownRow.status)
   &&!ownRow.group_id
-  &&(!ownRow.club_id||!ownRow.instagram_url||!ownRow.rules_accepted_at||ownRow.rules_version!==tr.data?.rules_version);
+  &&(!ownRow.email_verified||!ownRow.club_id||!ownRow.instagram_url||!ownRow.rules_accepted_at||ownRow.rules_version!==tr.data?.rules_version);
 }
 let w=0,d=0,l=0,gf=0,ga=0;for(const m of mr.data||[]){const sideOne=m.player_1===id||m.player_1_archived_id===id,a=sideOne?m.score_1:m.score_2,b=sideOne?m.score_2:m.score_1;if(a==null||b==null)continue;gf+=a;ga+=b;if(m.no_show_resolution==='both_absent')continue;const winner=m.winner_player_id||m.winner_player_id_archived;if(winner){if(winner===id)w++;else l++}else if(a>b)w++;else if(a===b)d++;else l++}
 const champion=tr.data?.champion_player_id===id;$('hero').classList.toggle('champion',champion);put('player-name',p.display_name);put('player-sub',(cr.data?.name||p.base_team_name||'Base team not set')+' · '+(tr.data?.name||'Reevyexe Arena')+' · '+p.status);const profileLinks=$('profile-links');profileLinks.replaceChildren();const availability=document.createElement('span');availability.className='availability-pill';availability.textContent='Availability · '+({available:'Available',busy:'Busy',unavailable:'Unavailable'}[p.availability_status||'available']);profileLinks.append(availability);const initialInstagramLink=createInstagramLink(p.instagram_url,p.display_name);if(initialInstagramLink)profileLinks.append(initialInstagramLink);if(viewer&&viewer.id===id){
