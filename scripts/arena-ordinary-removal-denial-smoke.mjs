@@ -5,6 +5,7 @@ const enabled = process.env.ARENA_RUN_ORDINARY_REMOVAL_DENIAL === "true";
 const email = process.env.ARENA_ORDINARY_TEST_EMAIL;
 const password = process.env.ARENA_ORDINARY_TEST_PASSWORD;
 const targetName = process.env.ARENA_DISPOSABLE_TARGET_NAME;
+const expectedSupabaseUrl = process.env.ARENA_STAGING_SUPABASE_URL;
 
 if (!enabled) {
   console.log("SKIP: ordinary-account denial test requires an explicit workflow_dispatch opt-in.");
@@ -17,7 +18,7 @@ const parsedBase = new URL(base);
 if (parsedBase.protocol !== "https:" || ["reevyexe.store", "www.reevyexe.store"].includes(parsedBase.hostname.toLowerCase())) {
   throw new Error("Refusing authenticated test against the production Reevyexe domain; supply an HTTPS staging site wired to a staging Supabase project.");
 }
-if (!email || !password || !targetName) {
+if (!email || !password || !targetName || !expectedSupabaseUrl) {
   throw new Error("Opted-in ordinary-account test requires ordinary test credentials and the exact disposable target name in GitHub Actions secrets.");
 }
 if (!targetName.startsWith("ARENA QA DISPOSABLE ")) {
@@ -37,6 +38,10 @@ try {
   });
   if (!loginResponse || loginResponse.status() < 200 || loginResponse.status() >= 400) {
     throw new Error(`Login page returned HTTP ${loginResponse?.status() ?? "no response"}`);
+  }
+  const actualSupabaseUrl = await page.evaluate(() => window.arenaSupabase?.supabaseUrl || null);
+  if (!actualSupabaseUrl || new URL(actualSupabaseUrl).origin !== new URL(expectedSupabaseUrl).origin) {
+    throw new Error("Refusing authenticated test: the site is not connected to the configured staging Supabase project.");
   }
   await page.locator("#signin-email").fill(email);
   await page.locator("#signin-password").fill(password);
