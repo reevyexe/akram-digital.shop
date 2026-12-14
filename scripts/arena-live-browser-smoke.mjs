@@ -44,6 +44,30 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (route === "/tournament/profile.html") {
+          const playerId = await page.evaluate(async () => {
+            const db = window.arenaSupabase;
+            if (!db) throw new Error("The Arena Supabase client was not initialized.");
+            const { data, error } = await db.from("arena_player_directory").select("id").limit(1).maybeSingle();
+            if (error) throw new Error("Could not find a public player profile for the smoke test: " + error.message);
+            return data?.id || null;
+          });
+          if (playerId) {
+            const profileUrl = new URL("/tournament/profile.html", base);
+            profileUrl.searchParams.set("id", playerId);
+            const profileResponse = await page.goto(profileUrl.toString(), { waitUntil: "domcontentloaded", timeout: 45000 });
+            if (!profileResponse || profileResponse.status() < 200 || profileResponse.status() >= 400) {
+              throw new Error("A valid public player profile did not return a successful response.");
+            }
+            await page.waitForFunction(() => {
+              const name = document.querySelector("#player-name")?.textContent?.trim() || "";
+              return name && name !== "Loading player…" && name !== "Player profile unavailable";
+            }, { timeout: 15000 });
+            console.log(`PASS ${profile.name} valid public player profile loads.`);
+          } else {
+            console.log(`SKIP ${profile.name} valid player profile: no public player is registered.`);
+          }
+        }
         if (route === "/tournament/admin.html") {
           await page.waitForFunction(() => {
             const denied = document.querySelector("#admin-denied");
