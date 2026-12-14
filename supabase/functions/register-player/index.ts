@@ -74,7 +74,13 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ error: "This account is already registered." }, 409, origin);
       }
       if (registrationError.code === "23514") {
-        return jsonResponse({ error: "The tournament is full or registration is closed." }, 409, origin);
+        const drawBlocked = typeof registrationError.message === "string"
+          && registrationError.message.startsWith("Draw blocked:");
+        return jsonResponse({
+          error: drawBlocked
+            ? registrationError.message
+            : "The tournament is full or registration is closed."
+        }, 409, origin);
       }
       throw registrationError;
     }
