@@ -235,6 +235,52 @@ CREATE TABLE public.matches (
 );
 ALTER TABLE public.matches ENABLE ROW LEVEL SECURITY;
 
+
+-- Production-equivalent standings projection used by bracket advancement.
+CREATE OR REPLACE VIEW public.arena_group_standings AS
+WITH sides AS (
+  SELECT m.group_id,COALESCE(m.player_1,m.player_1_archived_id) AS player_id,
+         m.score_1 AS gf,m.score_2 AS ga,
+         COALESCE(m.winner_player_id,m.winner_player_id_archived) AS winner_id,
+         m.no_show_resolution
+  FROM public.matches m
+  WHERE m.stage='group' AND m.status='confirmed' AND m.group_id IS NOT NULL
+  UNION ALL
+  SELECT m.group_id,COALESCE(m.player_2,m.player_2_archived_id) AS player_id,
+         m.score_2 AS gf,m.score_1 AS ga,
+         COALESCE(m.winner_player_id,m.winner_player_id_archived) AS winner_id,
+         m.no_show_resolution
+  FROM public.matches m
+  WHERE m.stage='group' AND m.status='confirmed' AND m.group_id IS NOT NULL
+), participants AS (
+  SELECT p.tournament_id,p.group_id,p.id,p.display_name,p.status
+  FROM public.players p
+  UNION ALL
+  SELECT a.tournament_id,a.group_id,a.id,a.display_name,a.status
+  FROM public.archived_players a
+)
+SELECT p.tournament_id,p.group_id,g.name AS group_name,p.id AS player_id,
+       p.display_name,p.status,
+       count(s.player_id) FILTER (WHERE s.no_show_resolution IS DISTINCT FROM 'both_absent')::integer AS played,
+       count(*) FILTER (WHERE s.no_show_resolution IS DISTINCT FROM 'both_absent'
+         AND (s.winner_id=p.id OR s.winner_id IS NULL AND s.gf>s.ga))::integer AS wins,
+       count(*) FILTER (WHERE s.no_show_resolution IS DISTINCT FROM 'both_absent'
+         AND s.winner_id IS NULL AND s.gf=s.ga)::integer AS draws,
+       count(*) FILTER (WHERE s.no_show_resolution IS DISTINCT FROM 'both_absent'
+         AND (s.winner_id IS NOT NULL AND s.winner_id<>p.id OR s.winner_id IS NULL AND s.gf<s.ga))::integer AS losses,
+       COALESCE(sum(s.gf),0)::integer AS goals_for,
+       COALESCE(sum(s.ga),0)::integer AS goals_against,
+       (COALESCE(sum(s.gf),0)-COALESCE(sum(s.ga),0))::integer AS goal_difference,
+       COALESCE(sum(CASE
+         WHEN s.winner_id=p.id THEN 3
+         WHEN s.winner_id IS NULL AND s.no_show_resolution IS DISTINCT FROM 'both_absent' AND s.gf=s.ga THEN 1
+         WHEN s.winner_id IS NULL AND s.no_show_resolution IS DISTINCT FROM 'both_absent' AND s.gf>s.ga THEN 3
+         ELSE 0 END),0)::integer AS points
+FROM participants p
+JOIN public.groups g ON g.id=p.group_id
+LEFT JOIN sides s ON s.player_id=p.id AND s.group_id=p.group_id
+GROUP BY p.tournament_id,p.group_id,g.name,p.id,p.display_name,p.status;
+
 CREATE TABLE public.match_reports (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   match_id uuid NOT NULL REFERENCES public.matches(id) ON DELETE CASCADE,
@@ -439,20 +485,197 @@ CREATE TRIGGER players_close_registration_when_full
 AFTER INSERT OR UPDATE OF status ON public.players
 FOR EACH ROW EXECUTE FUNCTION private.close_registration_when_full();
 
+
 CREATE OR REPLACE FUNCTION private.advance_arena_bracket(p_tournament_id uuid)
 RETURNS void
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=''
 AS $arena_bracket$
 DECLARE
-  fixture_count integer;
+  stage_count integer;
   all_confirmed boolean;
-begin
-  select count(*),coalesce(bool_and(status='confirmed'),false)
-  into fixture_count, all_confirmed
-  from public.matches
-  where tournament_id = p_tournament_id;
+  group_size integer;
+  tie_count integer;
+  group_index integer;
+  group_names text[] := ARRAY['Group A','Group B','Group C','Group D'];
+  qualifiers jsonb := '{}'::jsonb;
+  first_id uuid;
+  second_id uuid;
+  first_archived uuid;
+  second_archived uuid;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.matches m
+    WHERE m.tournament_id=p_tournament_id
+      AND m.no_show_resolution='both_absent'
+      AND m.no_show_reviewed_at IS NULL
+  ) THEN
+    RETURN;
+  END IF;
+
+  SELECT count(*),coalesce(bool_and(status='confirmed'),false)
+  INTO stage_count,all_confirmed
+  FROM public.matches
+  WHERE tournament_id=p_tournament_id AND stage='group';
+
+  IF stage_count=24 AND all_confirmed
+     AND NOT EXISTS(SELECT 1 FROM public.matches WHERE tournament_id=p_tournament_id AND stage='quarter_final') THEN
+    FOR group_index IN 1..4 LOOP
+      SELECT count(*) INTO group_size
+      FROM public.arena_group_standings
+      WHERE tournament_id=p_tournament_id AND group_name=group_names[group_index]
+        AND status IN ('registered','active','waitlisted');
+
+      SELECT count(*) INTO tie_count
+      FROM (
+        SELECT rank() OVER(ORDER BY points DESC,goal_difference DESC,goals_for DESC) AS qualification_rank,
+               count(*) OVER(PARTITION BY points,goal_difference,goals_for) AS tied_count
+        FROM public.arena_group_standings
+        WHERE tournament_id=p_tournament_id AND group_name=group_names[group_index]
+          AND status IN ('registered','active','waitlisted')
+      ) ranked
+      WHERE qualification_rank<=2 AND tied_count>1;
+
+      IF group_size<2 OR tie_count>0 THEN
+        IF NOT EXISTS(
+          SELECT 1 FROM public.admin_inbox
+          WHERE category='system' AND status='open'
+            AND reference_id=p_tournament_id AND title='Group qualification needs review'
+        ) THEN
+          INSERT INTO public.admin_inbox(category,title,body,reference_id)
+          VALUES('system','Group qualification needs review',
+            group_names[group_index]||' has too few eligible players or a tie affecting the top-two positions. Review the standings before creating the quarter-finals.',
+            p_tournament_id);
+        END IF;
+        RETURN;
+      END IF;
+
+      SELECT player_id INTO first_id
+      FROM public.arena_group_standings
+      WHERE tournament_id=p_tournament_id AND group_name=group_names[group_index]
+        AND status IN ('registered','active','waitlisted')
+      ORDER BY points DESC,goal_difference DESC,goals_for DESC,player_id LIMIT 1;
+
+      SELECT player_id INTO second_id
+      FROM public.arena_group_standings
+      WHERE tournament_id=p_tournament_id AND group_name=group_names[group_index]
+        AND status IN ('registered','active','waitlisted')
+      ORDER BY points DESC,goal_difference DESC,goals_for DESC,player_id OFFSET 1 LIMIT 1;
+
+      qualifiers:=qualifiers||jsonb_build_object(group_names[group_index],
+        jsonb_build_object('first',first_id,'second',second_id));
+    END LOOP;
+
+    INSERT INTO public.matches(
+      tournament_id,player_1,player_2,stage,match_number,status,
+      player_1_name_snapshot,player_2_name_snapshot,
+      player_1_base_team_snapshot,player_2_base_team_snapshot
+    )
+    VALUES
+      (p_tournament_id,(qualifiers->'Group A'->>'first')::uuid,(qualifiers->'Group B'->>'second')::uuid,'quarter_final',1,'scheduled',
+       (SELECT p.display_name FROM public.players p WHERE p.id=(qualifiers->'Group A'->>'first')::uuid),
+       (SELECT p.display_name FROM public.players p WHERE p.id=(qualifiers->'Group B'->>'second')::uuid),
+       (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group A'->>'first')::uuid),
+       (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group B'->>'second')::uuid)),
+      (p_tournament_id,(qualifiers->'Group B'->>'first')::uuid,(qualifiers->'Group A'->>'second')::uuid,'quarter_final',2,'scheduled',
+       (SELECT p.display_name FROM public.players p WHERE p.id=(qualifiers->'Group B'->>'first')::uuid),
+       (SELECT p.display_name FROM public.players p WHERE p.id=(qualifiers->'Group A'->>'second')::uuid),
+       (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group B'->>'first')::uuid),
+       (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group A'->>'second')::uuid)),
+      (p_tournament_id,(qualifiers->'Group C'->>'first')::uuid,(qualifiers->'Group D'->>'second')::uuid,'quarter_final',3,'scheduled',
+       (SELECT p.display_name FROM public.players p WHERE p.id=(qualifiers->'Group C'->>'first')::uuid),
+       (SELECT p.display_name FROM public.players p WHERE p.id=(qualifiers->'Group D'->>'second')::uuid),
+       (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group C'->>'first')::uuid),
+       (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group D'->>'second')::uuid)),
+      (p_tournament_id,(qualifiers->'Group D'->>'first')::uuid,(qualifiers->'Group C'->>'second')::uuid,'quarter_final',4,'scheduled',
+       (SELECT p.display_name FROM public.players p WHERE p.id=(qualifiers->'Group D'->>'first')::uuid),
+       (SELECT p.display_name FROM public.players p WHERE p.id=(qualifiers->'Group C'->>'second')::uuid),
+       (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group D'->>'first')::uuid),
+       (SELECT c.name FROM public.players p LEFT JOIN public.clubs c ON c.id=p.club_id WHERE p.id=(qualifiers->'Group D'->>'first')::uuid));
+  END IF;
+
+  SELECT count(*),coalesce(bool_and(status='confirmed'
+    AND coalesce(winner_player_id,winner_player_id_archived) IS NOT NULL),false)
+  INTO stage_count,all_confirmed
+  FROM public.matches WHERE tournament_id=p_tournament_id AND stage='quarter_final';
+
+  IF stage_count=4 AND all_confirmed
+     AND NOT EXISTS(SELECT 1 FROM public.matches WHERE tournament_id=p_tournament_id AND stage='semi_final') THEN
+    WITH pairs AS (
+      SELECT 1 AS match_number,a.winner_player_id AS p1,b.winner_player_id AS p2,
+             a.winner_player_id_archived AS a1,b.winner_player_id_archived AS a2
+      FROM public.matches a JOIN public.matches b
+        ON b.tournament_id=a.tournament_id AND b.stage='quarter_final' AND b.match_number=2
+      WHERE a.tournament_id=p_tournament_id AND a.stage='quarter_final' AND a.match_number=1
+      UNION ALL
+      SELECT 2,a.winner_player_id,b.winner_player_id,a.winner_player_id_archived,b.winner_player_id_archived
+      FROM public.matches a JOIN public.matches b
+        ON b.tournament_id=a.tournament_id AND b.stage='quarter_final' AND b.match_number=4
+      WHERE a.tournament_id=p_tournament_id AND a.stage='quarter_final' AND a.match_number=3
+    )
+    INSERT INTO public.matches(
+      tournament_id,player_1,player_2,player_1_archived_id,player_2_archived_id,
+      player_1_name_snapshot,player_2_name_snapshot,player_1_base_team_snapshot,player_2_base_team_snapshot,
+      stage,match_number,status
+    )
+    SELECT p_tournament_id,p.p1,p.p2,p.a1,p.a2,
+      coalesce(active1.display_name,archived1.display_name),coalesce(active2.display_name,archived2.display_name),
+      coalesce(club1.name,archived1.base_team_name),coalesce(club2.name,archived2.base_team_name),
+      'semi_final',p.match_number,'scheduled'
+    FROM pairs p
+    LEFT JOIN public.players active1 ON active1.id=p.p1
+    LEFT JOIN public.archived_players archived1 ON archived1.id=p.a1
+    LEFT JOIN public.clubs club1 ON club1.id=active1.club_id
+    LEFT JOIN public.players active2 ON active2.id=p.p2
+    LEFT JOIN public.archived_players archived2 ON archived2.id=p.a2
+    LEFT JOIN public.clubs club2 ON club2.id=active2.club_id
+    ON CONFLICT DO NOTHING;
+  END IF;
+
+  SELECT count(*),coalesce(bool_and(status='confirmed'
+    AND coalesce(winner_player_id,winner_player_id_archived) IS NOT NULL),false)
+  INTO stage_count,all_confirmed
+  FROM public.matches WHERE tournament_id=p_tournament_id AND stage='semi_final';
+
+  IF stage_count=2 AND all_confirmed
+     AND NOT EXISTS(SELECT 1 FROM public.matches WHERE tournament_id=p_tournament_id AND stage='final') THEN
+    INSERT INTO public.matches(
+      tournament_id,player_1,player_2,player_1_archived_id,player_2_archived_id,
+      player_1_name_snapshot,player_2_name_snapshot,player_1_base_team_snapshot,player_2_base_team_snapshot,
+      stage,match_number,status
+    )
+    SELECT p_tournament_id,a.winner_player_id,b.winner_player_id,a.winner_player_id_archived,b.winner_player_id_archived,
+      coalesce(active1.display_name,archived1.display_name),coalesce(active2.display_name,archived2.display_name),
+      coalesce(club1.name,archived1.base_team_name),coalesce(club2.name,archived2.base_team_name),
+      'final',1,'scheduled'
+    FROM public.matches a JOIN public.matches b
+      ON b.tournament_id=a.tournament_id AND b.stage='semi_final' AND b.match_number=2
+    LEFT JOIN public.players active1 ON active1.id=a.winner_player_id
+    LEFT JOIN public.archived_players archived1 ON archived1.id=a.winner_player_id_archived
+    LEFT JOIN public.clubs club1 ON club1.id=active1.club_id
+    LEFT JOIN public.players active2 ON active2.id=b.winner_player_id
+    LEFT JOIN public.archived_players archived2 ON archived2.id=b.winner_player_id_archived
+    LEFT JOIN public.clubs club2 ON club2.id=active2.club_id
+    WHERE a.tournament_id=p_tournament_id AND a.stage='semi_final' AND a.match_number=1
+    ON CONFLICT DO NOTHING;
+  END IF;
+
+  SELECT winner_player_id,winner_player_id_archived INTO first_id,second_archived
+  FROM public.matches
+  WHERE tournament_id=p_tournament_id AND stage='final' AND status='confirmed'
+    AND coalesce(winner_player_id,winner_player_id_archived) IS NOT NULL
+  LIMIT 1;
+
+  IF first_id IS NOT NULL OR second_archived IS NOT NULL THEN
+    UPDATE public.tournaments
+    SET status='completed',champion_player_id=first_id,champion_player_id_archived=second_archived,
+        completed_at=coalesce(completed_at,now())
+    WHERE id=p_tournament_id;
+  END IF;
 END;
 $arena_bracket$;
+
 
 CREATE OR REPLACE FUNCTION private.process_arena_schedule()
 RETURNS void
