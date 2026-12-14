@@ -32,7 +32,7 @@ Pull-request Pages validation packages the candidate site but does not deploy it
 | `build` | Packages the GitHub Pages artifact for PR validation. The production Pages workflow separately builds and deploys main. |
 | `syntax` | Runs Node syntax checks over JavaScript files and inline HTML scripts. |
 | `Arena Edge Function Checks` | Deno type-checks the five Arena Edge Functions, runs shared session tests, and checks selected security guards. |
-| `Club Reservation Trigger PostgreSQL Integration` | Runs PostgreSQL 17 integration tests, migration replay and the 60-assertion Arena pgTAP suite against a synthetic CI baseline. |
+| `Club Reservation Trigger PostgreSQL Integration` | Runs PostgreSQL 17 integration tests, migration replay and the 68-assertion Arena pgTAP suite against a synthetic CI baseline. |
 | `Arena Migration SQL Static Check` | Checks migration-chain and pgTAP contracts. |
 | `Arena 48-hour quota scheduling integration` | Tests the 48-hour scheduling migration and related SQL behavior. |
 
@@ -52,6 +52,7 @@ Never point a destructive test, database reset, migration replay, or test fixtur
 - The fixture scheduler runs independently of a browser session. It must not publish a new fixture while a prior result, no-show decision or required wait is unresolved.
 - A both-absent fixture requires an explicit owner decision before bracket progression.
 - A one-player no-show can be resolved as a 3–0 surrender under the tournament rules.
+- Registration requires a valid Instagram profile link so opponents can contact one another. Existing players registered before this requirement must add their link in their profile before their first fixture.
 - Screenshot AI review is optional and consent-gated. Without the required consent attestation, the screenshot must remain available for manual administrator review and must not be sent for AI processing.
 - AI moderation of community submissions is separate from screenshot review. Treat all user-submitted text and evidence as untrusted input.
 
