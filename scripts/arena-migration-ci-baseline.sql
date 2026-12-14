@@ -147,6 +147,26 @@ ON public.player_profiles FOR UPDATE TO authenticated
 USING (user_id = (SELECT auth.uid()))
 WITH CHECK (user_id = (SELECT auth.uid()));
 
+CREATE TABLE public.player_tactical_profiles (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  formation text NOT NULL DEFAULT '4-1-2-3',
+  positions jsonb NOT NULL DEFAULT '[]'::jsonb,
+  tactics jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.player_tactical_profiles ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.player_tactical_profiles TO anon, authenticated;
+GRANT INSERT, UPDATE ON public.player_tactical_profiles TO authenticated;
+CREATE POLICY "Public can read player tactical profiles"
+  ON public.player_tactical_profiles FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Players can insert own tactical profile"
+  ON public.player_tactical_profiles FOR INSERT TO authenticated
+  WITH CHECK (user_id = (SELECT auth.uid()));
+CREATE POLICY "Players can update own tactical profile"
+  ON public.player_tactical_profiles FOR UPDATE TO authenticated
+  USING (user_id = (SELECT auth.uid()))
+  WITH CHECK (user_id = (SELECT auth.uid()));
+
 CREATE TABLE public.tournament_admins (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   role text NOT NULL,
