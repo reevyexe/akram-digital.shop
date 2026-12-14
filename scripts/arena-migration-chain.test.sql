@@ -58,7 +58,7 @@ VALUES
     '00000000-0000-4000-8000-000000000103',
     'registered',
     NULL
-  ),
+  );
 
 INSERT INTO public.matches (
   id, tournament_id, player_1, player_2, stage, match_number, status,
