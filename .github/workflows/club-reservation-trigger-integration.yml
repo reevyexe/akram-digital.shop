@@ -9,6 +9,7 @@ on:
       - "tournament/migrations/20261211000200_enforce_account_deletion_session_freshness.sql"
       - "tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - "tournament/migrations/20261214170000_restrict_legacy_player_profiles.sql"
+      - "tournament/migrations/20261214180000_allow_owner_instagram_visibility.sql"
       - "scripts/club-reservation-trigger-ci-setup.sql"
       - "scripts/club-reservation-trigger-ci-tests.sql"
       - "scripts/arena-migration-chain.test.sql"
@@ -475,7 +476,7 @@ jobs:
           docker exec "$container_id" bash -lc 'apt-get update && apt-get install --yes postgresql-17-pgtap'
           docker exec "$container_id" bash -lc 'test -f /usr/share/postgresql/17/extension/pgtap.control'
 
-      - name: Replay all eight migrations on the synthetic baseline
+      - name: Replay all nine migrations on the synthetic baseline
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql
@@ -488,6 +489,7 @@ jobs:
             tournament/migrations/20261211034500_serialize_arena_scheduler_per_tournament.sql
             tournament/migrations/20261212010000_fix_player_delete_club_reservation_permissions.sql
             tournament/migrations/20261214170000_restrict_legacy_player_profiles.sql
+            tournament/migrations/20261214180000_allow_owner_instagram_visibility.sql
           )
           for migration in "${migrations[@]}"; do
             echo "::group::Replay $migration"
@@ -522,7 +524,7 @@ jobs:
           SQL
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DROP TABLE public.arena_ci_future_table"
 
-      - name: Execute all 62 pgTAP assertions
+      - name: Execute all 67 pgTAP assertions
         run: |
           set -euo pipefail
           output_file="$(mktemp)"
@@ -533,13 +535,13 @@ jobs:
             echo "At least one Arena pgTAP assertion failed."
             exit 1
           fi
-          if ! grep -Fxq '1..62' "$output_file"; then
+          if ! grep -Fxq '1..67' "$output_file"; then
             echo "pgTAP did not emit the expected 1..62 plan."
             exit 1
           fi
           assertion_count="$(grep -Ec '^ok [0-9]+ ' "$output_file" || true)"
-          if [ "$assertion_count" -ne 62 ]; then
-            echo "Expected 62 passing pgTAP assertions; observed $assertion_count."
+          if [ "$assertion_count" -ne 67 ]; then
+            echo "Expected 67 passing pgTAP assertions; observed $assertion_count."
             exit 1
           fi
-          echo "PASS: all 62 Arena pgTAP assertions executed and passed on the synthetic baseline."
+          echo "PASS: all 67 Arena pgTAP assertions executed and passed on the synthetic baseline."
