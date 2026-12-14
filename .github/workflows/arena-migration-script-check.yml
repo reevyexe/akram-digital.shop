@@ -61,8 +61,8 @@ jobs:
           assertions = len(re.findall(r"(?im)^\s*SELECT\s+(?:ok|is|throws_ok)\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
               raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
-          if assertions != 85:
-              raise SystemExit(f"Expected 85 Arena assertions, found {assertions}")
+          if assertions != 88:
+              raise SystemExit(f"Expected 88 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
@@ -83,6 +83,7 @@ jobs:
               "20261214192639_retire_unused_player_cards_catalog.sql",
               "20261214205823_allow_resubmission_after_report_rejection.sql",
               "20261214210754_add_tactical_profile_visibility.sql",
+              "20261214215903_grant_anonymous_community_read_helpers.sql",
           ]
           migration_dir = Path("tournament/migrations")
           missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
@@ -125,8 +126,8 @@ jobs:
               "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
               "arena-migration-ci-baseline.sql",
-              "Execute all 85 pgTAP assertions",
-              "all 85 Arena pgTAP assertions executed and passed",
+              "Execute all 88 pgTAP assertions",
+              "all 88 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
