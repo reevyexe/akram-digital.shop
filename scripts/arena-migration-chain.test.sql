@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(70);
+SELECT plan(73);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -886,6 +886,105 @@ SELECT ok(
       AND proconfig @> ARRAY['search_path=""']
   ),
   'anonymous visitors can read only the public aggregate poll-results view through its hardened helper'
+);
+
+
+INSERT INTO public.tournaments(id,name,status,max_players,rules_version)
+VALUES ('00000000-0000-4000-8000-000000000501','Draw guard regression','registration_open',16,'arena-season-1-v1');
+
+INSERT INTO auth.users(id,email)
+SELECT
+  ('00000000-0000-4000-8000-' || lpad((600 + n)::text,12,'0'))::uuid,
+  'draw-guard-' || n || '@example.invalid'
+FROM generate_series(1,16) AS n;
+
+INSERT INTO public.clubs(id,name,region,country,sort_order)
+SELECT
+  ('00000000-0000-4000-8000-' || lpad((700 + n)::text,12,'0'))::uuid,
+  'Draw Guard Club ' || n,
+  'Test',
+  'Test',
+  700 + n
+FROM generate_series(1,16) AS n;
+
+INSERT INTO public.players(
+  id,tournament_id,email,email_verified,display_name,club_id,status,
+  instagram_url,rules_accepted_at,rules_version
+)
+SELECT
+  ('00000000-0000-4000-8000-' || lpad((600 + n)::text,12,'0'))::uuid,
+  '00000000-0000-4000-8000-000000000501',
+  'draw-guard-' || n || '@example.invalid',
+  true,
+  'Draw Guard Player ' || n,
+  CASE WHEN n = 1 THEN NULL
+       ELSE ('00000000-0000-4000-8000-' || lpad((700 + n)::text,12,'0'))::uuid
+  END,
+  'registered',
+  CASE WHEN n = 1 THEN NULL ELSE 'https://www.instagram.com/draw_guard_' || n || '/' END,
+  CASE WHEN n = 1 THEN NULL ELSE now() END,
+  CASE WHEN n = 1 THEN NULL ELSE 'arena-season-1-v1' END
+FROM generate_series(1,15) AS n;
+
+SELECT throws_ok(
+  $
+    INSERT INTO public.players(
+      id,tournament_id,email,email_verified,display_name,club_id,status,
+      instagram_url,rules_accepted_at,rules_version
+    ) VALUES (
+      '00000000-0000-4000-8000-000000000616',
+      '00000000-0000-4000-8000-000000000501',
+      'draw-guard-16@example.invalid',
+      true,
+      'Draw Guard Player 16',
+      '00000000-0000-4000-8000-000000000716',
+      'registered',
+      'https://www.instagram.com/draw_guard_16/',
+      now(),
+      'arena-season-1-v1'
+    )
+  $,
+  '23514',
+  'Draw blocked: every registered participant must have a verified email, selected club, Instagram URL and current rules acceptance.',
+  'full-capacity draw refuses an existing participant with incomplete required registration details'
+);
+
+SELECT ok(
+  (SELECT status='registration_open' FROM public.tournaments WHERE id='00000000-0000-4000-8000-000000000501')
+  AND (SELECT count(*)=15 FROM public.players WHERE tournament_id='00000000-0000-4000-8000-000000000501')
+  AND (SELECT count(*)=0 FROM public.groups WHERE tournament_id='00000000-0000-4000-8000-000000000501')
+  AND (SELECT count(*)=0 FROM public.matches WHERE tournament_id='00000000-0000-4000-8000-000000000501'),
+  'blocked draw leaves registration open and creates no partial groups or fixtures'
+);
+
+UPDATE public.players
+SET club_id='00000000-0000-4000-8000-000000000701',
+    instagram_url='https://www.instagram.com/draw_guard_1/',
+    rules_accepted_at=now(),
+    rules_version='arena-season-1-v1'
+WHERE id='00000000-0000-4000-8000-000000000601';
+
+INSERT INTO public.players(
+  id,tournament_id,email,email_verified,display_name,club_id,status,
+  instagram_url,rules_accepted_at,rules_version
+) VALUES (
+  '00000000-0000-4000-8000-000000000616',
+  '00000000-0000-4000-8000-000000000501',
+  'draw-guard-16@example.invalid',
+  true,
+  'Draw Guard Player 16',
+  '00000000-0000-4000-8000-000000000716',
+  'registered',
+  'https://www.instagram.com/draw_guard_16/',
+  now(),
+  'arena-season-1-v1'
+);
+
+SELECT ok(
+  (SELECT status='registration_closed' FROM public.tournaments WHERE id='00000000-0000-4000-8000-000000000501')
+  AND (SELECT count(*)=4 FROM public.groups WHERE tournament_id='00000000-0000-4000-8000-000000000501')
+  AND (SELECT count(*)=24 FROM public.matches WHERE tournament_id='00000000-0000-4000-8000-000000000501'),
+  'draw proceeds into four complete groups and 24 fixtures after every participant is eligible'
 );
 
 SELECT * FROM finish();
