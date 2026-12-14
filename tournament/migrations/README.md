@@ -4,7 +4,7 @@ Last reconciled: 2026-12-14.
 
 ## Production ledger reconciliation
 
-The live Supabase migration ledger contains 68 applied entries. The repository contains exact version/name-matched SQL source for all 68 applied entries.
+The live Supabase migration ledger contains 69 applied entries. The repository contains exact version/name-matched SQL source for all 69 applied entries.
 
 The old player-card catalogue was retired by `20261214192639_retire_unused_player_cards_catalog.sql`. Before retirement, the live table contained zero rows, no player profile referenced a favorite card, and no current frontend code referenced the catalogue. The migration refuses to run if card records or profile references exist; it then drops `public.player_cards` and `public.player_profiles.favorite_card_id`.
 
@@ -19,3 +19,5 @@ Do not run every file in this directory against production with `supabase db pus
 ## Future migration naming
 
 When a migration is applied through the Supabase project tooling, record the exact version and migration name returned by the live ledger. The committed SQL filename must use that exact version/name pair. The static workflow checks that the local and CI allowlists stay synchronized.
+
+The tactical-profile visibility migration adds `is_public` with a default of `true`, preserving existing profile visibility. SELECT access is limited to public profiles or the authenticated profile owner; the existing restrictive active-session policy remains in force.
