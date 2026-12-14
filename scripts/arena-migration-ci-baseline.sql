@@ -1,7 +1,7 @@
 -- Synthetic, data-free PostgreSQL 17 baseline for the pending Arena migration chain.
 -- This is deliberately NOT a production dump and contains no production records,
 -- credentials, secrets, or private schema snapshot. It models only the pre-chain
--- contracts required by the seven migrations and their 41 pgTAP assertions.
+-- contracts required by the fourteen-migration chain and its 70 pgTAP assertions.
 
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE SCHEMA IF NOT EXISTS auth;
@@ -165,6 +165,18 @@ AS $function$
     WHERE a.user_id = (SELECT auth.uid()) AND a.role = 'owner'
   );
 $function$;
+
+-- The production public poll-results view calls this pre-existing aggregate
+-- SECURITY DEFINER helper. Keep a data-free stub in the synthetic baseline;
+-- the test suite checks its privilege boundary, not its returned rows.
+CREATE OR REPLACE FUNCTION private.community_poll_result_counts()
+RETURNS TABLE(poll_id uuid, option_id uuid, vote_count integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+AS $function$
+  SELECT NULL::uuid, NULL::uuid, 0::integer WHERE false;
+$function$;
+REVOKE ALL ON FUNCTION private.community_poll_result_counts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.community_poll_result_counts() TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION private.visible_instagram_url(p_user_id uuid)
 RETURNS text
