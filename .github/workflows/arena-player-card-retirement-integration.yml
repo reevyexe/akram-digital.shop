@@ -1,0 +1,48 @@
+name: Arena player-card retirement integration
+
+on:
+  pull_request:
+    paths:
+      - "tournament/migrations/20261214192639_retire_unused_player_cards_catalog.sql"
+      - "scripts/arena-player-card-retirement.test.sql"
+      - ".github/workflows/arena-player-card-retirement-integration.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tournament/migrations/20261214192639_retire_unused_player_cards_catalog.sql"
+      - "scripts/arena-player-card-retirement.test.sql"
+      - ".github/workflows/arena-player-card-retirement-integration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: arena_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d arena_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Apply retirement migration and test data-protection guard
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -o pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/arena_test" -X -v ON_ERROR_STOP=1 -f scripts/arena-player-card-retirement.test.sql 2>&1 | tee /tmp/arena-player-card-retirement.log
+          grep -Fq "Refusing to retire player cards while card records or profile references exist." /tmp/arena-player-card-retirement.log
+          grep -Fq "Player-card catalogue table still exists." /tmp/arena-player-card-retirement.log && exit 1 || true
+          echo "PASS: populated card data is protected and an empty catalogue is retired."
