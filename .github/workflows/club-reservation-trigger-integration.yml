@@ -11,6 +11,7 @@ on:
       - "tournament/migrations/20261214180318_restrict_legacy_player_profiles.sql"
       - "tournament/migrations/20261214180343_allow_owner_instagram_visibility.sql"
       - "tournament/migrations/20261214200500_grant_anonymous_community_read_helpers.sql"
+      - "tournament/migrations/20261214203000_guard_incomplete_arena_draw.sql"
       - "scripts/club-reservation-trigger-ci-setup.sql"
       - "scripts/club-reservation-trigger-ci-tests.sql"
       - "scripts/arena-migration-chain.test.sql"
@@ -477,7 +478,7 @@ jobs:
           docker exec "$container_id" bash -lc 'apt-get update && apt-get install --yes postgresql-17-pgtap'
           docker exec "$container_id" bash -lc 'test -f /usr/share/postgresql/17/extension/pgtap.control'
 
-      - name: Replay all ten migrations on the synthetic baseline
+      - name: Replay all eleven migrations on the synthetic baseline
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql
@@ -492,6 +493,7 @@ jobs:
             tournament/migrations/20261214180318_restrict_legacy_player_profiles.sql
             tournament/migrations/20261214180343_allow_owner_instagram_visibility.sql
             tournament/migrations/20261214200500_grant_anonymous_community_read_helpers.sql
+            tournament/migrations/20261214203000_guard_incomplete_arena_draw.sql
           )
           for migration in "${migrations[@]}"; do
             echo "::group::Replay $migration"
@@ -526,7 +528,7 @@ jobs:
           SQL
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DROP TABLE public.arena_ci_future_table"
 
-      - name: Execute all 70 pgTAP assertions
+      - name: Execute all 73 pgTAP assertions
         run: |
           set -euo pipefail
           output_file="$(mktemp)"
@@ -546,4 +548,4 @@ jobs:
             echo "Expected 70 passing pgTAP assertions; observed $assertion_count."
             exit 1
           fi
-          echo "PASS: all 70 Arena pgTAP assertions executed and passed on the synthetic baseline."
+          echo "PASS: all 73 Arena pgTAP assertions executed and passed on the synthetic baseline."
