@@ -154,6 +154,33 @@ CREATE TABLE public.tournament_admins (
 );
 ALTER TABLE public.tournament_admins ENABLE ROW LEVEL SECURITY;
 
+-- Pre-existing Instagram visibility helpers. The forward migration replaces
+-- the visibility rule while preserving the active-session requirement.
+CREATE OR REPLACE FUNCTION private.is_arena_admin()
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1 FROM public.tournament_admins a
+    WHERE a.user_id = (SELECT auth.uid()) AND a.role = 'owner'
+  );
+$function$;
+
+CREATE OR REPLACE FUNCTION private.visible_instagram_url(p_user_id uuid)
+RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+AS $function$
+  SELECT target.instagram_url
+  FROM public.players target
+  WHERE target.id = p_user_id
+    AND EXISTS (
+      SELECT 1 FROM public.players viewer
+      WHERE viewer.id = (SELECT auth.uid())
+        AND viewer.is_banned IS FALSE
+        AND (viewer.id = target.id OR viewer.status = 'active')
+    );
+$function$;
+
 CREATE TABLE public.matches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tournament_id uuid NOT NULL REFERENCES public.tournaments(id) ON DELETE CASCADE,
