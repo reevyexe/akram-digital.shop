@@ -796,6 +796,20 @@ CREATE TRIGGER players_archive_before_delete
 BEFORE DELETE ON public.players
 FOR EACH ROW EXECUTE FUNCTION private.archive_player_before_delete();
 
+-- Placeholder signature so the later production migration can replace it
+-- in the same way it does against an existing database function.
+CREATE OR REPLACE FUNCTION public.complete_arena_player_registration_details(
+  p_club_id uuid,
+  p_instagram_url text,
+  p_accept_current_rules boolean,
+  p_availability_status text
+)
+RETURNS jsonb
+LANGUAGE sql
+AS $registration_completion_stub$
+  SELECT '{}'::jsonb;
+$registration_completion_stub$;
+
 GRANT SELECT ON public.clubs TO anon, authenticated, service_role;
 GRANT SELECT ON public.players TO authenticated, service_role;
 GRANT SELECT ON public.matches TO authenticated, service_role;
