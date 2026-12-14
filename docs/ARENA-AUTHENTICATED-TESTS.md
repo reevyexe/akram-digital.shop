@@ -1,6 +1,6 @@
 # Arena authenticated authorization tests
 
-These browser tests are intentionally manual-only. They do not run on pull requests, pushes, or the scheduled public smoke test.
+These browser tests are intentionally manual-only and staging-only. They do not run on pull requests, pushes, or the scheduled public smoke test. Both scripts refuse the production Reevyexe domain and require an explicit HTTPS staging site wired to a staging Supabase project.
 
 ## Prepare disposable accounts
 
@@ -18,13 +18,13 @@ These browser tests are intentionally manual-only. They do not run on pull reque
 
 ## Run the owner-removal test
 
-In GitHub Actions, manually run **Arena live browser smoke tests** and enable only `run_disposable_owner_removal`.
+In GitHub Actions, manually run **Arena live browser smoke tests**, supply the HTTPS staging site URL in `base_url`, and enable only `run_disposable_owner_removal`.
 
 This test signs in as the owner, verifies the configured identity, confirms the exact disposable target, performs the owner-only removal flow, reloads Community to confirm the target is gone, and signs out. It permanently deletes the configured disposable target. Do not enable it unless the target is disposable.
 
 ## Run the ordinary-account denial test
 
-Manually run **Arena live browser smoke tests** and enable only `run_ordinary_removal_denial`.
+Manually run **Arena live browser smoke tests**, supply the HTTPS staging site URL in `base_url`, and enable only `run_ordinary_removal_denial`.
 
 This test signs in as the ordinary account, verifies that it has no owner role, confirms the owner-only control is absent, directly attempts the admin deletion action, requires HTTP 403, reloads Community, and confirms the target remains. It does not perform a delete.
 
