@@ -209,7 +209,6 @@ jobs:
               "CREATE POLICY \"Public can read player profiles\"",
               "CREATE OR REPLACE FUNCTION private.is_arena_admin",
               "CREATE OR REPLACE FUNCTION private.community_poll_result_counts",
-              "CREATE OR REPLACE FUNCTION public.complete_arena_player_registration_details",
               "CREATE OR REPLACE FUNCTION private.visible_instagram_url",
               "CREATE TRIGGER players_archive_before_delete",
               "CREATE TRIGGER players_sync_club_reservation",
@@ -252,6 +251,26 @@ jobs:
           missing_profile_markers = [marker for marker in required_profile_markers if marker not in profile_migration]
           if missing_profile_markers:
               raise SystemExit("Legacy profile privacy migration is missing: " + ", ".join(missing_profile_markers))
+
+          completion_migration_path = Path("tournament/migrations/20261214220751_complete_arena_player_registration_details.sql")
+          completion_migration = without_sql_comments(completion_migration_path.read_text(encoding="utf-8"))
+          required_completion_markers = (
+              "SECURITY DEFINER",
+              "SET search_path TO ''",
+              "private.has_active_session()",
+              "auth.users",
+              "email_confirmed_at IS NOT NULL",
+              "p_accept_current_rules IS DISTINCT FROM TRUE",
+              "FOR UPDATE",
+              "p.rules_version",
+              "REVOKE ALL ON FUNCTION public.complete_arena_player_registration_details",
+              "FROM PUBLIC, anon, authenticated, service_role",
+              "GRANT EXECUTE ON FUNCTION public.complete_arena_player_registration_details",
+              "TO authenticated",
+          )
+          missing_completion_markers = [marker for marker in required_completion_markers if marker not in completion_migration]
+          if missing_completion_markers:
+              raise SystemExit("Registration completion migration is missing: " + ", ".join(missing_completion_markers))
 
           migration_path = Path("tournament/migrations/20261214150403_20261212010000_fix_player_delete_club_reservation_permissions.sql")
           migration = without_sql_comments(migration_path.read_text(encoding="utf-8"))
