@@ -1,6 +1,5 @@
 import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser, safeError, escapeHtml } from "../_shared/http.ts";
 
-const RULES_VERSION = "arena-season-1-v1";
 function normalizeInstagramProfile(value: string): string | null {
   if (!value) return null;
   try {
@@ -39,7 +38,7 @@ Deno.serve(async (req: Request) => {
     if (!clubId) return jsonResponse({ error: "Choose your base team." }, 400, origin);
     if (!rawInstagramUrl) return jsonResponse({ error: "An Instagram profile link is required to register." }, 400, origin);
     if (!instagramUrl) return jsonResponse({ error: "Enter a valid public Instagram profile link." }, 400, origin);
-    if (!accepted || rulesVersion !== RULES_VERSION) {
+    if (!accepted) {
       return jsonResponse({ error: "Read and accept the current tournament rules before registering." }, 400, origin);
     }
 
@@ -49,10 +48,16 @@ Deno.serve(async (req: Request) => {
     if (!club) return jsonResponse({ error: "That base team selection is not valid." }, 400, origin);
 
     const { data: tournament, error: tournamentError } = await admin
-      .from("tournaments").select("id,max_players,status")
+      .from("tournaments").select("id,max_players,status,rules_version")
       .eq("status", "registration_open").order("created_at", { ascending: true }).limit(1).maybeSingle();
     if (tournamentError) throw tournamentError;
     if (!tournament) return jsonResponse({ error: "Registration is not currently open." }, 409, origin);
+    if (!tournament.rules_version) {
+      return jsonResponse({ error: "The current tournament rules version is not configured." }, 409, origin);
+    }
+    if (rulesVersion !== tournament.rules_version) {
+      return jsonResponse({ error: "The tournament rules have changed. Refresh the page, review and accept the current rules, then register again." }, 409, origin);
+    }
 
     const { data: existing, error: existingError } = await admin.from("players").select("id").eq("id", user.id).maybeSingle();
     if (existingError) throw existingError;
@@ -66,7 +71,7 @@ Deno.serve(async (req: Request) => {
       p_display_name: displayName,
       p_club_id: clubId,
       p_instagram_url: instagramUrl,
-      p_rules_version: RULES_VERSION
+      p_rules_version: tournament.rules_version
     });
 
     if (registrationError) {
@@ -74,7 +79,13 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ error: "This account is already registered." }, 409, origin);
       }
       if (registrationError.code === "23514") {
-        return jsonResponse({ error: "The tournament is full or registration is closed." }, 409, origin);
+        const drawBlocked = typeof registrationError.message === "string"
+          && registrationError.message.startsWith("Draw blocked:");
+        return jsonResponse({
+          error: drawBlocked
+            ? registrationError.message
+            : "The tournament is full or registration is closed."
+        }, 409, origin);
       }
       throw registrationError;
     }

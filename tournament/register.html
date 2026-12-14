@@ -69,13 +69,23 @@
   async function loadClubs() {
     const select = document.getElementById("club-id");
     try {
+      const { data: tournament, error: tournamentError } = await client
+        .from("tournaments").select("rules_version").eq("status", "registration_open")
+        .order("created_at", { ascending: true }).limit(1).maybeSingle();
+      if (tournamentError) throw tournamentError;
+      if (!tournament?.rules_version) {
+        select.replaceChildren(new Option("Registration is not open", ""));
+        say("Registration is not currently open.", true);
+        return;
+      }
+      window.currentArenaRulesVersion = tournament.rules_version;
       const { data, error } = await client.from("clubs").select("id,name,region").order("sort_order");
       if (error) throw error;
       select.replaceChildren(new Option("Choose your preferred club", ""));
       for (const club of data || []) select.add(new Option(club.name + " · " + club.region, club.id));
     } catch (error) {
       select.replaceChildren(new Option("Could not load clubs — refresh", ""));
-      say("Could not load club choices. Refresh and try again.", true);
+      say("Could not load current tournament rules and club choices. Refresh and try again.", true);
     }
   }
 
@@ -125,7 +135,7 @@
       club_id: document.getElementById("club-id").value,
       instagram_url: instagramUrl,
       rules_accepted: accepted,
-      rules_version: "arena-season-1-v1"
+      rules_version: window.currentArenaRulesVersion || ""
     };
     const email = document.getElementById("email").value.trim();
     const password = document.getElementById("password").value;

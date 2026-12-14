@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(87);
+SELECT plan(96);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1191,6 +1191,216 @@ SELECT ok(
       AND proconfig @> ARRAY['search_path=""']
   ),
   'anonymous visitors can read only aggregate poll results through the hardened helper'
+);
+
+INSERT INTO public.tournaments(id,name,status,max_players,rules_version)
+VALUES ('00000000-0000-4000-8000-000000000501','Draw guard regression','registration_open',16,'arena-season-1-v1');
+
+INSERT INTO auth.users(id,email)
+SELECT
+  ('00000000-0000-4000-8000-' || lpad((600 + n)::text,12,'0'))::uuid,
+  'draw-guard-' || n || '@example.invalid'
+FROM generate_series(1,16) AS gs(n);
+
+INSERT INTO public.clubs(id,name,region,country,sort_order)
+SELECT
+  ('00000000-0000-4000-8000-' || lpad((700 + n)::text,12,'0'))::uuid,
+  'Draw Guard Club ' || n,
+  'Test',
+  'Test',
+  700 + n
+FROM generate_series(1,16) AS gs(n);
+
+INSERT INTO public.players(
+  id,tournament_id,email,email_verified,display_name,club_id,status,
+  instagram_url,rules_accepted_at,rules_version
+)
+SELECT
+  ('00000000-0000-4000-8000-' || lpad((600 + n)::text,12,'0'))::uuid,
+  '00000000-0000-4000-8000-000000000501',
+  'draw-guard-' || n || '@example.invalid',
+  true,
+  'Draw Guard Player ' || n,
+  CASE WHEN n = 1 THEN NULL
+       ELSE ('00000000-0000-4000-8000-' || lpad((700 + n)::text,12,'0'))::uuid
+  END,
+  'registered',
+  CASE WHEN n = 1 THEN NULL ELSE 'https://www.instagram.com/draw_guard_' || n || '/' END,
+  CASE WHEN n = 1 THEN NULL ELSE now() END,
+  CASE WHEN n = 1 THEN NULL ELSE 'arena-season-1-v1' END
+FROM generate_series(1,15) AS gs(n);
+
+SELECT throws_ok(
+  'INSERT INTO public.players(
+  id,tournament_id,email,email_verified,display_name,club_id,status,
+  instagram_url,rules_accepted_at,rules_version
+) VALUES (
+  ''00000000-0000-4000-8000-000000000616'',
+  ''00000000-0000-4000-8000-000000000501'',
+  ''draw-guard-16@example.invalid'',
+  true,
+  ''Draw Guard Player 16'',
+  ''00000000-0000-4000-8000-000000000716'',
+  ''registered'',
+  ''https://www.instagram.com/draw_guard_16/'',
+  now(),
+  ''arena-season-1-v1''
+)',
+  '23514',
+  'Draw blocked: every registered participant must have a verified email, selected club, Instagram URL and current rules acceptance.',
+  'full-capacity draw refuses an existing participant with incomplete required registration details'
+);
+
+SELECT ok(
+  (SELECT status='registration_open' FROM public.tournaments WHERE id='00000000-0000-4000-8000-000000000501')
+  AND (SELECT count(*)=15 FROM public.players WHERE tournament_id='00000000-0000-4000-8000-000000000501')
+  AND (SELECT count(*)=0 FROM public.groups WHERE tournament_id='00000000-0000-4000-8000-000000000501')
+  AND (SELECT count(*)=0 FROM public.matches WHERE tournament_id='00000000-0000-4000-8000-000000000501'),
+  'blocked draw leaves registration open and creates no partial groups or fixtures'
+);
+
+UPDATE public.players
+SET club_id='00000000-0000-4000-8000-000000000701',
+    instagram_url='https://www.instagram.com/draw_guard_1/',
+    rules_accepted_at=now(),
+    rules_version='arena-season-1-v1'
+WHERE id='00000000-0000-4000-8000-000000000601';
+
+INSERT INTO public.players(
+  id,tournament_id,email,email_verified,display_name,club_id,status,
+  instagram_url,rules_accepted_at,rules_version
+) VALUES (
+  '00000000-0000-4000-8000-000000000616',
+  '00000000-0000-4000-8000-000000000501',
+  'draw-guard-16@example.invalid',
+  true,
+  'Draw Guard Player 16',
+  '00000000-0000-4000-8000-000000000716',
+  'registered',
+  'https://www.instagram.com/draw_guard_16/',
+  now(),
+  'arena-season-1-v1'
+);
+
+SELECT ok(
+  (SELECT status='registration_closed' FROM public.tournaments WHERE id='00000000-0000-4000-8000-000000000501')
+  AND (SELECT count(*)=4 FROM public.groups WHERE tournament_id='00000000-0000-4000-8000-000000000501')
+  AND (SELECT count(*)=24 FROM public.matches WHERE tournament_id='00000000-0000-4000-8000-000000000501'),
+  'draw proceeds into four complete groups and 24 fixtures after every participant is eligible'
+);
+
+
+-- A verified existing player can repair incomplete registration details before
+-- the draw. The RPC derives the player from auth.uid() and checks the real
+-- Auth confirmation plus the active session; clients cannot supply a user id.
+INSERT INTO auth.users (id,email,email_confirmed_at)
+VALUES (
+  '00000000-0000-4000-8000-000000000901',
+  'arena-registration-completion@example.invalid',
+  statement_timestamp()
+);
+INSERT INTO auth.sessions (id,user_id,created_at,not_after)
+VALUES (
+  '00000000-0000-4000-8000-000000000902',
+  '00000000-0000-4000-8000-000000000901',
+  statement_timestamp() - interval '1 minute',
+  statement_timestamp() + interval '1 hour'
+);
+INSERT INTO public.tournaments (id,name,status,max_players,rules_version)
+VALUES (
+  '00000000-0000-4000-8000-000000000900',
+  'Registration completion regression',
+  'registration_open',
+  16,
+  'arena-season-1-v1'
+);
+INSERT INTO public.clubs (id,name,region,country,sort_order)
+SELECT
+  '00000000-0000-4000-8000-000000000903',
+  'Registration completion test club',
+  'Test',
+  'Test',
+  coalesce(max(sort_order),0)+1001
+FROM public.clubs;
+INSERT INTO public.players (
+  id,tournament_id,email,email_verified,display_name,club_id,status,instagram_url
+) VALUES (
+  '00000000-0000-4000-8000-000000000901',
+  '00000000-0000-4000-8000-000000000900',
+  'arena-registration-completion@example.invalid',
+  true,
+  'Arena Registration Completion',
+  NULL,
+  'registered',
+  NULL
+);
+
+SELECT ok(
+  has_function_privilege('authenticated','public.complete_arena_player_registration_details(uuid,text,boolean,text)','EXECUTE')
+  AND NOT has_function_privilege('anon','public.complete_arena_player_registration_details(uuid,text,boolean,text)','EXECUTE')
+  AND EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid='public.complete_arena_player_registration_details(uuid,text,boolean,text)'::regprocedure
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=""']
+  ),
+  'registration completion RPC is authenticated-only and SECURITY DEFINER with an empty search_path'
+);
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000901',true);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000901","session_id":"00000000-0000-4000-8000-000000000212"}',true);
+SELECT throws_ok(
+  'SELECT public.complete_arena_player_registration_details(''00000000-0000-4000-8000-000000000903''::uuid, ''https://www.instagram.com/arena_qa_completion/'', true, ''busy'')',
+  '42501',
+  'An active authenticated session is required.',
+  'registration completion rejects a mismatched or stale auth session'
+);
+
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000901","session_id":"00000000-0000-4000-8000-000000000902"}',true);
+SELECT ok(
+  (public.complete_arena_player_registration_details(
+    '00000000-0000-4000-8000-000000000903'::uuid,
+    'https://www.instagram.com/arena_qa_completion/',
+    true,
+    'busy'
+  )->>'success')::boolean,
+  'verified player can complete required registration details before the draw'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1
+    FROM public.players p
+    JOIN public.player_profiles pp ON pp.user_id=p.id
+    JOIN public.clubs c ON c.id=p.club_id
+    WHERE p.id='00000000-0000-4000-8000-000000000901'
+      AND p.club_id='00000000-0000-4000-8000-000000000903'
+      AND p.instagram_url='https://www.instagram.com/arena_qa_completion/'
+      AND p.rules_accepted_at IS NOT NULL
+      AND p.rules_version='arena-season-1-v1'
+      AND p.availability_status='busy'
+      AND pp.preferred_club_id=p.club_id
+      AND c.is_reserved IS TRUE
+  ),
+  'registration completion atomically saves base team, Instagram, rules acceptance, availability and preferred club'
+);
+
+SELECT throws_ok(
+  'SELECT public.complete_arena_player_registration_details(''00000000-0000-4000-8000-000000000903''::uuid, ''https://www.instagram.com/arena_qa_completion/'', false, ''busy'')',
+  '23514',
+  'Read and accept the current tournament rules before completing registration.',
+  'registration completion requires explicit acceptance of current rules'
+);
+
+UPDATE public.tournaments
+SET status='registration_closed'
+WHERE id='00000000-0000-4000-8000-000000000900';
+
+SELECT throws_ok(
+  'SELECT public.complete_arena_player_registration_details(''00000000-0000-4000-8000-000000000903''::uuid, ''https://www.instagram.com/arena_qa_completion/'', true, ''busy'')',
+  '23514',
+  'Registration details can only be completed while registration is open and before the group draw.',
+  'registration completion is locked once registration closes'
 );
 
 SELECT * FROM finish();
