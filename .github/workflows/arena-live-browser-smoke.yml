@@ -11,9 +11,6 @@ on:
   schedule:
     - cron: "17 */2 * * *"
   pull_request:
-    paths:
-      - "scripts/arena-live-browser-smoke.mjs"
-      - ".github/workflows/arena-live-browser-smoke.yml"
   push:
     branches: [main]
     paths:
@@ -24,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: arena-live-browser-smoke
+  group: arena-live-browser-smoke-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,11 +37,24 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
+      - name: Start local preview for pull requests
+        if: github.event_name == 'pull_request'
+        run: |
+          nohup python3 -m http.server 4173 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" >/tmp/arena-preview.log 2>&1 </dev/null &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then
+              echo "Local PR preview is responding."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/arena-preview.log
+          exit 1
       - name: Install Playwright
         run: npm install --no-save playwright
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Test production Arena and shop on desktop and mobile
+      - name: Test Arena and shop on desktop and mobile
         env:
-          ARENA_BASE_URL: ${{ inputs.base_url || 'https://reevyexe.store' }}
+          ARENA_BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:4173' || inputs.base_url || 'https://reevyexe.store' }}
         run: node scripts/arena-live-browser-smoke.mjs
