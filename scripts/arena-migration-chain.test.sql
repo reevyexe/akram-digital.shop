@@ -2,21 +2,31 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(62);
+SELECT plan(68);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
 INSERT INTO auth.users (id, email)
 VALUES
   ('00000000-0000-4000-8000-000000000101', 'arena-delete-trigger-test-1@example.invalid'),
-  ('00000000-0000-4000-8000-000000000104', 'arena-delete-trigger-test-2@example.invalid');
+  ('00000000-0000-4000-8000-000000000104', 'arena-delete-trigger-test-2@example.invalid'),
+  ('00000000-0000-4000-8000-000000000108', 'arena-qa-owner@example.invalid'),
+  ('00000000-0000-4000-8000-000000000109', 'arena-qa-active@example.invalid'),
+  ('00000000-0000-4000-8000-000000000110', 'arena-qa-waitlisted@example.invalid'),
+  ('00000000-0000-4000-8000-000000000111', 'arena-qa-banned@example.invalid'),
+  ('00000000-0000-4000-8000-000000000112', 'arena-qa-instagram-target@example.invalid');
 
 INSERT INTO auth.sessions (id, user_id, created_at, not_after)
 VALUES
   ('00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000101', statement_timestamp() - interval '5 minutes', statement_timestamp() + interval '1 hour'),
   ('00000000-0000-4000-8000-000000000202', '00000000-0000-4000-8000-000000000101', statement_timestamp() - interval '11 minutes', statement_timestamp() + interval '1 hour'),
   ('00000000-0000-4000-8000-000000000203', '00000000-0000-4000-8000-000000000101', statement_timestamp() - interval '1 minute', statement_timestamp() - interval '1 second'),
-  ('00000000-0000-4000-8000-000000000204', '00000000-0000-4000-8000-000000000104', statement_timestamp() - interval '1 minute', statement_timestamp() + interval '1 hour');
+  ('00000000-0000-4000-8000-000000000204', '00000000-0000-4000-8000-000000000104', statement_timestamp() - interval '1 minute', statement_timestamp() + interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000208', '00000000-0000-4000-8000-000000000108', statement_timestamp() - interval '1 minute', statement_timestamp() + interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000209', '00000000-0000-4000-8000-000000000109', statement_timestamp() - interval '1 minute', statement_timestamp() + interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000210', '00000000-0000-4000-8000-000000000110', statement_timestamp() - interval '1 minute', statement_timestamp() + interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000211', '00000000-0000-4000-8000-000000000111', statement_timestamp() - interval '1 minute', statement_timestamp() + interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000212', '00000000-0000-4000-8000-000000000112', statement_timestamp() - interval '1 minute', statement_timestamp() + interval '1 hour');
 
 INSERT INTO public.tournaments (id, name, status, max_players)
 VALUES (
@@ -36,7 +46,7 @@ SELECT
 FROM public.clubs;
 
 INSERT INTO public.players (
-  id, tournament_id, email, email_verified, display_name, club_id, status
+  id, tournament_id, email, email_verified, display_name, club_id, status, instagram_url
 )
 VALUES
   (
@@ -46,7 +56,8 @@ VALUES
     true,
     'Arena Deletion Trigger Test Player One',
     '00000000-0000-4000-8000-000000000103',
-    'registered'
+    'registered',
+    NULL
   ),
   (
     '00000000-0000-4000-8000-000000000104',
@@ -55,8 +66,17 @@ VALUES
     true,
     'Arena Deletion Trigger Test Player Two',
     '00000000-0000-4000-8000-000000000103',
-    'registered'
-  );
+    'registered',
+    NULL
+  ),
+  ('00000000-0000-4000-8000-000000000108','00000000-0000-4000-8000-000000000102','arena-qa-owner@example.invalid',true,'Arena QA Owner',NULL,'registered','https://instagram.com/arena_qa_owner'),
+  ('00000000-0000-4000-8000-000000000109','00000000-0000-4000-8000-000000000102','arena-qa-active@example.invalid',true,'Arena QA Active',NULL,'active','https://instagram.com/arena_qa_active'),
+  ('00000000-0000-4000-8000-000000000110','00000000-0000-4000-8000-000000000102','arena-qa-waitlisted@example.invalid',true,'Arena QA Waitlisted',NULL,'waitlisted','https://instagram.com/arena_qa_waitlisted'),
+  ('00000000-0000-4000-8000-000000000111','00000000-0000-4000-8000-000000000102','arena-qa-banned@example.invalid',true,'Arena QA Banned',NULL,'active','https://instagram.com/arena_qa_banned'),
+  ('00000000-0000-4000-8000-000000000112','00000000-0000-4000-8000-000000000102','arena-qa-target@example.invalid',true,'Arena QA Instagram Target',NULL,'registered','https://instagram.com/arena_qa_target');
+INSERT INTO public.tournament_admins (user_id,role)
+VALUES ('00000000-0000-4000-8000-000000000108','owner');
+UPDATE public.players SET is_banned=true WHERE id='00000000-0000-4000-8000-000000000111';
 
 INSERT INTO public.matches (
   id, tournament_id, player_1, player_2, stage, match_number, status,
@@ -804,6 +824,45 @@ SELECT ok(
       AND policyname='Public can read player profiles'
   ),
   'legacy player profile SELECT policy is owner-scoped and public policy is absent'
+);
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000108',true);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000108","session_id":"00000000-0000-4000-8000-000000000208"}',true);
+SELECT ok(
+  coalesce(private.visible_instagram_url('00000000-0000-4000-8000-000000000112')='https://instagram.com/arena_qa_target',false),
+  'registered non-banned site owner can view another player Instagram link'
+);
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000109',true);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000109","session_id":"00000000-0000-4000-8000-000000000209"}',true);
+SELECT ok(
+  coalesce(private.visible_instagram_url('00000000-0000-4000-8000-000000000112')='https://instagram.com/arena_qa_target',false),
+  'active non-banned member can view another player Instagram link'
+);
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000110',true);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000110","session_id":"00000000-0000-4000-8000-000000000210"}',true);
+SELECT ok(
+  private.visible_instagram_url('00000000-0000-4000-8000-000000000112') IS NULL,
+  'waitlisted non-owner cannot view another player Instagram link'
+);
+SELECT ok(
+  coalesce(private.visible_instagram_url('00000000-0000-4000-8000-000000000110')='https://instagram.com/arena_qa_waitlisted',false),
+  'non-banned player can still view their own Instagram link'
+);
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000111',true);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000111","session_id":"00000000-0000-4000-8000-000000000211"}',true);
+SELECT ok(
+  private.visible_instagram_url('00000000-0000-4000-8000-000000000112') IS NULL,
+  'banned member cannot view another player Instagram link'
+);
+
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claims','{}',true);
+SELECT ok(
+  private.visible_instagram_url('00000000-0000-4000-8000-000000000112') IS NULL,
+  'anonymous caller without an active Auth session cannot view Instagram links'
 );
 
 SELECT * FROM finish();
