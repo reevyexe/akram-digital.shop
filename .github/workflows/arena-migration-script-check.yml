@@ -262,7 +262,7 @@ jobs:
               "email_confirmed_at IS NOT NULL",
               "p_accept_current_rules IS DISTINCT FROM TRUE",
               "FOR UPDATE",
-              "p.rules_version",
+              "rules_version = v_rules_version",
               "REVOKE ALL ON FUNCTION public.complete_arena_player_registration_details",
               "FROM PUBLIC, anon, authenticated, service_role",
               "GRANT EXECUTE ON FUNCTION public.complete_arena_player_registration_details",
