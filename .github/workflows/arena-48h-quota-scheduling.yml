@@ -1,0 +1,42 @@
+name: Arena 48-hour quota scheduling integration
+on:
+  push:
+    branches:
+      - "fix/arena-48h-quota-scheduling-on-current-main"
+    paths:
+      - "tournament/migrations/20261214150000_schedule_tournament_48h_after_quota.sql"
+      - "scripts/arena-48h-quota-scheduling.test.sql"
+      - ".github/workflows/arena-48h-quota-scheduling.yml"
+  pull_request:
+    paths:
+      - "tournament/migrations/20261214150000_schedule_tournament_48h_after_quota.sql"
+      - "scripts/arena-48h-quota-scheduling.test.sql"
+      - ".github/workflows/arena-48h-quota-scheduling.yml"
+permissions:
+  contents: read
+jobs:
+  postgres-17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: arena_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d arena_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run quota scheduling integration test
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/arena_test" -v ON_ERROR_STOP=1 -f scripts/arena-48h-quota-scheduling.test.sql
