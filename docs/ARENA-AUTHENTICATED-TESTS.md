@@ -1,6 +1,6 @@
 # Arena authenticated authorization tests
 
-These browser tests are intentionally manual-only and staging-only. They do not run on pull requests, pushes, or the scheduled public smoke test. Both scripts refuse the production Reevyexe domain and require an explicit HTTPS staging site wired to a staging Supabase project.
+These browser tests are intentionally manual-only and staging-only. They do not run on pull requests, pushes, or the scheduled public smoke test. Both scripts refuse the production Reevyexe domain and verify that the staging site's configured Supabase URL matches `ARENA_STAGING_SUPABASE_URL`.
 
 ## Prepare disposable accounts
 
@@ -11,6 +11,7 @@ These browser tests are intentionally manual-only and staging-only. They do not 
 | Secret | Purpose |
 | --- | --- |
 | `ARENA_DISPOSABLE_TARGET_NAME` | Exact display name of the disposable target |
+| `ARENA_STAGING_SUPABASE_URL` | Exact Supabase URL for the staging project configured in the staging site |
 | `ARENA_OWNER_TEST_EMAIL` | Owner account email used by the destructive owner-removal test |
 | `ARENA_OWNER_TEST_PASSWORD` | Owner account password used only for sign-in and recent-auth confirmation |
 | `ARENA_ORDINARY_TEST_EMAIL` | Dedicated verified non-owner account |
