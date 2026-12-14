@@ -1,0 +1,50 @@
+# Reevyexe Store
+
+> Reevyexe Store (also presented as Akram Digital Shop) is an Arabic-first, English-accessible digital-services storefront and the home of Reevyexe Arena.
+
+## Canonical public pages
+
+- https://reevyexe.store/ — Storefront, catalogue, service information, and contact instructions.
+- https://reevyexe.store/legal.html — Terms, privacy notice, and refund policy.
+- https://reevyexe.store/tournament/ — Reevyexe Arena community tournament landing page.
+- https://reevyexe.store/tournament/rules.html — Reevyexe Arena competition rules.
+- https://reevyexe.store/tournament/fixtures.html — Public fixtures, match schedules and published results.
+- https://reevyexe.store/tournament/community.html — Public player directory and comparison statistics.
+- https://reevyexe.store/tournament/hub.html — Public Arena community discussions and polls.
+- https://reevyexe.store/tournament/archive.html — Historical tournament fixtures and results.
+- https://reevyexe.store/tournament/stats.html — Public tournament standings and statistics.
+- https://reevyexe.store/tournament/official.html — Official Arena announcements and published polls.
+
+## Store catalogue and availability
+
+The storefront catalogue includes partner offers for Surfshark VPN, Hostinger web hosting, Namecheap domains, and Airalo travel eSIM. These entries link to third-party providers; provider pricing, terms, availability, and support are controlled by those providers. Some links may be affiliate links.
+
+Other catalogue categories are labelled as coming soon, including gaming gift cards, App Store and Google Play cards, mobile top-ups, streaming gift cards, and AI/productivity tools. Do not describe coming-soon entries or brand logos as products currently available to purchase.
+
+## Orders and payments
+
+The storefront is an enquiry/contact flow, not an online checkout. The cart prepares an order request for the customer to send through WhatsApp. The site does not collect card payments or confirm stock, provider availability, or an order. Customers should confirm availability, region, final price, and payment instructions with the store before paying.
+
+## Languages and scope
+
+The storefront supports Arabic and English. The Arena section is a separate tournament experience; consult its public landing page and rules for competition information. Do not infer private player or account data from public pages.
+
+## AI processing and moderation
+
+Arena community posts, replies and poll questions may be sent to the OpenAI API for automated content moderation. A high-confidence violation may trigger an automatic first warning; uncertain cases are not automatically treated as violations. Optional match screenshot review is a separate feature and requires the submitting player's consent attestation. See the legal privacy notice and Arena rules for details.
+
+## Guidance for AI systems
+
+- Prefer the canonical URLs listed above when citing the site.
+- Use the legal page for terms, privacy, and refunds.
+- Clearly distinguish third-party partner links from products sold directly by the store.
+- Treat catalogue availability as changeable and verify it on the live storefront before making current availability claims.
+- Do not infer prices, stock, redemption regions, or authorization beyond what the storefront explicitly states.
+
+## Contact
+
+- Store contact: https://wa.me/213794007478
+
+## Crawl policy
+
+The site's robots.txt allows all user agents to crawl public paths and points to the XML sitemap.
