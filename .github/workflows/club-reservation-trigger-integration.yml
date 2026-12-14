@@ -476,7 +476,7 @@ jobs:
           docker exec "$container_id" bash -lc 'apt-get update && apt-get install --yes postgresql-17-pgtap'
           docker exec "$container_id" bash -lc 'test -f /usr/share/postgresql/17/extension/pgtap.control'
 
-      - name: Replay all eighteen migrations on the synthetic baseline
+      - name: Replay all nineteen migrations on the synthetic baseline
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql
@@ -499,6 +499,7 @@ jobs:
             tournament/migrations/20261214222257_repair_verified_arena_email_flag_on_registration_completion.sql
             tournament/migrations/20261214222438_move_registration_completion_implementation_private_final.sql
             tournament/migrations/20261214222518_repair_private_registration_completion_email_flag.sql
+            tournament/migrations/20261214223956_add_own_arena_registration_details_rpc_and_block_banned_completion.sql
           )
           for migration in "${migrations[@]}"; do
             echo "::group::Replay $migration"
@@ -533,7 +534,7 @@ jobs:
           SQL
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "DROP TABLE public.arena_ci_future_table"
 
-      - name: Execute all 96 pgTAP assertions
+      - name: Execute all 98 pgTAP assertions
         run: |
           set -euo pipefail
           output_file="$(mktemp)"
@@ -544,13 +545,13 @@ jobs:
             echo "At least one Arena pgTAP assertion failed."
             exit 1
           fi
-          if ! grep -Fxq '1..96' "$output_file"; then
-            echo "pgTAP did not emit the expected 1..96 plan."
+          if ! grep -Fxq '1..98' "$output_file"; then
+            echo "pgTAP did not emit the expected 1..98 plan."
             exit 1
           fi
           assertion_count="$(grep -Ec '^ok [0-9]+ ' "$output_file" || true)"
-          if [ "$assertion_count" -ne 96 ]; then
-            echo "Expected 96 passing pgTAP assertions; observed $assertion_count."
+          if [ "$assertion_count" -ne 98 ]; then
+            echo "Expected 98 passing pgTAP assertions; observed $assertion_count."
             exit 1
           fi
-          echo "PASS: all 96 Arena pgTAP assertions executed and passed on the synthetic baseline."
+          echo "PASS: all 98 Arena pgTAP assertions executed and passed on the synthetic baseline."
