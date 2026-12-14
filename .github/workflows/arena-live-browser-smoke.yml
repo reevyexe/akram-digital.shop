@@ -13,6 +13,11 @@ on:
         required: false
         default: false
         type: boolean
+      run_ordinary_removal_denial:
+        description: "Verify a normal account cannot remove another player through the admin Edge Function"
+        required: false
+        default: false
+        type: boolean
   schedule:
     - cron: "17 */2 * * *"
   pull_request:
@@ -72,6 +77,15 @@ jobs:
           ARENA_OWNER_TEST_PASSWORD: ${{ secrets.ARENA_OWNER_TEST_PASSWORD }}
           ARENA_DISPOSABLE_TARGET_NAME: ${{ secrets.ARENA_DISPOSABLE_TARGET_NAME }}
         run: node scripts/arena-owner-removal-disposable-smoke.mjs
+      - name: Test ordinary account is denied owner-only player removal
+        if: github.event_name == 'workflow_dispatch' && inputs.run_ordinary_removal_denial == true
+        env:
+          ARENA_BASE_URL: ${{ inputs.base_url || 'https://reevyexe.store' }}
+          ARENA_RUN_ORDINARY_REMOVAL_DENIAL: "true"
+          ARENA_ORDINARY_TEST_EMAIL: ${{ secrets.ARENA_ORDINARY_TEST_EMAIL }}
+          ARENA_ORDINARY_TEST_PASSWORD: ${{ secrets.ARENA_ORDINARY_TEST_PASSWORD }}
+          ARENA_DISPOSABLE_TARGET_NAME: ${{ secrets.ARENA_DISPOSABLE_TARGET_NAME }}
+        run: node scripts/arena-ordinary-removal-denial-smoke.mjs
       - name: Test Arena and shop on desktop and mobile
         env:
           ARENA_BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:4173' || inputs.base_url || 'https://reevyexe.store' }}
