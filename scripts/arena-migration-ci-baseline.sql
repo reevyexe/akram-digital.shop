@@ -505,17 +505,8 @@ DECLARE
   second_id uuid;
   first_archived uuid;
   second_archived uuid;
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM public.matches m
-    WHERE m.tournament_id=p_tournament_id
-      AND m.no_show_resolution='both_absent'
-      AND m.no_show_reviewed_at IS NULL
-  ) THEN
-    RETURN;
-  END IF;
-
-  SELECT count(*),coalesce(bool_and(status='confirmed'),false)
+begin
+  select count(*),coalesce(bool_and(status='confirmed'),false)
   INTO stage_count,all_confirmed
   FROM public.matches
   WHERE tournament_id=p_tournament_id AND stage='group';
