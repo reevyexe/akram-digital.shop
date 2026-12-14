@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(96);
+SELECT plan(98);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1340,6 +1340,10 @@ SELECT ok(
   AND NOT has_function_privilege('anon','public.complete_arena_player_registration_details(uuid,text,boolean,text)','EXECUTE')
   AND has_function_privilege('authenticated','private.complete_arena_player_registration_details(uuid,text,boolean,text)','EXECUTE')
   AND NOT has_function_privilege('anon','private.complete_arena_player_registration_details(uuid,text,boolean,text)','EXECUTE')
+  AND has_function_privilege('authenticated','public.get_own_arena_registration_details()','EXECUTE')
+  AND NOT has_function_privilege('anon','public.get_own_arena_registration_details()','EXECUTE')
+  AND has_function_privilege('authenticated','private.get_own_arena_registration_details()','EXECUTE')
+  AND NOT has_function_privilege('anon','private.get_own_arena_registration_details()','EXECUTE')
   AND has_schema_privilege('authenticated','private','USAGE')
   AND EXISTS (
     SELECT 1 FROM pg_proc
@@ -1352,8 +1356,20 @@ SELECT ok(
     WHERE oid='private.complete_arena_player_registration_details(uuid,text,boolean,text)'::regprocedure
       AND prosecdef
       AND proconfig @> ARRAY['search_path=""']
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid='public.get_own_arena_registration_details()'::regprocedure
+      AND NOT prosecdef
+      AND proconfig @> ARRAY['search_path=""']
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid='private.get_own_arena_registration_details()'::regprocedure
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=""']
   ),
-  'registration completion uses an authenticated invoker wrapper and a private SECURITY DEFINER implementation with empty search paths'
+  'registration RPCs use authenticated invoker wrappers and private SECURITY DEFINER implementations with empty search paths'
 );
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000901',true);
@@ -1395,12 +1411,36 @@ SELECT ok(
   'registration completion atomically saves base team, Instagram, rules acceptance, availability and preferred club'
 );
 
+SELECT ok(
+  public.get_own_arena_registration_details()->>'club_id'='00000000-0000-4000-8000-000000000903'
+  AND public.get_own_arena_registration_details()->>'instagram_url'='https://www.instagram.com/arena_qa_completion/'
+  AND public.get_own_arena_registration_details()->>'email_verified'='true'
+  AND public.get_own_arena_registration_details()->>'is_banned'='false'
+  AND public.get_own_arena_registration_details()->>'rules_version'='arena-season-1-v1',
+  'own-registration RPC returns the caller private registration details without exposing other player rows'
+);
+
 SELECT throws_ok(
   'SELECT public.complete_arena_player_registration_details(''00000000-0000-4000-8000-000000000903''::uuid, ''https://www.instagram.com/arena_qa_completion/'', false, ''busy'')',
   '23514',
   'Read and accept the current tournament rules before completing registration.',
   'registration completion requires explicit acceptance of current rules'
 );
+
+UPDATE public.players
+SET is_banned=TRUE
+WHERE id='00000000-0000-4000-8000-000000000901';
+
+SELECT throws_ok(
+  'SELECT public.complete_arena_player_registration_details(''00000000-0000-4000-8000-000000000903''::uuid, ''https://www.instagram.com/arena_qa_completion/'', true, ''busy'')',
+  '23514',
+  'Banned players cannot complete registration details.',
+  'banned players cannot complete their registration details'
+);
+
+UPDATE public.players
+SET is_banned=FALSE
+WHERE id='00000000-0000-4000-8000-000000000901';
 
 UPDATE public.tournaments
 SET status='registration_closed'
