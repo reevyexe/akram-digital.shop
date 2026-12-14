@@ -44,6 +44,15 @@ try {
           }, { timeout: 15000 });
           const registrationStatus = await page.locator(".stats .stat").nth(2).locator("strong").innerText();
           if (registrationStatus.startsWith("Open ·")) {
+            await page.waitForFunction(() => {
+              const notice = document.querySelector(".register .notice")?.textContent || "";
+              return notice.includes("ANNOUNCED WHEN 16 PLAYERS CONFIRM")
+                && document.documentElement.dataset.eventDate === "";
+            }, { timeout: 15000 });
+            const liveScript = await page.locator('script[src*="tournament-live.js"]').getAttribute("src");
+            if (!liveScript || !liveScript.includes("v=20261214-48h")) {
+              throw new Error("The versioned live tournament status script was not loaded.");
+            }
             const startNotice = await page.locator(".register .notice").innerText();
             const eventDate = await page.locator("html").getAttribute("data-event-date");
             const countdown = await page.locator("#countdown").innerText();
@@ -52,6 +61,7 @@ try {
             }
             if (eventDate) throw new Error("Registration is open but a countdown target is exposed before the quota is reached.");
             if (!countdown.includes("16 PLAYERS")) throw new Error("Registration is open but the quota-based countdown placeholder is missing.");
+            console.log(`PASS ${profile.name} open registration hides the start date until the 16-player quota.`);
           }
         }
         const title = await page.title();
