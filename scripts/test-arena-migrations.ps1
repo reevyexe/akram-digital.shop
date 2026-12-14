@@ -86,7 +86,7 @@ $expectedMigrationNames = @(
     "20261214185946_require_instagram_for_arena_registration.sql",
     "20261214192639_retire_unused_player_cards_catalog.sql",
     "20261214205823_allow_resubmission_after_report_rejection.sql",
-    "20261214211000_add_tactical_profile_visibility.sql"
+    "20261214210754_add_tactical_profile_visibility.sql"
 )
 if (-not $SkipSmokeTests) {
     $actualMigrationNames = @($resolvedMigrations | ForEach-Object { $_.Name })
