@@ -3,7 +3,7 @@ name: Arena Instagram registration integration
 on:
   pull_request:
     paths:
-      - "tournament/migrations/20261214200000_require_instagram_for_arena_registration.sql"
+      - "tournament/migrations/20261214185946_require_instagram_for_arena_registration.sql"
       - "scripts/arena-registration-instagram-required.test.sql"
       - "tournament/register.html"
       - "tournament/profile.html"
@@ -12,7 +12,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "tournament/migrations/20261214200000_require_instagram_for_arena_registration.sql"
+      - "tournament/migrations/20261214185946_require_instagram_for_arena_registration.sql"
       - "scripts/arena-registration-instagram-required.test.sql"
       - "tournament/register.html"
       - "tournament/profile.html"
