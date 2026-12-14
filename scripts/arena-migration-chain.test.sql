@@ -927,23 +927,21 @@ SELECT
 FROM generate_series(1,15) AS gs(n);
 
 SELECT throws_ok(
-  $
-    INSERT INTO public.players(
-      id,tournament_id,email,email_verified,display_name,club_id,status,
-      instagram_url,rules_accepted_at,rules_version
-    ) VALUES (
-      '00000000-0000-4000-8000-000000000616',
-      '00000000-0000-4000-8000-000000000501',
-      'draw-guard-16@example.invalid',
-      true,
-      'Draw Guard Player 16',
-      '00000000-0000-4000-8000-000000000716',
-      'registered',
-      'https://www.instagram.com/draw_guard_16/',
-      now(),
-      'arena-season-1-v1'
-    )
-  $,
+  'INSERT INTO public.players(
+  id,tournament_id,email,email_verified,display_name,club_id,status,
+  instagram_url,rules_accepted_at,rules_version
+) VALUES (
+  ''00000000-0000-4000-8000-000000000616'',
+  ''00000000-0000-4000-8000-000000000501'',
+  ''draw-guard-16@example.invalid'',
+  true,
+  ''Draw Guard Player 16'',
+  ''00000000-0000-4000-8000-000000000716'',
+  ''registered'',
+  ''https://www.instagram.com/draw_guard_16/'',
+  now(),
+  ''arena-season-1-v1''
+)',
   '23514',
   'Draw blocked: every registered participant must have a verified email, selected club, Instagram URL and current rules acceptance.',
   'full-capacity draw refuses an existing participant with incomplete required registration details'
