@@ -66,6 +66,10 @@ jobs:
           exit 1
       - name: Install Playwright
         run: npm install --no-save playwright@1.66.0
+      - name: Validate opt-in authenticated test scripts
+        run: |
+          node --check scripts/arena-owner-removal-disposable-smoke.mjs
+          node --check scripts/arena-ordinary-removal-denial-smoke.mjs
       - name: Install Chromium
         run: npx playwright install --with-deps --only-shell chromium
       - name: Test owner removal of an explicitly named disposable player
