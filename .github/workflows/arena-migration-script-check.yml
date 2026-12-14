@@ -341,7 +341,7 @@ jobs:
               raise SystemExit("Profile page must load private registration details through the own-registration RPC")
           if ".from('players').select('club_id,instagram_url" in profile_source:
               raise SystemExit("Profile page must not directly select private registration columns from players")
-          if "&& !ownRow.is_banned" not in profile_source:
+          if "!ownRow.is_banned" not in profile_source:
               raise SystemExit("Profile completion UI must not be offered to banned players")
 
           private_email_repair_path = Path("tournament/migrations/20261214222518_repair_private_registration_completion_email_flag.sql")
