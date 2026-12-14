@@ -153,6 +153,7 @@ const champion=tr.data?.champion_player_id===id;$('hero').classList.toggle('cham
   if(!url){status('Enter a valid HTTPS Instagram profile URL, such as https://www.instagram.com/username/.',true);return}
   const save=$('save-profile');save.disabled=true;
   try{
+   const wasCompletingRegistration=registrationNeedsCompletion;
    if(registrationNeedsCompletion){
     const clubId=$('edit-club').value;
     if(!clubId){status('Choose your base team before the group draw.',true);return}
@@ -186,7 +187,7 @@ const champion=tr.data?.champion_player_id===id;$('hero').classList.toggle('cham
    if(updatedInstagramLink)profileLinks.append(updatedInstagramLink);
    put('player-sub',(p.base_team_name||'Base team not set')+' · '+(tr.data?.name||'Reevyexe Arena')+' · '+p.status);
    $('profile-edit').classList.remove('is-open');
-   status(registrationNeedsCompletion?'Profile details updated.':'Registration details saved; you are ready for the group draw.');
+   status(wasCompletingRegistration?'Registration details completed. You are ready for the group draw.':'Profile details updated.');
   }catch(e){status(e.message||'Could not update profile details.',true)}
   finally{save.disabled=false}
  });
