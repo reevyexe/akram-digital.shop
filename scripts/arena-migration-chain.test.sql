@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(68);
+SELECT plan(72);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -115,6 +115,9 @@ VALUES (
   'pending',
   NULL
 );
+
+
+
 
 SELECT ok(
   EXISTS (
@@ -863,6 +866,84 @@ SELECT set_config('request.jwt.claims','{}',true);
 SELECT ok(
   private.visible_instagram_url('00000000-0000-4000-8000-000000000112') IS NULL,
   'anonymous caller without an active Auth session cannot view Instagram links'
+);
+
+INSERT INTO public.matches (
+  id, tournament_id, player_1, player_2, stage, match_number, status,
+  preparation_started_at, result_deadline_at
+)
+VALUES (
+  '00000000-0000-4000-8000-000000000115',
+  '00000000-0000-4000-8000-000000000102',
+  '00000000-0000-4000-8000-000000000109',
+  '00000000-0000-4000-8000-000000000112',
+  'group',
+  99,
+  'scheduled',
+  statement_timestamp() - interval '13 hours',
+  statement_timestamp() + interval '1 hour'
+);
+
+INSERT INTO public.match_reports (
+  id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
+)
+VALUES (
+  '00000000-0000-4000-8000-000000000113',
+  '00000000-0000-4000-8000-000000000115',
+  '00000000-0000-4000-8000-000000000109',
+  2,
+  1,
+  'rejected'
+), (
+  '00000000-0000-4000-8000-000000000114',
+  '00000000-0000-4000-8000-000000000115',
+  '00000000-0000-4000-8000-000000000109',
+  2,
+  1,
+  'pending'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.match_reports'::regclass
+      AND conname = 'match_reports_match_id_submitted_by_key'
+  ),
+  'permanent report uniqueness constraint is removed'
+);
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'match_reports'
+      AND indexname = 'match_reports_one_pending_per_submitter_idx'
+      AND indexdef ILIKE '%WHERE (status = ''pending''::text)%'
+  ),
+  'replacement uniqueness index applies only to pending reports'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.match_reports
+   WHERE match_id = '00000000-0000-4000-8000-000000000115'
+     AND submitted_by = '00000000-0000-4000-8000-000000000109'
+     AND status = 'pending'),
+  1,
+  'player can resubmit after the previous report is rejected'
+);
+SELECT throws_ok(
+  $resubmission$
+    INSERT INTO public.match_reports (
+      id, match_id, submitted_by, proposed_score_1, proposed_score_2, status
+    )
+    VALUES (
+      '00000000-0000-4000-8000-000000000116',
+      '00000000-0000-4000-8000-000000000115',
+      '00000000-0000-4000-8000-000000000109',
+      2, 1, 'pending'
+    )
+  $resubmission$,
+  '23505',
+  NULL,
+  'second simultaneous pending report from the same player is blocked'
 );
 
 SELECT * FROM finish();

@@ -69,7 +69,7 @@ foreach ($migrationPath in $Migration) {
     }
 }
 
-# Keep this ordered allowlist aligned with the fourteen migrations exercised by the local integration runner.
+# Keep this ordered allowlist aligned with the fifteen migrations exercised by the local integration runner.
 $expectedMigrationNames = @(
     "20261214150334_20261211000200_enforce_account_deletion_session_freshness.sql",
     "20261214150340_20261211000300_wait_for_no_show_review_before_bracket.sql",
@@ -84,12 +84,13 @@ $expectedMigrationNames = @(
     "20261214180343_allow_owner_instagram_visibility.sql",
     "20261214182014_clear_stale_pre_quota_start_date.sql",
     "20261214185946_require_instagram_for_arena_registration.sql",
-    "20261214192639_retire_unused_player_cards_catalog.sql"
+    "20261214192639_retire_unused_player_cards_catalog.sql",
+    "20261214205823_allow_resubmission_after_report_rejection.sql"
 )
 if (-not $SkipSmokeTests) {
     $actualMigrationNames = @($resolvedMigrations | ForEach-Object { $_.Name })
     if ($actualMigrationNames.Count -ne $expectedMigrationNames.Count) {
-        throw "The pgTAP smoke suite requires the complete fourteen-migration chain. Use -SkipSmokeTests only for a single-migration replay."
+        throw "The pgTAP smoke suite requires the complete fifteen-migration chain. Use -SkipSmokeTests only for a single-migration replay."
     }
     for ($i = 0; $i -lt $expectedMigrationNames.Count; $i++) {
         if ($actualMigrationNames[$i] -ne $expectedMigrationNames[$i]) {

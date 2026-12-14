@@ -4,7 +4,7 @@ Last reconciled: 2026-12-14.
 
 ## Production ledger reconciliation
 
-The live Supabase migration ledger contains 67 applied entries. The repository contains exact version/name-matched SQL source for all 67 applied entries.
+The live Supabase migration ledger contains 68 applied entries. The repository contains exact version/name-matched SQL source for all 68 applied entries.
 
 The old player-card catalogue was retired by `20261214192639_retire_unused_player_cards_catalog.sql`. Before retirement, the live table contained zero rows, no player profile referenced a favorite card, and no current frontend code referenced the catalogue. The migration refuses to run if card records or profile references exist; it then drops `public.player_cards` and `public.player_profiles.favorite_card_id`.
 
