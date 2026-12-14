@@ -44,6 +44,15 @@ try {
           }, { timeout: 15000 });
           const registrationStatus = await page.locator(".stats .stat").nth(2).locator("strong").innerText();
           if (registrationStatus.startsWith("Open ·")) {
+            await page.waitForFunction(() => {
+              const notice = document.querySelector(".register .notice")?.textContent || "";
+              return notice.includes("ANNOUNCED WHEN 16 PLAYERS CONFIRM")
+                && document.documentElement.dataset.eventDate === "";
+            }, { timeout: 15000 });
+            const liveScript = [...document.scripts].find(script => script.src.includes("tournament-live.js"));
+            if (!liveScript || !liveScript.src.includes("v=20261214-48h")) {
+              throw new Error("The versioned live tournament status script was not loaded.");
+            }
             const startNotice = await page.locator(".register .notice").innerText();
             const eventDate = await page.locator("html").getAttribute("data-event-date");
             const countdown = await page.locator("#countdown").innerText();
