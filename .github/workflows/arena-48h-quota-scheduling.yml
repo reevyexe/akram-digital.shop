@@ -23,7 +23,7 @@ jobs:
           --health-cmd "pg_isready -U postgres -d arena_test"
           --health-interval 5s
           --health-timeout 5s
-          --retries 20
+          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
