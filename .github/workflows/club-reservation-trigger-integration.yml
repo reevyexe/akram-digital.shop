@@ -476,7 +476,7 @@ jobs:
           docker exec "$container_id" bash -lc 'apt-get update && apt-get install --yes postgresql-17-pgtap'
           docker exec "$container_id" bash -lc 'test -f /usr/share/postgresql/17/extension/pgtap.control'
 
-      - name: Replay all fourteen migrations on the synthetic baseline
+      - name: Replay all eighteen migrations on the synthetic baseline
         run: |
           set -euo pipefail
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/arena-migration-ci-baseline.sql

@@ -16,7 +16,6 @@ DECLARE
   v_rules_version text;
   v_player_status text;
   v_group_id uuid;
-  v_email_verified boolean;
   v_instagram_url text := pg_catalog.btrim(p_instagram_url);
 BEGIN
   IF v_user_id IS NULL OR NOT private.has_active_session() THEN
@@ -80,8 +79,8 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
 
-  SELECT p.status,p.group_id,p.email_verified
-  INTO v_player_status,v_group_id,v_email_verified
+  SELECT p.status,p.group_id
+  INTO v_player_status,v_group_id
   FROM public.players p
   WHERE p.id = v_user_id
     AND p.tournament_id = v_tournament_id
@@ -110,7 +109,7 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
 
-  IF v_email_verified IS NOT TRUE OR NOT EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM auth.users u
     WHERE u.id = v_user_id
@@ -126,7 +125,8 @@ BEGIN
   END IF;
 
   UPDATE public.players
-  SET club_id = p_club_id,
+  SET email_verified = TRUE,
+      club_id = p_club_id,
       instagram_url = v_instagram_url,
       rules_accepted_at = pg_catalog.clock_timestamp(),
       rules_version = v_rules_version,
@@ -175,6 +175,6 @@ GRANT EXECUTE ON FUNCTION public.complete_arena_player_registration_details(uuid
   TO authenticated;
 
 COMMENT ON FUNCTION private.complete_arena_player_registration_details(uuid,text,boolean,text)
-  IS 'Privileged implementation for verified players to complete required registration details before the group draw.';
+  IS 'Privileged implementation for verified players to complete required registration details and reconcile the player email flag from Auth before the group draw.';
 COMMENT ON FUNCTION public.complete_arena_player_registration_details(uuid,text,boolean,text)
   IS 'Authenticated invoker wrapper for a player to complete their own registration details before the group draw.';
