@@ -115,10 +115,11 @@ p.tournament_id?db.from('matches').select('id,player_1,player_2,player_1_archive
  ]);for(const r of [mr,tr,cr,fr,xr])if(r.error)throw r.error;
 let ownRegistration=null,registrationNeedsCompletion=false;
 if(viewer&&viewer.id===id){
- const {data:ownRow,error:ownRowError}=await db.from('players').select('club_id,instagram_url,rules_accepted_at,rules_version,status,group_id,email_verified').eq('id',id).maybeSingle();
+ const {data:ownRow,error:ownRowError}=await db.rpc('get_own_arena_registration_details');
  if(ownRowError)throw ownRowError;
- ownRegistration=ownRow;
+ ownRegistration=ownRow||null;
  registrationNeedsCompletion=!!ownRow
+  &&!ownRow.is_banned
   &&tr.data?.status==='registration_open'
   &&['registered','active','waitlisted'].includes(ownRow.status)
   &&!ownRow.group_id
