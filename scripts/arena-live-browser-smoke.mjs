@@ -1,0 +1,69 @@
+import { chromium, devices } from "playwright";
+
+const base = process.env.ARENA_BASE_URL || "https://reevyexe.store";
+const routes = [
+  "/",
+  "/tournament/",
+  "/tournament/rules.html",
+  "/tournament/login.html",
+  "/tournament/register.html",
+  "/tournament/community.html",
+  "/tournament/friends.html",
+  "/tournament/hub.html",
+  "/tournament/fixtures.html",
+];
+
+const browser = await chromium.launch({ headless: true });
+const failures = [];
+try {
+  for (const route of routes) {
+    const url = new URL(route, base).toString();
+    for (const profile of [
+      { name: "desktop", viewport: { width: 1365, height: 900 } },
+      { name: "mobile", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    ]) {
+      const context = await browser.newContext({
+        viewport: profile.viewport,
+        isMobile: Boolean(profile.isMobile),
+        hasTouch: Boolean(profile.hasTouch),
+      });
+      const page = await context.newPage();
+      const pageErrors = [];
+      page.on("pageerror", error => pageErrors.push(error.message));
+      try {
+        const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
+        if (!response) throw new Error("Navigation returned no HTTP response");
+        if (response.status() < 200 || response.status() >= 400) {
+          throw new Error(`HTTP ${response.status()}`);
+        }
+        await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        const title = await page.title();
+        if (!title.trim()) throw new Error("Document title is empty");
+        const dimensions = await page.evaluate(() => ({
+          viewport: window.innerWidth,
+          document: document.documentElement.scrollWidth,
+          body: document.body.scrollWidth,
+        }));
+        if (dimensions.document > dimensions.viewport + 2) {
+          throw new Error(`Horizontal overflow: ${JSON.stringify(dimensions)}`);
+        }
+        if (pageErrors.length) throw new Error(`Uncaught page errors: ${pageErrors.join(" | ")}`);
+        console.log(`PASS ${profile.name} ${route} [${response.status()}] ${title}`);
+      } catch (error) {
+        failures.push({ route, profile: profile.name, error: String(error) });
+        console.error(`FAIL ${profile.name} ${route}: ${String(error)}`);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+} finally {
+  await browser.close();
+}
+
+if (failures.length) {
+  console.error(JSON.stringify(failures, null, 2));
+  process.exitCode = 1;
+} else {
+  console.log(`PASS: ${routes.length * 2} live browser checks across desktop and mobile.`);
+}
