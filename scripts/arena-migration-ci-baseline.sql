@@ -230,7 +230,8 @@ CREATE TABLE public.match_reports (
   screenshot_path text,
   submitted_at timestamptz NOT NULL DEFAULT now(),
   ai_review_status text NOT NULL DEFAULT 'not_configured',
-  ai_review_notes text
+  ai_review_notes text,
+  CONSTRAINT match_reports_match_id_submitted_by_key UNIQUE (match_id, submitted_by)
 );
 ALTER TABLE public.match_reports ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE ON public.match_reports TO authenticated;
