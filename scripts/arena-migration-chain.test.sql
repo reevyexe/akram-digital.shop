@@ -986,9 +986,42 @@ SELECT ok(
 );
 
 
+
+INSERT INTO public.matches(
+  id,tournament_id,group_id,player_1,player_2,stage,match_number,status,
+  preparation_started_at,result_deadline_at
+)
+SELECT
+  '00000000-0000-4000-8000-000000000117',
+  '00000000-0000-4000-8000-000000000501',
+  p1.group_id,p1.id,p2.id,'group',99,'scheduled',
+  statement_timestamp() - interval '13 hours',
+  statement_timestamp() + interval '1 hour'
+FROM public.players p1
+JOIN public.players p2
+  ON p2.group_id=p1.group_id AND p1.id<p2.id
+WHERE p1.tournament_id='00000000-0000-4000-8000-000000000501'
+ORDER BY p1.id,p2.id
+LIMIT 1;
+
+INSERT INTO public.match_reports(
+  id,match_id,submitted_by,proposed_score_1,proposed_score_2,
+  proposed_winner_player_id,status,screenshot_path
+) VALUES (
+  '00000000-0000-4000-8000-000000000118',
+  '00000000-0000-4000-8000-000000000117',
+  (SELECT player_1 FROM public.matches WHERE id='00000000-0000-4000-8000-000000000117'),
+  2,1,
+  (SELECT player_1 FROM public.matches WHERE id='00000000-0000-4000-8000-000000000117'),
+  'pending',
+  '00000000-0000-4000-8000-000000000117/' ||
+  (SELECT player_1::text FROM public.matches WHERE id='00000000-0000-4000-8000-000000000117') ||
+  '/original.png'
+);
+
 UPDATE public.match_reports
 SET status='rejected'
-WHERE match_id='00000000-0000-4000-8000-000000000105';
+WHERE id='00000000-0000-4000-8000-000000000118';
 
 UPDATE public.matches
 SET status='scheduled',
@@ -996,7 +1029,7 @@ SET status='scheduled',
     next_fixture_due_at=NULL,
     preparation_started_at=statement_timestamp() - interval '13 hours',
     result_deadline_at=statement_timestamp() + interval '1 hour'
-WHERE id='00000000-0000-4000-8000-000000000105';
+WHERE id='00000000-0000-4000-8000-000000000117';
 
 CREATE UNIQUE INDEX IF NOT EXISTS match_reports_one_pending_per_match
 ON public.match_reports(match_id)
@@ -1005,15 +1038,13 @@ WHERE status='pending';
 INSERT INTO public.match_reports(
   id,match_id,submitted_by,proposed_score_1,proposed_score_2,
   proposed_winner_player_id,status,screenshot_path
-) VALUES (
-  '00000000-0000-4000-8000-000000000118',
-  '00000000-0000-4000-8000-000000000105',
-  '00000000-0000-4000-8000-000000000101',
-  2,1,
-  '00000000-0000-4000-8000-000000000101',
-  'pending',
-  '00000000-0000-4000-8000-000000000105/00000000-0000-4000-8000-000000000101/retry-1.png'
-);
+)
+SELECT
+  '00000000-0000-4000-8000-000000000119',
+  m.id,m.player_1,2,1,m.player_1,'pending',
+  m.id::text || '/' || m.player_1::text || '/retry-1.png'
+FROM public.matches m
+WHERE m.id='00000000-0000-4000-8000-000000000117';
 
 SELECT ok(
   NOT EXISTS (
@@ -1022,9 +1053,8 @@ SELECT ok(
   )
   AND EXISTS (
     SELECT 1 FROM public.match_reports
-    WHERE id='00000000-0000-4000-8000-000000000118'
-      AND match_id='00000000-0000-4000-8000-000000000105'
-      AND submitted_by='00000000-0000-4000-8000-000000000101'
+    WHERE id='00000000-0000-4000-8000-000000000119'
+      AND match_id='00000000-0000-4000-8000-000000000117'
       AND status='pending'
   ),
   'the same player can resubmit after a rejected report'
@@ -1036,14 +1066,15 @@ SET status='scheduled',
     next_fixture_due_at=NULL,
     preparation_started_at=statement_timestamp() - interval '13 hours',
     result_deadline_at=statement_timestamp() + interval '1 hour'
-WHERE id='00000000-0000-4000-8000-000000000105';
+WHERE id='00000000-0000-4000-8000-000000000117';
 
 SELECT throws_ok(
-  'INSERT INTO public.match_reports(id,match_id,submitted_by,proposed_score_1,proposed_score_2,proposed_winner_player_id,status,screenshot_path) VALUES (''00000000-0000-4000-8000-000000000119'',''00000000-0000-4000-8000-000000000105'',''00000000-0000-4000-8000-000000000101'',2,1,''00000000-0000-4000-8000-000000000101'',''pending'',''00000000-0000-4000-8000-000000000105/00000000-0000-4000-8000-000000000101/retry-2.png'')',
+  'INSERT INTO public.match_reports(id,match_id,submitted_by,proposed_score_1,proposed_score_2,proposed_winner_player_id,status,screenshot_path) SELECT ''00000000-0000-4000-8000-000000000120'',m.id,m.player_1,2,1,m.player_1,''pending'',m.id::text || ''/'' || m.player_1::text || ''/retry-2.png'' FROM public.matches m WHERE m.id=''00000000-0000-4000-8000-000000000117''',
   '23505',
   NULL,
   'the pending-report uniqueness guard still prevents two simultaneous submissions for one match'
 );
+
 
 SELECT * FROM finish();
 ROLLBACK;
