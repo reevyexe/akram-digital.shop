@@ -1,5 +1,6 @@
 import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser, safeError, escapeHtml } from "../_shared/http.ts";
 import { classifyCommunityModerationResult } from "../_shared/community-moderation.ts";
+import { classifyScreenshotModerationResult } from "../_shared/screenshot-moderation.ts";
 
 const MODEL = Deno.env.get("ARENA_AI_MODEL") || "gpt-4.1-mini";
 
@@ -205,9 +206,7 @@ Deno.serve(async (req: Request) => {
         },
         required:["screenshot_clear","is_efootball_result","visible_score_1","visible_score_2","visible_team_1","visible_team_2","team_1_matches_base","team_2_matches_base","visible_match_statistics","confidence","issues","summary"]
       });
-      const scoreMatches=result.visible_score_1===proposed1&&result.visible_score_2===proposed2;
-      const clear=result.screenshot_clear&&result.is_efootball_result&&scoreMatches&&result.team_1_matches_base&&result.team_2_matches_base&&result.confidence>=0.8;
-      const status=clear?"clear":(result.confidence>=0.8&&(!result.team_1_matches_base||!result.team_2_matches_base||!scoreMatches)?"flagged":"uncertain");
+      const status=classifyScreenshotModerationResult(result,proposed1,proposed2);
       const notes=[
         "AI visual review only — administrator approval is still required.",
         "Visible teams: "+(result.visible_team_1||"unclear")+" / "+(result.visible_team_2||"unclear"),
