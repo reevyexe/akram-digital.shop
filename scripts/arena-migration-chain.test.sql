@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(73);
+SELECT plan(75);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -983,6 +983,66 @@ SELECT ok(
   AND (SELECT count(*)=4 FROM public.groups WHERE tournament_id='00000000-0000-4000-8000-000000000501')
   AND (SELECT count(*)=24 FROM public.matches WHERE tournament_id='00000000-0000-4000-8000-000000000501'),
   'draw proceeds into four complete groups and 24 fixtures after every participant is eligible'
+);
+
+
+UPDATE public.match_reports
+SET status='rejected'
+WHERE match_id='00000000-0000-4000-8000-000000000105';
+
+UPDATE public.matches
+SET status='scheduled',
+    screenshot_submitted_at=NULL,
+    next_fixture_due_at=NULL,
+    preparation_started_at=statement_timestamp() - interval '13 hours',
+    result_deadline_at=statement_timestamp() + interval '1 hour'
+WHERE id='00000000-0000-4000-8000-000000000105';
+
+CREATE UNIQUE INDEX IF NOT EXISTS match_reports_one_pending_per_match
+ON public.match_reports(match_id)
+WHERE status='pending';
+
+INSERT INTO public.match_reports(
+  id,match_id,submitted_by,proposed_score_1,proposed_score_2,
+  proposed_winner_player_id,status,screenshot_path
+) VALUES (
+  '00000000-0000-4000-8000-000000000118',
+  '00000000-0000-4000-8000-000000000105',
+  '00000000-0000-4000-8000-000000000101',
+  2,1,
+  '00000000-0000-4000-8000-000000000101',
+  'pending',
+  '00000000-0000-4000-8000-000000000105/00000000-0000-4000-8000-000000000101/retry-1.png'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname='public' AND indexname='match_reports_match_id_submitted_by_key'
+  )
+  AND EXISTS (
+    SELECT 1 FROM public.match_reports
+    WHERE id='00000000-0000-4000-8000-000000000118'
+      AND match_id='00000000-0000-4000-8000-000000000105'
+      AND submitted_by='00000000-0000-4000-8000-000000000101'
+      AND status='pending'
+  ),
+  'the same player can resubmit after a rejected report'
+);
+
+UPDATE public.matches
+SET status='scheduled',
+    screenshot_submitted_at=NULL,
+    next_fixture_due_at=NULL,
+    preparation_started_at=statement_timestamp() - interval '13 hours',
+    result_deadline_at=statement_timestamp() + interval '1 hour'
+WHERE id='00000000-0000-4000-8000-000000000105';
+
+SELECT throws_ok(
+  'INSERT INTO public.match_reports(id,match_id,submitted_by,proposed_score_1,proposed_score_2,proposed_winner_player_id,status,screenshot_path) VALUES (''00000000-0000-4000-8000-000000000119'',''00000000-0000-4000-8000-000000000105'',''00000000-0000-4000-8000-000000000101'',2,1,''00000000-0000-4000-8000-000000000101'',''pending'',''00000000-0000-4000-8000-000000000105/00000000-0000-4000-8000-000000000101/retry-2.png'')',
+  '23505',
+  NULL,
+  'the pending-report uniqueness guard still prevents two simultaneous submissions for one match'
 );
 
 SELECT * FROM finish();
