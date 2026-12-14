@@ -1411,14 +1411,18 @@ SELECT ok(
   'registration completion atomically saves base team, Instagram, rules acceptance, availability and preferred club'
 );
 
+WITH own AS (
+  SELECT public.get_own_arena_registration_details() AS details
+)
 SELECT ok(
-  public.get_own_arena_registration_details()->>'club_id'='00000000-0000-4000-8000-000000000903'
-  AND public.get_own_arena_registration_details()->>'instagram_url'='https://www.instagram.com/arena_qa_completion/'
-  AND public.get_own_arena_registration_details()->>'email_verified'='true'
-  AND public.get_own_arena_registration_details()->>'is_banned'='false'
-  AND public.get_own_arena_registration_details()->>'rules_version'='arena-season-1-v1',
+  details->>'club_id'='00000000-0000-4000-8000-000000000903'
+  AND details->>'instagram_url'='https://www.instagram.com/arena_qa_completion/'
+  AND details->>'email_verified'='true'
+  AND details->>'is_banned'='false'
+  AND details->>'rules_version'='arena-season-1-v1',
   'own-registration RPC returns the caller private registration details without exposing other player rows'
-);
+)
+FROM own;
 
 SELECT throws_ok(
   'SELECT public.complete_arena_player_registration_details(''00000000-0000-4000-8000-000000000903''::uuid, ''https://www.instagram.com/arena_qa_completion/'', false, ''busy'')',
