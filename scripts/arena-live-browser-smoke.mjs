@@ -49,8 +49,8 @@ try {
               return notice.includes("ANNOUNCED WHEN 16 PLAYERS CONFIRM")
                 && document.documentElement.dataset.eventDate === "";
             }, { timeout: 15000 });
-            const liveScript = [...document.scripts].find(script => script.src.includes("tournament-live.js"));
-            if (!liveScript || !liveScript.src.includes("v=20261214-48h")) {
+            const liveScript = await page.locator('script[src*="tournament-live.js"]').getAttribute("src");
+            if (!liveScript || !liveScript.includes("v=20261214-48h")) {
               throw new Error("The versioned live tournament status script was not loaded.");
             }
             const startNotice = await page.locator(".register .notice").innerText();
