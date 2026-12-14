@@ -37,6 +37,23 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (route === "/tournament/") {
+          await page.waitForFunction(() => {
+            const value = document.querySelectorAll(".stats .stat")[2]?.querySelector("strong")?.textContent || "";
+            return /^(Open ·|Full ·|Registration closed|No open event|Status temporarily unavailable)/.test(value);
+          }, { timeout: 15000 });
+          const registrationStatus = await page.locator(".stats .stat").nth(2).locator("strong").innerText();
+          if (registrationStatus.startsWith("Open ·")) {
+            const startNotice = await page.locator(".register .notice").innerText();
+            const eventDate = await page.locator("html").getAttribute("data-event-date");
+            const countdown = await page.locator("#countdown").innerText();
+            if (!startNotice.includes("ANNOUNCED WHEN 16 PLAYERS CONFIRM")) {
+              throw new Error("Registration is open but the page displays a scheduled start date before the player quota is reached.");
+            }
+            if (eventDate) throw new Error("Registration is open but a countdown target is exposed before the quota is reached.");
+            if (!countdown.includes("16 PLAYERS")) throw new Error("Registration is open but the quota-based countdown placeholder is missing.");
+          }
+        }
         const title = await page.title();
         if (!title.trim()) throw new Error("Document title is empty");
         const dimensions = await page.evaluate(() => ({
