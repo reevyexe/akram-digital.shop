@@ -537,13 +537,13 @@ jobs:
             echo "At least one Arena pgTAP assertion failed."
             exit 1
           fi
-          if ! grep -Fxq '1..76' "$output_file"; then
-            echo "pgTAP did not emit the expected 1..76 plan."
+          if ! grep -Fxq '1..85' "$output_file"; then
+            echo "pgTAP did not emit the expected 1..85 plan."
             exit 1
           fi
           assertion_count="$(grep -Ec '^ok [0-9]+ ' "$output_file" || true)"
-          if [ "$assertion_count" -ne 76 ]; then
-            echo "Expected 76 passing pgTAP assertions; observed $assertion_count."
+          if [ "$assertion_count" -ne 85 ]; then
+            echo "Expected 85 passing pgTAP assertions; observed $assertion_count."
             exit 1
           fi
           echo "PASS: all 85 Arena pgTAP assertions executed and passed on the synthetic baseline."
