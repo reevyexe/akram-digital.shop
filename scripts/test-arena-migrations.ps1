@@ -90,7 +90,8 @@ $expectedMigrationNames = @(
     "20261214215903_grant_anonymous_community_read_helpers.sql",
     "20261214220303_guard_incomplete_arena_draw.sql",
     "20261214220751_complete_arena_player_registration_details.sql",
-    "20261214222000_repair_verified_arena_email_flag_on_registration_completion.sql"
+    "20261214221956_move_registration_completion_implementation_private.sql",
+    "20261214222257_repair_verified_arena_email_flag_on_registration_completion.sql"
 )
 if (-not $SkipSmokeTests) {
     $actualMigrationNames = @($resolvedMigrations | ForEach-Object { $_.Name })
