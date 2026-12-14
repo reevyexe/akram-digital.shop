@@ -86,6 +86,7 @@ jobs:
               "20261214215903_grant_anonymous_community_read_helpers.sql",
               "20261214220303_guard_incomplete_arena_draw.sql",
               "20261214220751_complete_arena_player_registration_details.sql",
+              "20261214221956_move_registration_completion_implementation_private.sql",
           ]
           migration_dir = Path("tournament/migrations")
           missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
@@ -271,6 +272,26 @@ jobs:
           missing_completion_markers = [marker for marker in required_completion_markers if marker not in completion_migration]
           if missing_completion_markers:
               raise SystemExit("Registration completion migration is missing: " + ", ".join(missing_completion_markers))
+
+          private_completion_migration_path = Path("tournament/migrations/20261214221956_move_registration_completion_implementation_private.sql")
+          private_completion_migration = without_sql_comments(private_completion_migration_path.read_text(encoding="utf-8"))
+          required_private_completion_markers = (
+              "CREATE OR REPLACE FUNCTION private.complete_arena_player_registration_details",
+              "SECURITY DEFINER",
+              "SET search_path TO ''",
+              "CREATE OR REPLACE FUNCTION public.complete_arena_player_registration_details",
+              "SECURITY INVOKER",
+              "SELECT private.complete_arena_player_registration_details($1,$2,$3,$4)",
+              "REVOKE ALL ON FUNCTION private.complete_arena_player_registration_details",
+              "REVOKE ALL ON FUNCTION public.complete_arena_player_registration_details",
+              "FROM PUBLIC, anon, authenticated, service_role",
+              "GRANT EXECUTE ON FUNCTION private.complete_arena_player_registration_details",
+              "GRANT EXECUTE ON FUNCTION public.complete_arena_player_registration_details",
+              "TO authenticated",
+          )
+          missing_private_completion_markers = [marker for marker in required_private_completion_markers if marker not in private_completion_migration]
+          if missing_private_completion_markers:
+              raise SystemExit("Private registration completion migration is missing: " + ", ".join(missing_private_completion_markers))
 
           migration_path = Path("tournament/migrations/20261214150403_20261212010000_fix_player_delete_club_reservation_permissions.sql")
           migration = without_sql_comments(migration_path.read_text(encoding="utf-8"))
