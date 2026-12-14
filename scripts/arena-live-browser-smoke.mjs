@@ -61,6 +61,7 @@ try {
             }
             if (eventDate) throw new Error("Registration is open but a countdown target is exposed before the quota is reached.");
             if (!countdown.includes("16 PLAYERS")) throw new Error("Registration is open but the quota-based countdown placeholder is missing.");
+            console.log(`PASS ${profile.name} open registration hides the start date until the 16-player quota.`);
           }
         }
         const title = await page.title();
