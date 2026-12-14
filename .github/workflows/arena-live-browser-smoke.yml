@@ -10,6 +10,10 @@ on:
         type: string
   schedule:
     - cron: "17 */2 * * *"
+  pull_request:
+    paths:
+      - "scripts/arena-live-browser-smoke.mjs"
+      - ".github/workflows/arena-live-browser-smoke.yml"
   push:
     branches: [main]
     paths:
@@ -33,7 +37,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@1a4442cacd436585916779262731d5b162bc6ec
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
       - name: Install Playwright
