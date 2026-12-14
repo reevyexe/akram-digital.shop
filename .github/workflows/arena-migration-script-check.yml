@@ -213,7 +213,7 @@ jobs:
               "CREATE OR REPLACE FUNCTION public.admin_transition_match",
               "CREATE OR REPLACE FUNCTION private.advance_arena_bracket",
               "AS $arena_bracket$",
-              "select count(*),coalesce(bool_and(status='confirmed'),false)",
+              "SELECT count(*),coalesce(bool_and(status='confirmed'),false)",
               "perform private.advance_arena_bracket(tournament.id)",
               "no_show_resolution=coalesce(no_show,'admin_decision')",
               "CREATE OR REPLACE FUNCTION private.process_arena_schedule",
