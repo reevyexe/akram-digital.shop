@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { sessionIdFromValidatedJwt } from "./session.ts";
 
 const allowedOrigins = new Set([
   "https://reevyexe.store",
@@ -55,6 +56,25 @@ export async function requireVerifiedUser(req: Request) {
   const client = createUserClient(token);
   const { data, error } = await client.auth.getUser(token);
   if (error || !data.user) throw new Error("Invalid or expired session.");
+
+  // getUser validates the JWT; only then trust its session_id claim. The admin
+  // RPC checks that this exact Auth session still exists and has not expired.
+  const sessionId = sessionIdFromValidatedJwt(token);
+  if (!sessionId) throw new Error("Invalid or expired session.");
+  const admin = createAdminClient();
+  const { data: activeSession, error: activeSessionError } = await admin.rpc("is_active_auth_session", {
+    p_session_id: sessionId,
+    p_user_id: data.user.id
+  });
+  if (activeSessionError) {
+    console.error("active session verification failed", {
+      error_name: activeSessionError.name ?? "UnknownError",
+      error_code: activeSessionError.code ?? "unknown"
+    });
+    throw new Error("Invalid or expired session.");
+  }
+  if (activeSession !== true) throw new Error("Invalid or expired session.");
+
   if (!data.user.email_confirmed_at) throw new Error("Verify your email before continuing.");
   return data.user;
 }
