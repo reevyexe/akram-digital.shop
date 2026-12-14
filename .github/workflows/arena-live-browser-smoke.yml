@@ -80,6 +80,7 @@ jobs:
           ARENA_OWNER_TEST_EMAIL: ${{ secrets.ARENA_OWNER_TEST_EMAIL }}
           ARENA_OWNER_TEST_PASSWORD: ${{ secrets.ARENA_OWNER_TEST_PASSWORD }}
           ARENA_DISPOSABLE_TARGET_NAME: ${{ secrets.ARENA_DISPOSABLE_TARGET_NAME }}
+          ARENA_STAGING_SUPABASE_URL: ${{ secrets.ARENA_STAGING_SUPABASE_URL }}
         run: node scripts/arena-owner-removal-disposable-smoke.mjs
       - name: Test ordinary account is denied owner-only player removal
         if: github.event_name == 'workflow_dispatch' && inputs.run_ordinary_removal_denial == true
@@ -89,6 +90,7 @@ jobs:
           ARENA_ORDINARY_TEST_EMAIL: ${{ secrets.ARENA_ORDINARY_TEST_EMAIL }}
           ARENA_ORDINARY_TEST_PASSWORD: ${{ secrets.ARENA_ORDINARY_TEST_PASSWORD }}
           ARENA_DISPOSABLE_TARGET_NAME: ${{ secrets.ARENA_DISPOSABLE_TARGET_NAME }}
+          ARENA_STAGING_SUPABASE_URL: ${{ secrets.ARENA_STAGING_SUPABASE_URL }}
         run: node scripts/arena-ordinary-removal-denial-smoke.mjs
       - name: Test Arena and shop on desktop and mobile
         env:
