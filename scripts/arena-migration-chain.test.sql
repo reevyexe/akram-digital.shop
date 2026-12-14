@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(60);
+SELECT plan(62);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -779,6 +779,31 @@ SELECT ok(
       AND status = 'confirmed'
   ),
   'confirmed match score and archived winner survive deletion of the remaining player'
+);
+
+SELECT ok(
+  NOT has_table_privilege('anon', 'public.player_profiles', 'SELECT')
+  AND has_table_privilege('authenticated', 'public.player_profiles', 'SELECT'),
+  'legacy player profile rows are no longer readable by anonymous clients'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public'
+      AND tablename='player_profiles'
+      AND policyname='Players can read own profile'
+      AND cmd='SELECT'
+      AND roles @> ARRAY['authenticated']::name[]
+      AND position('auth.uid' in lower(qual)) > 0
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public'
+      AND tablename='player_profiles'
+      AND policyname='Public can read player profiles'
+  ),
+  'legacy player profile SELECT policy is owner-scoped and public policy is absent'
 );
 
 SELECT * FROM finish();
