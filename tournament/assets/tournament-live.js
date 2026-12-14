@@ -35,12 +35,15 @@
     const capacity = event.max_players ?? 16;
     const full = joined >= capacity;
     const open = event.status === 'registration_open' && !full;
+    // A registration-open tournament has not reached its quota. Never expose a
+    // stale/manual scheduled_start_at value before the 16-player trigger closes registration.
+    const announcedStartAt = event.status === 'registration_open' ? null : event.scheduled_start_at;
     if (format) format.textContent = capacity + '-player entry';
     setStatus(open ? 'Open · ' + joined + ' / ' + capacity : full ? 'Full · ' + joined + ' / ' + capacity : 'Registration closed');
-    if (notice) notice.textContent = event.scheduled_start_at
-      ? 'START DATE · ' + new Date(event.scheduled_start_at).toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' }) + ' · ALGERIA TIME'
+    if (notice) notice.textContent = announcedStartAt
+      ? 'START DATE · ' + new Date(announcedStartAt).toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' }) + ' · ALGERIA TIME'
       : 'START DATE · ANNOUNCED WHEN 16 PLAYERS CONFIRM';
-    if (event.scheduled_start_at) { document.documentElement.dataset.eventDate = event.scheduled_start_at; } else { document.documentElement.dataset.eventDate = ''; }
+    if (announcedStartAt) { document.documentElement.dataset.eventDate = announcedStartAt; } else { document.documentElement.dataset.eventDate = ''; }
     window.dispatchEvent(new Event('arena:event-date-updated'));
     window.dispatchEvent(new Event('arena-start-updated'));
     registerLinks.forEach((link) => {
