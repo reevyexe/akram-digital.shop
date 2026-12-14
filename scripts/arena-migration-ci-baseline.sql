@@ -22,7 +22,8 @@ GRANT CREATE ON SCHEMA public TO postgres;
 
 CREATE TABLE auth.users (
   id uuid PRIMARY KEY,
-  email text UNIQUE
+  email text UNIQUE,
+  email_confirmed_at timestamptz
 );
 
 CREATE TABLE auth.sessions (
