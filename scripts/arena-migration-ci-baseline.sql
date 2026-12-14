@@ -277,7 +277,7 @@ CREATE TABLE public.archived_players (
 );
 
 -- Production-equivalent standings projection used by bracket advancement.
-CREATE OR REPLACE VIEW public.arena_group_standings AS
+CREATE OR REPLACE VIEW public.arena_group_standings WITH (security_invoker=true) AS
 WITH sides AS (
   SELECT m.group_id,COALESCE(m.player_1,m.player_1_archived_id) AS player_id,
          m.score_1 AS gf,m.score_2 AS ga,
