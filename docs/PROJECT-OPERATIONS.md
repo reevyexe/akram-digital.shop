@@ -36,7 +36,7 @@ Pull-request Pages validation packages the candidate site but does not deploy it
 | `Arena Migration SQL Static Check` | Checks migration-chain and pgTAP contracts. |
 | `Arena 48-hour quota scheduling integration` | Tests the 48-hour scheduling migration and related SQL behavior. |
 
-The public browser smoke suite currently checks the shop, Arena landing page, rules, login, registration, Community, Friends, Hub and Fixtures at desktop and mobile viewport sizes. It verifies page responses and basic browser health; it is not an authenticated feature test.
+The public browser smoke suite currently checks the shop, Arena landing page, rules, login, registration, Community, Friends, Hub and Fixtures at desktop and mobile viewport sizes. It verifies page responses and basic browser health; it is not an authenticated feature test. Pull-request previews use a local static server and explicitly abort all `*.supabase.co` requests; the live player-profile lookup is skipped in that mode. Main-branch and scheduled runs target the public site and remain read-only.
 
 ### Database test boundary
 

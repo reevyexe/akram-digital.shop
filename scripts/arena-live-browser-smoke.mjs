@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 
 const base = process.env.ARENA_BASE_URL || "https://reevyexe.store";
+const isolatedPreview = ["127.0.0.1", "localhost"].includes(new URL(base).hostname);
 const routes = [
   "/",
   "/tournament/",
@@ -35,6 +36,11 @@ try {
         hasTouch: Boolean(profile.hasTouch),
       });
       const page = await context.newPage();
+      // PR previews must never query the live Supabase project. Public pages can
+      // still be smoke-tested with their static fallback states in this mode.
+      if (isolatedPreview) {
+        await page.route("**://**.supabase.co/**", route => route.abort());
+      }
       const pageErrors = [];
       page.on("pageerror", error => pageErrors.push(error.message));
       try {
@@ -44,7 +50,7 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
-        if (route === "/tournament/profile.html") {
+        if (route === "/tournament/profile.html" && !isolatedPreview) {
           const playerId = await page.evaluate(async () => {
             const db = window.arenaSupabase;
             if (!db) throw new Error("The Arena Supabase client was not initialized.");
@@ -67,6 +73,9 @@ try {
           } else {
             console.log(`SKIP ${profile.name} valid player profile: no public player is registered.`);
           }
+        }
+        if (route === "/tournament/profile.html" && isolatedPreview) {
+          console.log(`SKIP ${profile.name} live player lookup: Supabase requests are blocked in the isolated PR preview.`);
         }
         if (route === "/tournament/admin.html") {
           await page.waitForFunction(() => {
@@ -139,5 +148,5 @@ if (failures.length) {
   console.error(JSON.stringify(failures, null, 2));
   process.exitCode = 1;
 } else {
-  console.log(`PASS: ${routes.length * 2} live browser checks across desktop and mobile.`);
+  console.log(`PASS: ${routes.length * 2} browser checks across desktop and mobile${isolatedPreview ? " (isolated PR preview; Supabase network blocked)" : " (live public site; read-only checks)"}.`);
 }
