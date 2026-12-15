@@ -67,22 +67,6 @@
         "name": "أدوات الذكاء الاصطناعي والإنتاجية",
         "description": "اشتراكات وأدوات رقمية للعمل والدراسة والإبداع."
       }
-    },
-    {
-      "id": "redotpay-referral",
-      "category": "payments",
-      "status": "draft",
-      "visibility": "not-rendered",
-      "url": "https://url.hk/i/en/sm045",
-      "en": {
-        "name": "RedotPay personal referral",
-        "description": "Personal referral only; not an official Reevyexe partnership."
-      },
-      "ar": {
-        "name": "إحالة RedotPay الشخصية",
-        "description": "رابط إحالة شخصي فقط وليس شراكة رسمية مع Reevyexe."
-      },
-      "note": "Do not publish or promote for Algeria-facing audiences unless an Algerian lawyer confirms the exact product/referral promotion is lawful and RedotPay confirms country eligibility in writing. Law 25-10 (2025) expressly prohibits promotion of virtual assets; this draft is not legal clearance."
     }
   ]
 }
