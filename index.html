@@ -2,20 +2,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Akram Digital Shop | Digital Products Marketplace</title>
-<meta name="description" content="Digital gift cards, gaming, mobile top-ups, software, AI tools and subscriptions at Akram Digital Shop.">
+<meta name="description" content="Browse current Surfshark and AdGuard affiliate offers plus a clearly disclosed personal RedotPay referral at Reevyexe.">
 <meta name="theme-color" content="#0B1020">
 <link rel="canonical" href="https://reevyexe.store/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Akram Digital Shop">
 <meta property="og:title" content="Akram Digital Shop | Digital Products Marketplace">
-<meta property="og:description" content="Digital gift cards, gaming, mobile top-ups, software, AI tools and subscriptions.">
+<meta property="og:description" content="Current Surfshark and AdGuard affiliate offers and a disclosed personal referral.">
 <meta property="og:url" content="https://reevyexe.store/">
 <meta property="og:locale" content="ar_AR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="متجر ريفي الرقمي | Reevy Digital Shop">
-<meta name="twitter:description" content="Shop digital products, gift cards, gaming, mobile top-ups and software.">
+<meta name="twitter:description" content="Explore current privacy and security partner offers from Reevyexe.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
@@ -216,10 +216,10 @@ textarea { min-height: 64px; resize: vertical; }
 <ul class="steps" id="hero-steps"></ul>
 </section>
 <section class="brand-showcase" aria-labelledby="brands-title"><div class="brand-heading"><div><p class="eyebrow" id="brands-eyebrow">Current partner and referral offers</p><h2 id="brands-title">Digital services available now</h2></div><span class="brand-status" id="brands-status">Live offers</span></div><p class="brand-disclaimer" id="brands-disclaimer">Browse the active offers below. Surfshark and AdGuard links are affiliate links; RedotPay is a personal referral, not an official Reevyexe partnership. Check provider availability and local requirements before proceeding.</p></section>
-<div class="catalog-tools"><label class="searchbox" for="catalog-search"><span id="search-label">Search products</span><input id="catalog-search" type="search" autocomplete="off" placeholder="Search gift cards, games, software…"></label><p class="catalog-note" id="catalog-note">Browse current partner offers. Availability and terms are set by each provider.</p></div>
+<div class="catalog-tools"><label class="searchbox" for="catalog-search"><span id="search-label">Search products</span><input id="catalog-search" type="search" autocomplete="off" placeholder="Search privacy, security and payment services…"></label><p class="catalog-note" id="catalog-note">Browse current partner offers. Availability and terms are set by each provider.</p></div>
 <div class="tabs" id="tabs" role="group"></div>
 <div class="grid" id="grid"></div>
-<noscript><p class="disclose">Akram Digital Shop — digital gift cards, gaming, mobile top-ups, software and online services. JavaScript is required for language and catalogue filters.</p></noscript>
+<noscript><p class="disclose">Reevyexe lists selected third-party privacy and security services and a clearly labelled personal referral. JavaScript is required to display the live offer catalogue and language controls.</p></noscript>
 <p class="disclose" id="disclose"></p>
 <div class="info">
 <section class="panel" id="about" aria-labelledby="about-h"><h2 id="about-h"></h2><p id="about-p"></p></section>
@@ -468,7 +468,7 @@ html += '<div class="line-item"><div><div class="nm">' + esc(item.p[S.lang].n) +
 '<div class="qty"><button type="button" data-act="dec" data-id="' + esc(item.p.id) + '" aria-label="' + esc(t("decrease")) + '">−</button><span>' + item.q + '</span><button type="button" data-act="inc" data-id="' + esc(item.p.id) + '" aria-label="' + esc(t("increase")) + '">+</button></div>' +
 '<button class="link-rm" type="button" data-act="rm" data-id="' + esc(item.p.id) + '">' + esc(t("remove")) + '</button></div>';
 });
-var providers = items.filter(function (i) { return i.p.kind === "partner"; });
+var providers = items.filter(function (i) { return i.p.kind === "partner" || i.p.kind === "referral"; });
 if (providers.length) {
 html += '<div><p class="sec-title">' + esc(t("partnerOffers")) + '</p>' + providers.map(function (item) {
 return '<div class="partner-row"><div><b>' + esc(item.p[S.lang].n) + '</b><small>' + esc(t("priceAtPartner")) + '</small></div><a class="btn alt" href="' + esc(partnerUrl(item.p)) + '" target="_blank" rel="sponsored noopener noreferrer">' + esc(t("open")) + '</a></div>';
