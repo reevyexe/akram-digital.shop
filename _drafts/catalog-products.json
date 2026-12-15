@@ -1,0 +1,88 @@
+{
+  "status": "draft",
+  "visibility": "not-rendered",
+  "note": "These catalogue concepts were removed from the public product list and are retained here for future review. Do not publish or render until each item has confirmed supplier, availability, pricing, regional eligibility and fulfilment.",
+  "items": [
+    {
+      "id": "gaming",
+      "category": "gaming",
+      "icon": "bundle",
+      "en": {
+        "name": "Gaming Gift Cards",
+        "description": "Digital wallet codes and gaming credit from authorized distributors."
+      },
+      "ar": {
+        "name": "بطاقات الألعاب الرقمية",
+        "description": "أكواد المحافظ الرقمية ورصيد الألعاب من موزعين معتمدين."
+      }
+    },
+    {
+      "id": "appstore",
+      "category": "giftcards",
+      "icon": "globe",
+      "en": {
+        "name": "App Store & Google Play",
+        "description": "Regional gift cards for apps, games and digital content."
+      },
+      "ar": {
+        "name": "بطاقات App Store وGoogle Play",
+        "description": "بطاقات إقليمية للتطبيقات والألعاب والمحتوى الرقمي."
+      }
+    },
+    {
+      "id": "mobile",
+      "category": "mobile",
+      "icon": "sim",
+      "en": {
+        "name": "Mobile Top-Ups",
+        "description": "Mobile credit and data bundles for supported Algerian operators."
+      },
+      "ar": {
+        "name": "تعبئة الهاتف والإنترنت",
+        "description": "رصيد الهاتف وباقات الإنترنت للمشغلين المتاحين في الجزائر."
+      }
+    },
+    {
+      "id": "streaming",
+      "category": "streaming",
+      "icon": "care",
+      "en": {
+        "name": "Streaming Gift Cards",
+        "description": "Official streaming gift cards, subject to country and redemption availability."
+      },
+      "ar": {
+        "name": "بطاقات منصات المشاهدة",
+        "description": "بطاقات رسمية حسب توفرها وبلد الاسترداد."
+      }
+    },
+    {
+      "id": "ai",
+      "category": "software",
+      "icon": "server",
+      "en": {
+        "name": "AI & Productivity Tools",
+        "description": "Subscriptions and digital tools for work, study and creativity."
+      },
+      "ar": {
+        "name": "أدوات الذكاء الاصطناعي والإنتاجية",
+        "description": "اشتراكات وأدوات رقمية للعمل والدراسة والإبداع."
+      }
+    },
+    {
+      "id": "redotpay-referral",
+      "category": "payments",
+      "status": "draft",
+      "visibility": "not-rendered",
+      "url": "https://url.hk/i/en/sm045",
+      "en": {
+        "name": "RedotPay personal referral",
+        "description": "Personal referral only; not an official Reevyexe partnership."
+      },
+      "ar": {
+        "name": "إحالة RedotPay الشخصية",
+        "description": "رابط إحالة شخصي فقط وليس شراكة رسمية مع Reevyexe."
+      },
+      "note": "Do not publish or promote for Algeria-facing audiences unless an Algerian lawyer confirms the exact product/referral promotion is lawful and RedotPay confirms country eligibility in writing. Law 25-10 (2025) expressly prohibits promotion of virtual assets; this draft is not legal clearance."
+    }
+  ]
+}
