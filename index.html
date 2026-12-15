@@ -216,7 +216,7 @@ textarea { min-height: 64px; resize: vertical; }
 <ul class="steps" id="hero-steps"></ul>
 </section>
 <section class="brand-showcase" aria-labelledby="brands-title"><div class="brand-heading"><div><p class="eyebrow" id="brands-eyebrow">Explore the digital brands you love</p><h2 id="brands-title">Popular digital brands</h2></div><span class="brand-status" id="brands-status">Catalogue expanding</span></div><div class="brand-logos" aria-label="Brands we plan to feature"><span class="brand-word netflix">NETFLIX</span><span class="brand-word spotify">Spotify</span><span class="brand-word disney">Disney<span>+</span></span><span class="brand-word youtube">YouTube</span><span class="brand-word prime">prime video</span><span class="brand-word steam">STEAM</span><span class="brand-word playstation">PlayStation</span><span class="brand-word xbox">XBOX</span><span class="brand-word apple">Apple</span><span class="brand-word google">Google Play</span><span class="brand-word chatgpt">ChatGPT</span></div><p class="brand-disclaimer" id="brands-disclaimer">Brand names are shown for discovery only. Products are not currently available for purchase unless listed with an active offer; availability and resale authorization vary by country.</p></section>
-<div class="catalog-tools"><label class="searchbox" for="catalog-search"><span id="search-label">Search products</span><input id="catalog-search" type="search" autocomplete="off" placeholder="Search gift cards, games, software…"></label><p class="catalog-note" id="catalog-note">Browse products by category. Items marked Coming soon are not yet available to purchase.</p></div>
+<div class="catalog-tools"><label class="searchbox" for="catalog-search"><span id="search-label">Search products</span><input id="catalog-search" type="search" autocomplete="off" placeholder="Search gift cards, games, software…"></label><p class="catalog-note" id="catalog-note">Browse current partner offers. Availability and terms are set by each provider.</p></div>
 <div class="tabs" id="tabs" role="group"></div>
 <div class="grid" id="grid"></div>
 <noscript><p class="disclose">Akram Digital Shop — digital gift cards, gaming, mobile top-ups, software and online services. JavaScript is required for language and catalogue filters.</p></noscript>
@@ -649,7 +649,7 @@ renderAll();
  function products(){
   clear();
   PRODUCTS.forEach(function(p){
-   var b=btn(p[S.lang].n+" · "+(p.kind==="partner"?tr("Partner offer","عرض شريك"):tr("Coming soon","قريباً")),function(){
+   var b=btn(p[S.lang].n+" · "+(p.kind==="partner"?tr("Partner offer","عرض شريك"):tr("View offer","عرض الخدمة")),function(){
     order.product=p; bubble(p[S.lang].n,true);
     bubble(tr("What name should we use for your request?","ما الاسم الذي نستخدمه في طلبك؟")); askDetails();
    });
