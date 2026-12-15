@@ -257,7 +257,7 @@ var CONFIG = {
 // WhatsApp: digits only, international format, no + or spaces (e.g. "9665XXXXXXXX"). Blank = copy-request mode.
 whatsapp: "213794007478",
 // Public contact email shown in the Contact section. Blank = hidden.
-email: "",
+email: "reevy2024@gmail.com",
 depositPct: 50,
 // Paste your approved affiliate links here. Blank = plain provider website.
 affiliate: { vpn: "", host: "", domain: "", esim: "" },
@@ -436,7 +436,7 @@ if (validWhatsApp()) acts += '<a class="btn" href="https://wa.me/' + CONFIG.what
 if (validEmail()) acts += '<a class="btn alt" href="mailto:' + esc(CONFIG.email) + '">' + esc(t("emailBtn")) + '</a>';
 document.getElementById("contact-actions").innerHTML = acts;
 document.getElementById("foot").innerHTML =
-'<a href="legal.html#terms">' + esc(t("terms")) + '</a><a href="legal.html#privacy">' + esc(t("privacy")) + '</a><a href="legal.html#refunds">' + esc(t("refund")) + '</a>';
+'<a href="/services/">' + (S.lang === "ar" ? "الخدمات والشركاء" : "Services & partners") + '</a><a href="legal.html#terms">' + esc(t("terms")) + '</a><a href="legal.html#privacy">' + esc(t("privacy")) + '</a><a href="legal.html#refunds">' + esc(t("refund")) + '</a>';
 setText("cart-title", t("cart"));
 document.querySelectorAll(".x").forEach(function (b) { b.setAttribute("aria-label", t("close")); });
 }
