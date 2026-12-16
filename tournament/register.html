@@ -1,5 +1,10 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create account | Reevyexe Arena</title><link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css"><style>#verification-notice[hidden]{display:none!important}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create account | Reevyexe Arena</title><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://pwghpvhuyxjfwvudvbwp.supabase.co">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/tournament.css?v=20261217"><link rel="stylesheet" href="assets/tournament-app.css?v=20261217"><style>#verification-notice[hidden]{display:none!important}</style></head>
 <body><header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a class="back" href="../">Back to Shop</a></nav></div></header>
 <main class="wrap app-main"><section class="app-panel"><span class="eyebrow">JOIN THE COMPETITION</span><h1>Create your player account</h1>
 <p>After email verification, Arena creates your player profile. Choose the club you will use as your eFootball base team. You may freely choose players and formations, but your selected base club must be the team identity used for tournament matches.</p>
@@ -13,8 +18,8 @@
 <div class="app-actions"><button class="btn" type="submit">Create account & profile</button><button class="btn secondary" type="button" id="resend-button">Resend verification email</button></div></form>
 <p id="register-status" class="app-status" role="status" aria-live="polite"></p><div id="verification-notice" hidden role="alertdialog" aria-modal="true" style="position:fixed;inset:0;z-index:9999;background:#07101eeF;display:grid;place-items:center;padding:20px"><section style="max-width:420px;background:#142238;border:1px solid #5de0ef;border-radius:18px;padding:26px;color:white"><h2>Check your email</h2><p>A verification email was sent to <strong id="verification-email"></strong>.</p><p>Open the link in that email to verify your address and continue registration. Check your spam or junk folder if it is not in your inbox.</p><button class="btn" type="button" id="verification-dismiss">Got it</button></section></div><p class="muted">Season 1 is limited to 16 players. Email verification and acceptance of the tournament rules are required.</p><p><a href="profile.html" style="color:var(--cyan)">Already registered? Open your profile.</a></p></section></main>
 <footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="./">Arena homepage</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script>
-<script src="assets/tournament-auth-nav.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js?v=20261217"></script>
+<script src="assets/tournament-auth-nav.js?v=20261217"></script>
 <script>
 (() => {
   const client = window.arenaSupabase;

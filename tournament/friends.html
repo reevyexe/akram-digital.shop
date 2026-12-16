@@ -1,4 +1,10 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Friends | Reevyexe Arena</title><link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Friends | Reevyexe Arena</title><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://www.googletagmanager.com">
+<link rel="preconnect" href="https://pwghpvhuyxjfwvudvbwp.supabase.co">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/tournament.css?v=20261217"><link rel="stylesheet" href="assets/tournament-app.css?v=20261217">
 <style>.social-shell{max-width:900px;margin:auto}.social-panel{background:#111a2d;border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}.social-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.social-row:last-child{border:0}.social-row small{display:block;color:var(--muted)}.social-row button{cursor:pointer}.empty{color:var(--muted)}
 .social-panel{background:linear-gradient(145deg,#131f34,#101827);border-radius:16px;padding:clamp(15px,3vw,21px);box-shadow:0 12px 30px #0002}
 .social-panel h2{font-size:clamp(19px,3vw,22px);margin-bottom:8px}
@@ -15,14 +21,14 @@
  .social-row>div:last-child{width:100%}
  .social-row .btn{flex:1 1 100%;width:100%}
 }
-</style><script src="../assets/analytics.js" defer></script>
+</style><script src="../assets/analytics.js?v=20261217" defer></script>
 </head><body>
 <header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="community.html">Players</a><a href="profile.html">My Profile</a><a class="back" href="../">Back to Shop</a></nav></div></header>
 <main class="wrap app-main"><div class="social-shell"><span class="eyebrow">YOUR ARENA NETWORK</span><h1>Friends</h1><p class="lead">Connect with any registered Reevyexe Arena player. Friend requests are private; public profiles and tournament records stay visible.</p>
 <section class="social-panel"><h2>Incoming requests</h2><div id="incoming" class="empty">Loading…</div></section><section class="social-panel"><h2>Sent requests</h2><div id="sent" class="empty">Loading…</div></section><section class="social-panel"><h2>Your friends</h2><div id="accepted" class="empty">Loading…</div></section>
 <p id="status" class="app-status" role="status"></p><div class="actions"><a class="btn" href="community.html">Find players</a><a class="btn secondary" href="./">Arena homepage</a></div></div></main><footer class="wrap foot"><span>© 2026 Reevyexe Arena</span></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script>
-<script src="assets/tournament-auth-nav.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js?v=20261217"></script>
+<script src="assets/tournament-auth-nav.js?v=20261217"></script>
 <script>
 (async()=>{const db=window.arenaSupabase,$=id=>document.getElementById(id);const say=(m,e=false)=>{$('status').textContent=m;$('status').classList.toggle('error',e)};const node=(tag,txt,cls)=>{const x=document.createElement(tag);x.textContent=txt;if(cls)x.className=cls;return x};const button=(label,fn)=>{const b=node('button',label,'btn secondary');b.type='button';b.addEventListener('click',()=>Promise.resolve(fn()).catch(e=>say(e.message||'Action failed.',true)));return b};
 try{const auth=await db.auth.getUser();const sessionResult=await db.auth.getSession();const session=sessionResult.data?.session;const user=!auth.error&&!sessionResult.error&&!!session?.access_token&&auth.data.user?.id===session.user?.id?auth.data.user:null;if(!user){say('Sign in to manage your friend list.');['incoming','sent','accepted'].forEach(k=>$(k).textContent='Sign in required.');return}

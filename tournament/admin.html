@@ -1,6 +1,11 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arena Admin | Reevyexe</title><link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arena Admin | Reevyexe</title><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://pwghpvhuyxjfwvudvbwp.supabase.co">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/tournament.css?v=20261217"><link rel="stylesheet" href="assets/tournament-app.css?v=20261217">
 <style>
 .admin-shell{max-width:1180px;margin:auto}.admin-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}.admin-stat,.admin-panel{padding:16px;border:1px solid var(--line);border-radius:13px;background:#111a2d}.admin-stat strong{display:block;font:800 27px var(--display)}.admin-stat span{color:var(--muted);font-size:11px;text-transform:uppercase}
 .admin-panel{margin:15px 0}.admin-panel h2{margin-top:0}.admin-item{padding:13px 0;border-bottom:1px solid var(--line)}.admin-item:last-child{border:0}.admin-meta{font-size:11px;color:var(--muted);display:flex;gap:9px;flex-wrap:wrap}.admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.admin-actions button{cursor:pointer}.admin-form{display:grid;gap:10px}.admin-form input,.admin-form textarea,.admin-form select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#0b1424;color:var(--text);font:inherit}.admin-form textarea{min-height:100px}.admin-evidence{max-width:min(100%,560px);max-height:380px;object-fit:contain;border-radius:9px;border:1px solid var(--line);display:block;margin:10px 0}.admin-table{width:100%;border-collapse:collapse}.admin-table th,.admin-table td{text-align:left;padding:9px;border-bottom:1px solid var(--line);font-size:12px;vertical-align:top}.admin-table th{color:var(--muted)}.admin-empty{color:var(--muted)}
@@ -11,7 +16,7 @@
 <div class="admin-actions"><button id="refresh" class="btn secondary" type="button">Refresh data</button><button id="publish-next" class="btn" type="button">Publish next fixture</button></div>
 <p id="admin-status" class="app-status" role="status" aria-live="polite"></p><div id="admin-content"><p class="admin-empty">Checking administrator access…</p></div>
 </div></main><main id="admin-denied" class="wrap app-main" hidden><section class="admin-panel"><span class="eyebrow">RESTRICTED AREA</span><h1>Site owner access only</h1><p class="lead">The Reevyexe Arena administration area is available only to the site owner.</p><a class="btn" href="./">Return to Arena</a></section></main><footer class="wrap foot"><span>© 2026 Reevyexe Arena · Administrator area</span><a href="./">Arena homepage</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script><script src="assets/tournament-auth-nav.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js?v=20261217"></script><script src="assets/tournament-auth-nav.js?v=20261217"></script>
 <script>
 (async()=>{
 const db=window.arenaSupabase,$=id=>document.getElementById(id);let state=null;
