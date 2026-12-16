@@ -1,0 +1,32 @@
+name: Owner Portal Edge Function Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/owner-console/**"
+      - "supabase/functions/submit-enquiry/**"
+      - "supabase/functions/_shared/**"
+      - ".github/workflows/owner-console-check.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/owner-console/**"
+      - "supabase/functions/submit-enquiry/**"
+      - "supabase/functions/_shared/**"
+      - ".github/workflows/owner-console-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb # v2.0.3
+        with:
+          deno-version: v2.x
+      - name: Type-check owner portal functions
+        run: deno check supabase/functions/owner-console/index.ts supabase/functions/submit-enquiry/index.ts

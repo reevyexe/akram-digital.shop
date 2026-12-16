@@ -1,0 +1,27 @@
+# Reevyexe owner portal — rollout and operations
+
+## Scope
+The owner portal manages published offers/products, partner records, campaign banners, homepage copy, Journal articles, member-benefit listings, customer enquiries, and activity/security event logs. Public pages are /discover/, /journal/, /partners/, and /members/. The private console is /owner/.
+
+## Security model
+- The console calls owner-console, which requires a verified active Supabase session and checks public.tournament_admins.role = owner server-side.
+- Browser code contains only the existing public/anon key. Never add the Supabase service-role key to GitHub Pages or a browser file.
+- Public visitors can read published content only. They cannot read the enquiries inbox, drafts, private commission notes, activity log, security events, or rate-limit hashes.
+- Public enquiries go through submit-enquiry; it validates fields, checks a honeypot, applies a hashed-IP rate limit, and writes only submitted enquiry fields.
+- submit-enquiry is intentionally configured with JWT verification disabled; it performs its own input validation, origin checks, and rate limiting. owner-console keeps JWT verification enabled.
+- Referral links must not be described as approved affiliate partnerships unless approval is documented.
+- The portal does not report commissions or revenue unless confirmed provider data is added. GA4 reporting API access is not configured by this change.
+
+## Safe rollout sequence
+1. Review supabase/proposals/owner-portal-schema.sql. It is a proposal, not an applied migration.
+2. Generate a migration using the Supabase CLI in a controlled development environment; test SQL, RLS, grants, seed data, and rate-limit function against a disposable database.
+3. Run Supabase security/performance advisors and test anonymous reads, anonymous enquiry insert, anonymous inbox read denial, authenticated non-owner denial, owner CRUD, and audit writes.
+4. Deploy owner-console and submit-enquiry with the settings in supabase/config.toml. Do not deploy the frontend before the schema and functions are ready.
+5. Verify the existing owner account can sign in, access /owner/, manage draft/published content, and receive test enquiries.
+6. Only then merge/deploy the frontend. Do not apply the proposal directly to production without separate migration review.
+
+## Backups and recovery
+The owner portal links to Supabase backup controls but does not create backups or change retention settings. Confirm backup/PITR entitlement and retention in Supabase. Before major schema or content changes, export a database backup and test restoration into a separate project/branch. Record the restore point and verify public pages and owner access after restoration.
+
+## Analytics
+GA4 Measurement ID G-M27L5GF8SM remains the source for traffic and outbound/affiliate click reporting. The portal displays that reporting API is not connected; it does not fabricate sessions, conversion rates, sales, or commissions. Connect the GA4 Data API only after securely configuring server-side credentials and read-only scopes.
