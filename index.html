@@ -437,6 +437,7 @@ document.getElementById("foot").innerHTML =
 '<a href="/discover/">' + (S.lang === "ar" ? "اكتشف" : "Discover") + '</a>' +
 '<a href="/journal/">' + (S.lang === "ar" ? "المجلة" : "Journal") + '</a>' +
 '<a href="/partners/">' + (S.lang === "ar" ? "الشركاء" : "Partners") + '</a>' +
+'<a href="/compare/">' + (S.lang === "ar" ? "قارن العروض" : "Compare offers") + '</a>' +
 '<a href="/members/">' + (S.lang === "ar" ? "مزايا الأعضاء" : "Member benefits") + '</a>' +
 '<a href="legal.html#terms">' + esc(t("terms")) + '</a><a href="legal.html#privacy">' + esc(t("privacy")) + '</a><a href="legal.html#refunds">' + esc(t("refund")) + '</a>';
 setText("cart-title", t("cart"));
@@ -710,7 +711,6 @@ renderAll();
 })();
 
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
-<script src="assets/reevyexe-supabase.js?v=20261217" defer></script>
+<script src="assets/reevyexe-public-api.js?v=20261217" defer></script>
 <script src="assets/storefront-live-data.js?v=20261217" defer></script>
 </body></html>

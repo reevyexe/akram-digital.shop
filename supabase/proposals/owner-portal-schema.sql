@@ -4,21 +4,60 @@
 create table if not exists public.owner_partners (
  id uuid primary key default gen_random_uuid(), slug text not null unique check (slug ~ '^[a-z0-9][a-z0-9-]{1,59}$'),
  name text not null check (char_length(name) between 2 and 100), description_en text not null default '', description_ar text not null default '',
- website_url text, program_url text, referral_url text, logo_text text not null default '', commission_notes text not null default '',
+ website_url text, logo_text text not null default '',
  status text not null default 'draft' check (status in ('draft','published','archived')), sort_order integer not null default 100,
  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
+create table if not exists public.owner_partner_private (
+ partner_id uuid primary key references public.owner_partners(id) on delete cascade,
+ program_url text, referral_url text, commission_notes text not null default '',
+ updated_at timestamptz not null default now()
+);
+create or replace function public.owner_save_partner(
+ p_id uuid,p_slug text,p_name text,p_description_en text,p_description_ar text,p_website_url text,
+ p_logo_text text,p_status text,p_sort_order integer,p_program_url text,p_referral_url text,p_commission_notes text
+) returns public.owner_partners
+language plpgsql security invoker set search_path=''
+as $owner$
+declare v_partner public.owner_partners;
+begin
+ if p_program_url is not null and p_program_url !~ '^https://' then raise exception 'Program URL must use HTTPS'; end if;
+ if p_referral_url is not null and p_referral_url !~ '^https://' then raise exception 'Referral URL must use HTTPS'; end if;
+ if p_id is null then
+  insert into public.owner_partners(slug,name,description_en,description_ar,website_url,logo_text,status,sort_order,updated_at)
+  values(p_slug,p_name,p_description_en,p_description_ar,p_website_url,p_logo_text,p_status,p_sort_order,now())
+  returning * into v_partner;
+ else
+  update public.owner_partners set slug=p_slug,name=p_name,description_en=p_description_en,description_ar=p_description_ar,
+   website_url=p_website_url,logo_text=p_logo_text,status=p_status,sort_order=p_sort_order,updated_at=now()
+  where id=p_id returning * into v_partner;
+  if not found then raise exception 'Partner record not found'; end if;
+ end if;
+ insert into public.owner_partner_private(partner_id,program_url,referral_url,commission_notes,updated_at)
+ values(v_partner.id,p_program_url,p_referral_url,coalesce(p_commission_notes,''),now())
+ on conflict(partner_id) do update set program_url=excluded.program_url,referral_url=excluded.referral_url,
+  commission_notes=excluded.commission_notes,updated_at=now();
+ return v_partner;
+end;
+$owner$;
+revoke all on function public.owner_save_partner(uuid,text,text,text,text,text,text,text,integer,text,text,text) from public,anon,authenticated;
+grant execute on function public.owner_save_partner(uuid,text,text,text,text,text,text,text,integer,text,text,text) to service_role;
+
 create table if not exists public.owner_products (
  id uuid primary key default gen_random_uuid(), slug text not null unique check (slug ~ '^[a-z0-9][a-z0-9-]{1,59}$'),
  partner_id uuid references public.owner_partners(id) on delete set null,
  name_en text not null check (char_length(name_en) between 2 and 120), name_ar text not null default '',
  description_en text not null default '', description_ar text not null default '',
+ availability_en text not null default '', availability_ar text not null default '',
+ eligibility_en text not null default '', eligibility_ar text not null default '',
+ pricing_notes_en text not null default '', pricing_notes_ar text not null default '',
  category text not null default 'digital' check (category ~ '^[a-z0-9_-]{2,40}$'),
  product_type text not null default 'partner' check (product_type in ('partner','referral')),
  provider_url text, affiliate_url text, icon text not null default 'globe', display_price numeric(12,2),
  currency text not null default 'USD' check (currency ~ '^[A-Z]{3}$'), disclosure_en text not null default '', disclosure_ar text not null default '',
  status text not null default 'draft' check (status in ('draft','published','archived')), featured boolean not null default false,
- sort_order integer not null default 100, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+ sort_order integer not null default 100, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+ check (status <> 'published' or provider_url is not null or affiliate_url is not null)
 );
 create table if not exists public.owner_campaigns (
  id uuid primary key default gen_random_uuid(), title_en text not null check (char_length(title_en) between 2 and 160), title_ar text not null default '',
@@ -92,6 +131,7 @@ create index if not exists owner_activity_recent_idx on public.owner_activity_lo
 create index if not exists owner_security_recent_idx on public.owner_security_events(created_at desc);
 alter table public.owner_partners enable row level security;
 alter table public.owner_products enable row level security;
+alter table public.owner_partner_private enable row level security;
 alter table public.owner_campaigns enable row level security;
 alter table public.owner_content enable row level security;
 alter table public.owner_member_benefits enable row level security;
@@ -112,17 +152,27 @@ drop policy if exists "Public reads published Reevyexe benefits" on public.owner
 create policy "Public reads published Reevyexe benefits" on public.owner_member_benefits for select to anon,authenticated using(status='published');
 drop policy if exists "Public reads public Reevyexe settings" on public.owner_site_settings;
 create policy "Public reads public Reevyexe settings" on public.owner_site_settings for select to anon,authenticated using(is_public=true);
-revoke all on public.owner_enquiries,public.owner_activity_log,public.owner_enquiry_rate_limits,public.owner_security_events from anon,authenticated;
+revoke all on public.owner_enquiries,public.owner_activity_log,public.owner_enquiry_rate_limits,public.owner_security_events,public.owner_partner_private from anon,authenticated;
 grant insert(name,email,subject,message,source_path) on public.owner_enquiries to anon,authenticated;
 grant select on public.owner_partners,public.owner_products,public.owner_campaigns,public.owner_content,public.owner_member_benefits,public.owner_site_settings to anon,authenticated;
-grant all on public.owner_partners,public.owner_products,public.owner_campaigns,public.owner_content,public.owner_member_benefits,public.owner_enquiries,public.owner_site_settings,public.owner_activity_log,public.owner_enquiry_rate_limits,public.owner_security_events to service_role;
+grant all on public.owner_partners,public.owner_products,public.owner_campaigns,public.owner_content,public.owner_member_benefits,public.owner_enquiries,public.owner_site_settings,public.owner_activity_log,public.owner_enquiry_rate_limits,public.owner_security_events,public.owner_partner_private to service_role;
 revoke all on function public.consume_owner_enquiry_rate_limit(text) from public,anon,authenticated;
 grant execute on function public.consume_owner_enquiry_rate_limit(text) to service_role;
-insert into public.owner_partners(slug,name,description_en,description_ar,website_url,referral_url,logo_text,status,sort_order) values
-('surfshark','Surfshark','Privacy and security services. Provider terms and eligibility apply.','خدمات الخصوصية والأمان. تطبق شروط المزود والأهلية.','https://surfshark.com','https://get.surfshark.net/aff_c?offer_id=2065&aff_id=51782','SURFSHARK','published',10),
-('adguard','AdGuard','Ad blocking, VPN and DNS services. Provider terms apply.','خدمات حجب الإعلانات وVPN وDNS. تطبق شروط المزود.','https://adguard.com','https://adguard.com?aid=138885','ADGUARD','published',20),
-('redotpay-referral','RedotPay referral','Referral listing only; not an approved affiliate partnership.','رابط إحالة فقط، وليس شراكة تسويق بالعمولة معتمدة.','https://www.redotpay.com','https://url.hk/i/en/sm045','REDOTPAY','draft',90)
+insert into public.owner_partners(slug,name,description_en,description_ar,website_url,logo_text,status,sort_order) values
+('surfshark','Surfshark','Privacy and security services. Provider terms and eligibility apply.','خدمات الخصوصية والأمان. تطبق شروط المزود والأهلية.','https://surfshark.com','SURFSHARK','published',10),
+('adguard','AdGuard','Ad blocking, VPN and DNS services. Provider terms apply.','خدمات حجب الإعلانات وVPN وDNS. تطبق شروط المزود.','https://adguard.com','ADGUARD','published',20),
+('redotpay-referral','RedotPay referral','Referral listing only; not an approved affiliate partnership.','رابط إحالة فقط، وليس شراكة تسويق بالعمولة معتمدة.','https://www.redotpay.com','REDOTPAY','draft',90)
 on conflict(slug) do nothing;
+
+insert into public.owner_partner_private(partner_id,program_url,referral_url,commission_notes)
+select p.id,v.program_url,v.referral_url,v.commission_notes
+from (values
+('surfshark',null::text,'https://get.surfshark.net/aff_c?offer_id=2065&aff_id=51782',''),
+('adguard',null::text,'https://adguard.com?aid=138885',''),
+('redotpay-referral',null::text,'https://url.hk/i/en/sm045','Referral link only; no approved affiliate partnership recorded.')
+) as v(slug,program_url,referral_url,commission_notes)
+join public.owner_partners p on p.slug=v.slug
+on conflict(partner_id) do nothing;
 insert into public.owner_products(slug,partner_id,name_en,name_ar,description_en,description_ar,category,product_type,provider_url,affiliate_url,icon,disclosure_en,disclosure_ar,status,featured,sort_order)
 select v.slug,p.id,v.name_en,v.name_ar,v.description_en,v.description_ar,v.category,v.product_type,v.provider_url,v.affiliate_url,v.icon,v.disclosure_en,v.disclosure_ar,v.status,v.featured,v.sort_order
 from (values

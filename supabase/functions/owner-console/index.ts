@@ -1,8 +1,8 @@
 import { createAdminClient, enforceRateLimit, handleOptions, jsonResponse, requireVerifiedUser } from "../_shared/http.ts";
 type Json = Record<string, unknown>;
 const TABLES: Record<string,{table:string;fields:string[]}> = {
- product:{table:"owner_products",fields:["slug","partner_id","name_en","name_ar","description_en","description_ar","category","product_type","provider_url","affiliate_url","icon","display_price","currency","disclosure_en","disclosure_ar","status","featured","sort_order"]},
- partner:{table:"owner_partners",fields:["slug","name","description_en","description_ar","website_url","program_url","referral_url","logo_text","commission_notes","status","sort_order"]},
+ product:{table:"owner_products",fields:["slug","partner_id","name_en","name_ar","description_en","description_ar","availability_en","availability_ar","eligibility_en","eligibility_ar","pricing_notes_en","pricing_notes_ar","category","product_type","provider_url","affiliate_url","icon","display_price","currency","disclosure_en","disclosure_ar","status","featured","sort_order"]},
+ partner:{table:"owner_partners",fields:["slug","name","description_en","description_ar","website_url","logo_text","status","sort_order"]},
  campaign:{table:"owner_campaigns",fields:["title_en","title_ar","body_en","body_ar","cta_label_en","cta_label_ar","cta_url","placement","status","starts_at","ends_at","sort_order"]},
  content:{table:"owner_content",fields:["slug","content_type","title_en","title_ar","excerpt_en","excerpt_ar","body_en","body_ar","cover_label","seo_description","status","published_at"]},
  benefit:{table:"owner_member_benefits",fields:["title_en","title_ar","description_en","description_ar","benefit_type","cta_url","status","sort_order"]}
@@ -28,6 +28,7 @@ function payloadFor(type:string,input:unknown):Json|null{
  if("slug" in out&&!/^[a-z0-9][a-z0-9-]{1,99}$/.test(String(out.slug)))return null;
  if(type==="product"&&(!out.slug||!out.name_en||!out.category))return null;
  if(type==="product"&&!["partner","referral"].includes(String(out.product_type||"partner")))return null;
+ if(type==="product"&&out.status==="published"&&!out.provider_url&&!out.affiliate_url)return null;
  if(type==="campaign"&&"placement" in out&&!["hero","announcement","discover","shop"].includes(String(out.placement)))return null;
  if(type==="benefit"&&"benefit_type" in out&&!["information","discount","early_access","support","reward"].includes(String(out.benefit_type)))return null;
  if(type==="partner"&&(!out.slug||!out.name))return null;
@@ -54,16 +55,36 @@ Deno.serve(async(req:Request)=>{
   }
   const body=await req.json().catch(()=>({})) as Json;action=txt(body.action,40);
   if(action==="overview"){
-   const defs=[["owner_products","created_at"],["owner_partners","created_at"],["owner_campaigns","created_at"],["owner_content","created_at"],["owner_member_benefits","created_at"],["owner_enquiries","submitted_at"],["owner_site_settings","updated_at"],["owner_activity_log","created_at"],["owner_security_events","created_at"]] as const;
+   const defs=[["owner_products","created_at"],["owner_partners","created_at"],["owner_partner_private","updated_at"],["owner_campaigns","created_at"],["owner_content","created_at"],["owner_member_benefits","created_at"],["owner_enquiries","submitted_at"],["owner_site_settings","updated_at"],["owner_activity_log","created_at"],["owner_security_events","created_at"]] as const;
    const results=await Promise.all(defs.map(([table,col])=>admin.from(table).select("*").order(col,{ascending:false}).limit(table==="owner_activity_log"?100:250)));
    for(const r of results)if(r.error)throw r.error;
    const data:Json={};defs.forEach(([name],i)=>data[name]=results[i].data||[]);
+   const partnerRows=(data.owner_partners||[]) as Json[],privateRows=(data.owner_partner_private||[]) as Json[],privateByPartner=new Map<string,Json>();
+   for(const row of privateRows)privateByPartner.set(String(row.partner_id),row);
+   data.owner_partners=partnerRows.map(row=>{const secret=privateByPartner.get(String(row.id));return {...row,program_url:secret?.program_url||"",referral_url:secret?.referral_url||"",commission_notes:secret?.commission_notes||""}});
+   delete data.owner_partner_private;
    return jsonResponse({success:true,data,analytics:{provider:"GA4",measurement_id:"G-M27L5GF8SM",reporting_api_connected:false}},200,origin);
   }
   if(action==="save_record"){
    const type=txt(body.type,20),cfg=TABLES[type],record=payloadFor(type,body.record);
    if(!cfg||!record)return fail("The record contains missing or invalid fields.",400,origin);
-   const id=txt((body.record as Json)?.id,64);let query=admin.from(cfg.table);
+   const id=txt((body.record as Json)?.id,64);
+   if(type==="partner"){
+    const source=body.record as Json,programRaw=txt(source.program_url,2048),referralRaw=txt(source.referral_url,2048);
+    const programUrl=programRaw?https(programRaw):null,referralUrl=referralRaw?https(referralRaw):null;
+    if((programRaw&&!programUrl)||(referralRaw&&!referralUrl))return fail("Partner program and referral URLs must use HTTPS.",400,origin);
+    const {data:partnerData,error:partnerError}=await admin.rpc("owner_save_partner",{
+     p_id:id||null,p_slug:record.slug,p_name:record.name,p_description_en:record.description_en,p_description_ar:record.description_ar,
+     p_website_url:record.website_url,p_logo_text:record.logo_text,p_status:record.status,p_sort_order:record.sort_order,
+     p_program_url:programUrl,p_referral_url:referralUrl,p_commission_notes:txt(source.commission_notes,2000)
+    });
+    if(partnerError)throw partnerError;
+    const partner=Array.isArray(partnerData)?partnerData[0]:partnerData;
+    if(!partner?.id)throw new Error("Partner save returned no record.");
+    await audit(admin,user.id,id?"update":"create",type,partner.id,{status:partner.status||null});
+    return jsonResponse({success:true,record:{...partner,program_url:programUrl,referral_url:referralUrl,commission_notes:txt(source.commission_notes,2000)}},200,origin);
+   }
+   let query=admin.from(cfg.table);
    query=id?query.update(record).eq("id",id):query.insert(record);
    const {data,error}=await query.select("*").single();if(error)throw error;
    await audit(admin,user.id,id?"update":"create",type,data.id,{status:data.status||null});

@@ -1,12 +1,17 @@
 # Reevyexe owner portal — rollout and operations
 
 ## Scope
-The owner portal manages published offers/products, partner records, campaign banners, homepage copy, Journal articles, member-benefit listings, customer enquiries, and activity/security event logs. Public pages are /discover/, /journal/, /partners/, and /members/. The private console is /owner/.
+The owner portal manages published offers/products, partner records, campaign banners, homepage copy, Journal articles, member-benefit listings, customer enquiries, and activity/security event logs. Public pages are /discover/, /compare/, /journal/, /partners/, and /members/. The private console is /owner/.
+
+## Customer-facing pages
+- Discover, Compare, Journal, Partners and Member Benefits are bilingual and read only published records.
+- Product records carry pricing, regional availability, eligibility and affiliate-disclosure notes. Missing provider data is shown as a provider-check prompt rather than an invented price or availability claim.
+- Member Benefits is a managed public catalogue; customer sign-in, loyalty points and stored-value balances are not part of this release.
 
 ## Security model
 - The console calls owner-console, which requires a verified active Supabase session and checks public.tournament_admins.role = owner server-side.
 - Browser code contains only the existing public/anon key. Never add the Supabase service-role key to GitHub Pages or a browser file.
-- Public visitors can read published content only. They cannot read the enquiries inbox, drafts, private commission notes, activity log, security events, or rate-limit hashes.
+- Public visitors can read published content only. Private partner program/referral notes, the enquiries inbox, drafts, activity log, security events, and rate-limit hashes are stored behind server-only access.
 - Public enquiries go through submit-enquiry; it validates fields, checks a honeypot, applies a hashed-IP rate limit, and writes only submitted enquiry fields.
 - submit-enquiry is intentionally configured with JWT verification disabled; it performs its own input validation, origin checks, and rate limiting. owner-console keeps JWT verification enabled.
 - Referral links must not be described as approved affiliate partnerships unless approval is documented.
