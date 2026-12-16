@@ -12,7 +12,7 @@
 <section class="official-panel"><span class="eyebrow">COMMUNITY VOTES</span><h2>Official polls</h2><div id="official-polls" class="official-empty">Loading…</div></section>
 <section class="official-panel"><span class="eyebrow">ARENA NEWSLETTER</span><h2>Newsletter archive</h2><div id="newsletters" class="official-empty">Loading…</div></section>
 </div></main><footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="hub.html">Arena Hub</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js&v=20261217"></script><script src="assets/tournament-supabase.js?v=20261217"></script><script src="assets/tournament-auth-nav.js?v=20261217"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js?v=20261217"></script><script src="assets/tournament-auth-nav.js?v=20261217"></script>
 <script>
 (async()=>{const db=window.arenaSupabase,$=id=>document.getElementById(id);let user=null;const say=(m,e=false)=>{$('official-status').textContent=m;$('official-status').classList.toggle('error',e)};const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};const date=v=>new Date(v).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});const button=(label,fn)=>{const b=node('button',label,'btn secondary');b.type='button';b.addEventListener('click',()=>Promise.resolve(fn()).catch(e=>say(e.message||'Action failed.',true)));return b};
 try{

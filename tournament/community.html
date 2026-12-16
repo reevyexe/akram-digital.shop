@@ -9,7 +9,7 @@
 <section class="panel"><h2>Find players</h2><input id="search" type="search" placeholder="Search by player name" aria-label="Search players"><div id="players" class="player-grid" style="margin-top:14px">Loading players…</div></section>
 <section class="panel"><h2>Compare players</h2><p class="empty">Compare career results and direct head-to-head matches. Only confirmed results count.</p><div class="compare-grid"><label>Player one<select id="one"><option value="">Choose player</option></select></label><label>Player two<select id="two"><option value="">Choose player</option></select></label></div><div class="actions"><button id="compare" class="btn" type="button">Compare records</button></div><div id="comparison" style="margin-top:16px"></div></section>
 <p id="status" class="app-status" role="status"></p><div class="actions"><a class="btn secondary" href="friends.html">My friends</a><a class="btn secondary" href="./">Arena homepage</a></div></div></main><footer class="wrap foot"><span>© 2026 Reevyexe Arena</span></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js&v=20261217"></script><script src="assets/tournament-supabase.js?v=20261217"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js?v=20261217"></script>
 <script src="assets/tournament-auth-nav.js?v=20261217"></script>
 <script>
 (async()=>{const db=window.arenaSupabase,$=id=>document.getElementById(id);let players=[],matches=[],user=null;const say=(m,e=false)=>{$('status').textContent=m;$('status').classList.toggle('error',e)};const safe=(tag,txt)=>{const n=document.createElement(tag);n.textContent=txt??'';return n};
