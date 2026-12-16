@@ -4,7 +4,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arena Hub | Reevyexe</title>
 <meta name="description" content="Community discussions and polls from Reevyexe Arena.">
-<link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/tournament.css?v=20261217"><link rel="stylesheet" href="assets/tournament-app.css?v=20261217">
 <style>
 .hub-shell{max-width:920px;margin:auto}.hub-panel{padding:18px;background:#111a2d;border:1px solid var(--line);border-radius:15px;margin:15px 0}
 .hub-form{display:grid;gap:10px}.hub-form textarea,.hub-form input{width:100%;padding:12px;border:1px solid var(--line);border-radius:9px;background:#0b1424;color:var(--text);font:inherit}
@@ -15,7 +18,7 @@
 .pinned{color:#ffd98b;font-size:11px;font-weight:800}.hub-empty{color:var(--muted);padding:15px 0}
 @media(max-width:600px){.hub-panel{padding:14px}.hub-entry{padding:14px}.hub-replies{margin-left:5px;padding-left:9px}}
 </style>
-<script src="../assets/analytics.js" defer></script>
+<script src="../assets/analytics.js?v=20261217" defer></script>
 </head>
 <body>
 <header class="topbar"><div class="wrap nav">
@@ -40,7 +43,7 @@
 <section><div class="section-head"><div><span class="eyebrow">COMMUNITY FEED</span><h2>Latest discussions</h2></div></div><div id="feed"><p class="hub-empty">Loading the Arena Hub…</p></div></section>
 </div></main>
 <footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="official.html">Official announcements & newsletter</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script><script src="assets/tournament-auth-nav.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js&v=20261217"></script><script src="assets/tournament-supabase.js?v=20261217"></script><script src="assets/tournament-auth-nav.js?v=20261217"></script>
 <script>
 (async()=>{
 const db=window.arenaSupabase,$=id=>document.getElementById(id);let user=null,player=null;
