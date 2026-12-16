@@ -2,7 +2,7 @@ name: Owner Portal Edge Function Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, design/lusion-main-shop-20261217]
     paths:
       - "supabase/functions/owner-console/**"
       - "supabase/functions/submit-enquiry/**"
@@ -28,5 +28,14 @@ jobs:
       - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb # v2.0.3
         with:
           deno-version: v2.x
+      - name: Check public JavaScript syntax
+        run: |
+          node --check assets/reevyexe-public-api.js
+          node --check assets/reevyexe-supabase.js
+          node --check assets/storefront-live-data.js
+          node --check assets/owner-console.js
+          node --check assets/public-pages.js
+      - name: Validate Supabase config
+        run: python3 -c "import tomllib; tomllib.load(open('supabase/config.toml', 'rb'))"
       - name: Type-check owner portal functions
         run: deno check supabase/functions/owner-console/index.ts supabase/functions/submit-enquiry/index.ts
