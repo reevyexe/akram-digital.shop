@@ -52,37 +52,43 @@ Confirm that the destination is private and has enough free space before exporti
 
 Requirements:
 
-- Supabase CLI installed.
-- Docker Desktop running (the CLI uses a container for `pg_dump`).
-- The database password/connection string available to the owner.
-- Use the Session Pooler connection string from Supabase Dashboard → Connect, unless the network supports the direct connection.
+- Supabase CLI installed and available in PowerShell.
+- Docker Desktop running (the CLI runs `pg_dump` in a container).
+- Access to the Supabase account and the database password.
+- Run these commands from the repository's project directory, where the `supabase` folder and `config.toml` are present.
 
-Do not paste a connection string or database password into GitHub, a public issue, a shared document or ChatGPT.
-
-In the same PowerShell window, place the connection string into a temporary environment variable. Avoid saving it in a script:
+Use the CLI's browser login and project-link flow instead of putting the full database connection string in a command argument or a script:
 
 ```powershell
-$env:REEVYEXE_DB_URL = Read-Host "Paste the Supabase Session Pooler connection string"
+supabase --version
+supabase login
+supabase link --project-ref pwghpvhuyxjfwvudvbwp
 ```
 
-Run the three exports:
+Complete the browser sign-in. When `supabase link` prompts for the database password, enter it into the CLI prompt. The CLI documentation says the password is saved in native credential storage when available. Do not put it in a script, repository file, screenshot, public issue or chat. If the machine does not provide secure native credential storage, stop and use a trusted machine rather than saving the password in plaintext.
+
+Confirm the linked project before exporting:
 
 ```powershell
-supabase db dump --db-url "$env:REEVYEXE_DB_URL" -f (Join-Path $backupDir "roles.sql") --role-only
+supabase projects list
+```
+
+Check that the linked project is `pwghpvhuyxjfwvudvbwp` before proceeding. Do not run `db push`, `db reset --linked`, migrations or other write commands as part of this backup procedure.
+
+Run the three read-only exports:
+
+```powershell
+supabase db dump --linked -f (Join-Path $backupDir "roles.sql") --role-only
 if ($LASTEXITCODE -ne 0) { throw "Roles export failed" }
 
-supabase db dump --db-url "$env:REEVYEXE_DB_URL" -f (Join-Path $backupDir "schema.sql")
+supabase db dump --linked -f (Join-Path $backupDir "schema.sql")
 if ($LASTEXITCODE -ne 0) { throw "Schema export failed" }
 
-supabase db dump --db-url "$env:REEVYEXE_DB_URL" -f (Join-Path $backupDir "data.sql") --use-copy --data-only
+supabase db dump --linked -f (Join-Path $backupDir "data.sql") --use-copy --data-only
 if ($LASTEXITCODE -ne 0) { throw "Data export failed" }
 ```
 
-Remove the temporary connection string from this PowerShell session:
-
-```powershell
-Remove-Item Env:REEVYEXE_DB_URL
-```
+The `--linked` flag uses the project linked by the CLI. The CLI documentation confirms that `db dump` excludes managed schemas such as `auth` and `storage`; the default dump omits data and custom roles, which is why the separate role-only and data-only exports are required. These files are not a complete Supabase project backup.
 
 Check that all three files exist and are non-empty:
 
