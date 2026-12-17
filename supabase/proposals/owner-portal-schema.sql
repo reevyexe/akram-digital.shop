@@ -153,7 +153,6 @@ create policy "Public reads published Reevyexe benefits" on public.owner_member_
 drop policy if exists "Public reads public Reevyexe settings" on public.owner_site_settings;
 create policy "Public reads public Reevyexe settings" on public.owner_site_settings for select to anon,authenticated using(is_public=true);
 revoke all on public.owner_enquiries,public.owner_activity_log,public.owner_enquiry_rate_limits,public.owner_security_events,public.owner_partner_private from anon,authenticated;
-grant insert(name,email,subject,message,source_path) on public.owner_enquiries to anon,authenticated;
 grant select on public.owner_partners,public.owner_products,public.owner_campaigns,public.owner_content,public.owner_member_benefits,public.owner_site_settings to anon,authenticated;
 grant all on public.owner_partners,public.owner_products,public.owner_campaigns,public.owner_content,public.owner_member_benefits,public.owner_enquiries,public.owner_site_settings,public.owner_activity_log,public.owner_enquiry_rate_limits,public.owner_security_events,public.owner_partner_private to service_role;
 revoke all on function public.consume_owner_enquiry_rate_limit(text) from public,anon,authenticated;

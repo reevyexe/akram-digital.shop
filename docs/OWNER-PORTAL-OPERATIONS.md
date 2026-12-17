@@ -20,7 +20,7 @@ The owner portal manages published offers/products, partner records, campaign ba
 ## Safe rollout sequence
 1. Review supabase/proposals/owner-portal-schema.sql. It is a proposal, not an applied migration.
 2. Generate a migration using the Supabase CLI in a controlled development environment; test SQL, RLS, grants, seed data, and rate-limit function against a disposable database.
-3. The PR CI runs the schema proposal against a disposable PostgreSQL 17 service and verifies public read filters, enquiry insert-only access, private partner notes, owner-only functions and the rate-limit function. Also run Supabase security/performance advisors and test authenticated non-owner denial, owner CRUD, and audit writes in a disposable Supabase project.
+3. The PR CI runs the schema proposal against a disposable PostgreSQL 17 service and verifies public read filters, anonymous denial for the private enquiry inbox, service-role enquiry writes, private partner notes, owner-only functions and the rate-limit function. Also run Supabase security/performance advisors and test authenticated non-owner denial, owner CRUD, and audit writes in a disposable Supabase project.
 4. Deploy owner-console and submit-enquiry with the settings in supabase/config.toml. Do not deploy the frontend before the schema and functions are ready.
 5. Verify the existing owner account can sign in, access /owner/, manage draft/published content, and receive test enquiries.
 6. Only then merge/deploy the frontend. Do not apply the proposal directly to production without separate migration review.

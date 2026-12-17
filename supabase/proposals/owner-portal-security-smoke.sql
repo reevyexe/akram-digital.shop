@@ -43,14 +43,24 @@ BEGIN
 END;
 $owner_smoke$;
 
--- The public enquiry endpoint has insert-only access to the intended columns.
-INSERT INTO public.owner_enquiries(name,email,subject,message,source_path)
-VALUES('Smoke Test','smoke@example.com','Schema smoke test','A test enquiry for the disposable CI database.','/ci-smoke');
+-- Anonymous clients cannot write directly to the private inbox; only the validated Edge Function uses service_role.
+DO $owner_insert_smoke$
+BEGIN
+  BEGIN
+    INSERT INTO public.owner_enquiries(name,email,subject,message,source_path)
+    VALUES('Anonymous Test','anon@example.com','Direct insert test','This direct insert must be denied.','/ci-smoke');
+    RAISE EXCEPTION 'Anonymous role can write directly to the enquiry inbox';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END;
+$owner_insert_smoke$;
 
 RESET ROLE;
 SET ROLE service_role;
 
--- Server-only functions can update their own protected tables.
+-- The server-side Edge Function role can write the enquiry and update protected tables.
+INSERT INTO public.owner_enquiries(name,email,subject,message,source_path)
+VALUES('Smoke Test','smoke@example.com','Schema smoke test','A test enquiry for the disposable CI database.','/ci-smoke');
 SELECT public.consume_owner_enquiry_rate_limit(repeat('b',64));
 SELECT public.owner_save_partner(
  NULL,'schema-smoke-partner','Schema Smoke Partner','Public description','وصف عام',
