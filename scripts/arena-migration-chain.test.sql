@@ -270,6 +270,32 @@ SELECT ok(
   'anonymous callers can evaluate the owner helper but cannot become an owner'
 );
 
+-- The four Arena administration RPCs are callable only by the trusted Edge Function role.
+SELECT ok(
+  NOT has_function_privilege('anon', to_regprocedure('public.admin_manage_operation(uuid,text,jsonb)')::oid, 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', to_regprocedure('public.admin_manage_operation(uuid,text,jsonb)')::oid, 'EXECUTE')
+  AND has_function_privilege('service_role', to_regprocedure('public.admin_manage_operation(uuid,text,jsonb)')::oid, 'EXECUTE'),
+  'admin_manage_operation is service-role only'
+);
+SELECT ok(
+  NOT has_function_privilege('anon', to_regprocedure('public.admin_moderation_decision(uuid,uuid,text,text)')::oid, 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', to_regprocedure('public.admin_moderation_decision(uuid,uuid,text,text)')::oid, 'EXECUTE')
+  AND has_function_privilege('service_role', to_regprocedure('public.admin_moderation_decision(uuid,uuid,text,text)')::oid, 'EXECUTE'),
+  'admin_moderation_decision is service-role only'
+);
+SELECT ok(
+  NOT has_function_privilege('anon', to_regprocedure('public.admin_player_action(uuid,uuid,text,text)')::oid, 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', to_regprocedure('public.admin_player_action(uuid,uuid,text,text)')::oid, 'EXECUTE')
+  AND has_function_privilege('service_role', to_regprocedure('public.admin_player_action(uuid,uuid,text,text)')::oid, 'EXECUTE'),
+  'admin_player_action is service-role only'
+);
+SELECT ok(
+  NOT has_function_privilege('anon', to_regprocedure('public.admin_transition_match(uuid,text,jsonb)')::oid, 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', to_regprocedure('public.admin_transition_match(uuid,text,jsonb)')::oid, 'EXECUTE')
+  AND has_function_privilege('service_role', to_regprocedure('public.admin_transition_match(uuid,text,jsonb)')::oid, 'EXECUTE'),
+  'admin_transition_match is service-role only'
+);
+
 SELECT ok(
   NOT has_function_privilege('anon', to_regprocedure('private.is_arena_staff()')::oid, 'EXECUTE')
   AND has_function_privilege('authenticated', to_regprocedure('private.is_arena_staff()')::oid, 'EXECUTE'),
