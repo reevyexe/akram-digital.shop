@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(98);
+SELECT plan(103);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1455,6 +1455,89 @@ SELECT throws_ok(
   '23514',
   'Registration details can only be completed while registration is open and before the group draw.',
   'registration completion is locked once registration closes'
+);
+
+
+-- Expired account-management rate-limit counters are removed opportunistically.
+-- A 24-hour cutoff is comfortably longer than the only live RPC window (10 minutes).
+INSERT INTO public.function_rate_limits (user_id, action, window_started_at, request_count)
+VALUES
+  ('00000000-0000-4000-8000-000000000901','stale-cleanup-test',statement_timestamp()-interval '25 hours',7),
+  ('00000000-0000-4000-8000-000000000901','active-cleanup-test',statement_timestamp()-interval '5 minutes',1),
+  ('00000000-0000-4000-8000-000000000901','expired-same-key-test',statement_timestamp()-interval '25 hours',9);
+
+SELECT is(
+  public.consume_function_rate_limit(
+    '00000000-0000-4000-8000-000000000901'::uuid,
+    'fresh-cleanup-test',
+    3,
+    600
+  ),
+  true,
+  'rate-limit call succeeds while opportunistically cleaning expired counters'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM public.function_rate_limits
+    WHERE user_id='00000000-0000-4000-8000-000000000901'
+      AND action IN ('stale-cleanup-test','expired-same-key-test')
+  ),
+  'rate-limit cleanup removes counters older than 24 hours'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.function_rate_limits
+    WHERE user_id='00000000-0000-4000-8000-000000000901'
+      AND action='active-cleanup-test'
+      AND request_count=1
+      AND window_started_at > statement_timestamp()-interval '6 minutes'
+  ),
+  'rate-limit cleanup preserves a still-active counter'
+);
+
+SELECT is(
+  public.consume_function_rate_limit(
+    '00000000-0000-4000-8000-000000000901'::uuid,
+    'active-cleanup-test',
+    3,
+    600
+  ),
+  true,
+  'active rate-limit counter continues to accept requests below its limit'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.function_rate_limits
+    WHERE user_id='00000000-0000-4000-8000-000000000901'
+      AND action='active-cleanup-test'
+      AND request_count=2
+  ),
+  'active rate-limit counter increments normally after cleanup'
+);
+
+SELECT is(
+  public.consume_function_rate_limit(
+    '00000000-0000-4000-8000-000000000901'::uuid,
+    'expired-same-key-test',
+    3,
+    600
+  ),
+  true,
+  'expired same-key counter starts a fresh rate-limit window'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.function_rate_limits
+    WHERE user_id='00000000-0000-4000-8000-000000000901'
+      AND action='expired-same-key-test'
+      AND request_count=1
+      AND window_started_at > statement_timestamp()-interval '1 minute'
+  ),
+  'expired same-key counter is recreated with count one and a fresh timestamp'
 );
 
 SELECT * FROM finish();
