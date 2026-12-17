@@ -28,10 +28,21 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
 
+      - name: Prepare public site artifact without private drafts
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/pages-site"
+          rsync -a --exclude='/.git/' --exclude='/.github/' --exclude='/_drafts/' ./ "$RUNNER_TEMP/pages-site/"
+          test -f "$RUNNER_TEMP/pages-site/index.html"
+          if [ -e "$RUNNER_TEMP/pages-site/_drafts" ]; then
+            echo "::error::Draft content must never be included in the public Pages artifact."
+            exit 1
+          fi
+
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: .
+          path: ${{ runner.temp }}/pages-site
 
       - name: Deploy to GitHub Pages
         id: deployment
