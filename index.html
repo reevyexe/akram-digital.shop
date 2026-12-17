@@ -99,7 +99,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; padding-block: 12px 18px; }
 .tab { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 16px; min-height: 38px; }
 .tab[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-/* products */
+\n/* Provider names are shown as plain typographic identifiers, not copied logo artwork. */\n.provider-tile{padding:20px 14px}.provider-wordmark{display:grid;gap:3px;place-items:center;text-align:center;max-width:100%;padding:8px 12px}.provider-wordmark strong{font-family:var(--f-display);font-size:clamp(25px,3vw,34px);line-height:1.05;letter-spacing:-.055em;color:var(--ink)}.provider-wordmark small{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}.provider-tile .badge{z-index:1}\n/* products */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 18px; }
 .card { background: linear-gradient(180deg, var(--surface), #10182a); border: 1px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .tile { height: 132px; background: var(--surface-2); display: grid; place-items: center; color: var(--accent); position: relative; }
@@ -481,7 +481,9 @@ return categoryMatch && (!q || haystack.indexOf(q) !== -1);
 });
 document.getElementById("grid").innerHTML = list.length ? list.map(function (p) {
 var info = p[S.lang].info;
-return '<article class="card partner" data-product="' + esc(p.id) + '"><div class="tile"><span class="badge">' + esc(p.id === "redotpay-referral" ? t("badgeReferral") : t("badgePartner")) + '</span>' + icon(p.icon) + '</div>' +
+var brandName = p.id === "vpn" ? "Surfshark" : (p.id === "adblock" || p.id === "advpn" || p.id === "dns") ? "AdGuard" : "RedotPay";
+var brandType = p.id === "vpn" ? "VPN" : p.id === "adblock" ? (S.lang === "ar" ? "حاجب الإعلانات" : "Ad Blocker") : p.id === "advpn" ? "VPN" : p.id === "dns" ? "DNS" : (S.lang === "ar" ? "إحالة" : "Referral");
+return '<article class="card partner" data-product="' + esc(p.id) + '"><div class="tile provider-tile"><span class="badge">' + esc(p.id === "redotpay-referral" ? t("badgeReferral") : t("badgePartner")) + '</span><div class="provider-wordmark" aria-label="' + esc(brandName) + '"><strong>' + esc(brandName) + '</strong><small>' + esc(brandType) + '</small></div></div>' +
 '<div class="body"><h3>' + esc(p[S.lang].n) + '</h3><p>' + esc(p[S.lang].d) + '</p>' +
 '<section class="product-guide" aria-label="' + esc(t("detailTitle")) + '"><h4>' + esc(t("detailTitle")) + '</h4>' +
 '<p><strong>' + esc(t("purposeLabel")) + ':</strong> ' + esc(info.purpose) + '</p>' +
