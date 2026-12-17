@@ -29,24 +29,27 @@ SELECT ok(EXISTS (
   WHERE tgname='community_polls_moderation_guard' AND NOT tgisinternal
 ), 'poll inserts and edits are guarded');
 
-SELECT ok(position('moderation_status' in lower(qual))>0
-  AND position('approved' in lower(qual))>0
-  FROM pg_policies
+SELECT ok(EXISTS (
+  SELECT 1 FROM pg_policies
   WHERE schemaname='public' AND tablename='community_posts'
-    AND policyname='public can read community posts',
-  'public post reads require approved moderation state or ownership');
-SELECT ok(position('moderation_status' in lower(qual))>0
-  AND position('approved' in lower(qual))>0
-  FROM pg_policies
+    AND policyname='public can read community posts'
+    AND position('moderation_status' in lower(qual))>0
+    AND position('approved' in lower(qual))>0
+), 'public post reads require approved moderation state or ownership');
+SELECT ok(EXISTS (
+  SELECT 1 FROM pg_policies
   WHERE schemaname='public' AND tablename='community_replies'
-    AND policyname='public can read community replies',
-  'public reply reads require approved moderation state or ownership');
-SELECT ok(position('moderation_status' in lower(qual))>0
-  AND position('approved' in lower(qual))>0
-  FROM pg_policies
+    AND policyname='public can read community replies'
+    AND position('moderation_status' in lower(qual))>0
+    AND position('approved' in lower(qual))>0
+), 'public reply reads require approved moderation state or ownership');
+SELECT ok(EXISTS (
+  SELECT 1 FROM pg_policies
   WHERE schemaname='public' AND tablename='community_polls'
-    AND policyname='public can read community polls',
-  'public non-official poll reads require approved moderation state or ownership');
+    AND policyname='public can read community polls'
+    AND position('moderation_status' in lower(qual))>0
+    AND position('approved' in lower(qual))>0
+), 'public non-official poll reads require approved moderation state or ownership');
 
 SELECT * FROM finish();
 ROLLBACK;
