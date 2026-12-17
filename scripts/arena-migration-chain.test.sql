@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(103);
+SELECT plan(106);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1457,6 +1457,13 @@ SELECT throws_ok(
   'registration completion is locked once registration closes'
 );
 
+
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.consume_function_rate_limit(uuid,text,integer,integer)', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'public.consume_function_rate_limit(uuid,text,integer,integer)', 'EXECUTE')
+  AND has_function_privilege('service_role', 'public.consume_function_rate_limit(uuid,text,integer,integer)', 'EXECUTE'),
+  'function rate-limit RPC remains service-role only'
+);
 
 -- Expired account-management rate-limit counters are removed opportunistically.
 -- A 24-hour cutoff is comfortably longer than the only live RPC window (10 minutes).
