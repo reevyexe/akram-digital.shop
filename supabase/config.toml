@@ -1,0 +1,7 @@
+project_id = "pwghpvhuyxjfwvudvbwp"
+
+[functions.owner-console]
+verify_jwt = true
+
+[functions.submit-enquiry]
+verify_jwt = false
