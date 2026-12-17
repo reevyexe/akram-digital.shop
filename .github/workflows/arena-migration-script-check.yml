@@ -147,6 +147,8 @@ jobs:
               "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
               "arena-migration-ci-baseline.sql",
+              "20261217040000_expire_function_rate_limit_counters.sql",
+              "Replay all twenty migrations on the synthetic baseline",
               "Execute all 106 pgTAP assertions",
               "all 106 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
