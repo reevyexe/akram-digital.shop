@@ -1,5 +1,5 @@
--- Reevyexe owner portal schema proposal. Not applied to production.
--- Apply only through a separately reviewed Supabase migration.
+-- Reference copy of the owner portal schema; production migration is tracked under supabase/migrations/20261217001419_owner_portal_foundation.sql.
+-- Keep this file synchronized with the migration for disposable CI security smoke tests.
 -- Owner writes are server-side and require the existing tournament_admins.role='owner'.
 create table if not exists public.owner_partners (
  id uuid primary key default gen_random_uuid(), slug text not null unique check (slug ~ '^[a-z0-9][a-z0-9-]{1,59}$'),

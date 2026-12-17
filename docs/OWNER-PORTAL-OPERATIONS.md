@@ -18,12 +18,12 @@ The owner portal manages published offers/products, partner records, campaign ba
 - The portal does not report commissions or revenue unless confirmed provider data is added. GA4 reporting API access is not configured by this change.
 
 ## Safe rollout sequence
-1. Review supabase/proposals/owner-portal-schema.sql. It is a proposal, not an applied migration.
-2. Generate a migration using the Supabase CLI in a controlled development environment; test SQL, RLS, grants, seed data, and rate-limit function against a disposable database.
-3. The PR CI runs the schema proposal against a disposable PostgreSQL 17 service and verifies public read filters, anonymous denial for the private enquiry inbox, service-role enquiry writes, private partner notes, owner-only functions and the rate-limit function. Also run Supabase security/performance advisors and test authenticated non-owner denial, owner CRUD, and audit writes in a disposable Supabase project.
-4. Deploy owner-console and submit-enquiry with the settings in supabase/config.toml. Do not deploy the frontend before the schema and functions are ready.
-5. Verify the existing owner account can sign in, access /owner/, manage draft/published content, and receive test enquiries.
-6. Only then merge/deploy the frontend. Do not apply the proposal directly to production without separate migration review.
+1. The additive owner portal migration is applied to production as version 20261217001419 and tracked at supabase/migrations/20261217001419_owner_portal_foundation.sql.
+2. The owner-console and submit-enquiry Edge Functions are deployed. owner-console requires JWT verification; submit-enquiry performs its own origin, validation, honeypot, and rate-limit checks.
+3. CI applies the schema to a disposable PostgreSQL 17 service and verifies public read filters, anonymous denial for the private enquiry inbox, service-role enquiry writes, private partner notes, owner-only functions and the rate-limit function.
+4. The production owner role is present. Sign in with the existing owner account at /tournament/login.html, then open /owner/ and test draft/published content, settings, and a test enquiry.
+5. The storefront frontend remains on PR #131 until its final checks pass and the PR is merged.
+6. Never put the service-role key in browser code or commit secrets to the repository.
 
 ## Backups and recovery
 The owner portal links to Supabase backup controls but does not create backups or change retention settings. Confirm backup/PITR entitlement and retention in Supabase. Before major schema or content changes, export a database backup and test restoration into a separate project/branch. Record the restore point and verify public pages and owner access after restoration.
