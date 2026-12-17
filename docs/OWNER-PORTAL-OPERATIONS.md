@@ -20,7 +20,7 @@ The owner portal manages published offers/products, partner records, campaign ba
 ## Safe rollout sequence
 1. The additive owner portal migration is applied to production as version 20261217001419 and tracked at supabase/migrations/20261217001419_owner_portal_foundation.sql.
 2. The owner-console and submit-enquiry Edge Functions are deployed. owner-console requires JWT verification; submit-enquiry performs its own origin, validation, honeypot, and rate-limit checks.
-3. CI applies the schema to a disposable PostgreSQL 17 service and verifies public read filters, anonymous denial for the private enquiry inbox, service-role enquiry writes, private partner notes, owner-only functions and the rate-limit function.
+3. CI applies the schema to a disposable PostgreSQL 17 service and verifies public read filters, anonymous denial for the private enquiry inbox, service-role enquiry writes, private partner notes, owner-only functions and the service-role-only rate-limit function. The rate-limit RPC removes expired counters older than 24 hours during normal use; it does not purge enquiry or customer records.
 4. The production owner role is present. Sign in with the existing owner account at /tournament/login.html, then open /owner/ and test draft/published content, settings, and a test enquiry.
 5. The storefront frontend remains on PR #131 until its final checks pass and the PR is merged.
 6. Never put the service-role key in browser code or commit secrets to the repository.

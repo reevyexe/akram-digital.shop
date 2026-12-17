@@ -32,7 +32,7 @@ Pull-request Pages validation packages the candidate site but does not deploy it
 | `build` | Packages the GitHub Pages artifact for PR validation. The production Pages workflow separately builds and deploys main. |
 | `syntax` | Runs Node syntax checks over JavaScript files and inline HTML scripts. |
 | `Arena Edge Function Checks` | Deno type-checks the five Arena Edge Functions, runs shared session tests, and checks selected security guards. |
-| `Club Reservation Trigger PostgreSQL Integration` | Runs PostgreSQL 17 integration tests, migration replay and the 98-assertion Arena pgTAP suite against a synthetic CI baseline. |
+| `Club Reservation Trigger PostgreSQL Integration` | Runs PostgreSQL 17 integration tests, migration replay and the 106-assertion Arena pgTAP suite against a synthetic CI baseline. |
 | `Arena Migration SQL Static Check` | Checks migration-chain and pgTAP contracts. |
 | `Arena 48-hour quota scheduling integration` | Tests the 48-hour scheduling migration and related SQL behavior. |
 
@@ -41,6 +41,8 @@ The public browser smoke suite currently checks the shop, Arena landing page, ru
 ### Database test boundary
 
 The PostgreSQL integration baseline is synthetic and intentionally data-free. It validates migration behavior and database contracts in CI, but it is not a byte-for-byte replay of the private production schema. Do not treat a synthetic-baseline pass as proof that every production data state has been exercised.
+
+The service-role-only function rate-limit RPC now removes bookkeeping counters older than 24 hours when called. Its live account-management caller uses a 600-second window. This cleanup does not define retention for enquiries, match evidence, moderation records, audit logs, archived players or tournament history.
 
 Never point a destructive test, database reset, migration replay, or test fixture at production. Use isolated test projects/accounts and synthetic records. Apply production migrations only through an explicitly reviewed and authorized release procedure.
 

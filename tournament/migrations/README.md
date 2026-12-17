@@ -1,6 +1,6 @@
 # Arena migration history and replay safety
 
-Last reconciled: 2026-12-14.
+Last reconciled production ledger: 2026-12-14. Test-chain notes updated: 2026-12-17.
 
 ## Production ledger reconciliation
 
@@ -16,7 +16,7 @@ The original `20261210010000_create_player_cards_catalog.sql` file was not recor
 
 ## Safe testing
 
-The local migration runner uses an explicit, ordered 24-migration allowlist for the current reviewed chain. The 98-assertion pgTAP suite exercises that chain against a synthetic baseline, including a full 16-player group-to-final progression with a withdrawal. It is not proof that every historical migration has been replayed from an empty Supabase stack. Capacity, quota scheduling, Instagram registration, and player-card retirement also have dedicated PostgreSQL integration tests.
+The local migration runner uses an explicit, ordered 25-migration allowlist for the current reviewed chain. The 106-assertion pgTAP suite exercises that chain against a synthetic baseline, including a full 16-player group-to-final progression with a withdrawal. It is not proof that every historical migration has been replayed from an empty Supabase stack. Capacity, quota scheduling, Instagram registration, and player-card retirement also have dedicated PostgreSQL integration tests.
 
 Do not run every file in this directory against production with `supabase db push`. The live database already has its 77 applied migrations. Use the reviewed migration runner and the exact allowlist.
 
@@ -25,3 +25,7 @@ Do not run every file in this directory against production with `supabase db pus
 When a migration is applied through the Supabase project tooling, record the exact version and migration name returned by the live ledger. The committed SQL filename must use that exact version/name pair. The static workflow checks that the local and CI allowlists stay synchronized.
 
 The tactical-profile visibility migration adds `is_public` with a default of `true`, preserving existing profile visibility. SELECT access is limited to public profiles or the authenticated profile owner; the existing restrictive active-session policy remains in force.
+
+## Expired function rate-limit counters
+
+The reviewed 2026-12-17 migration removes function rate-limit rows older than 24 hours whenever the account-management rate-limit RPC is called. The only live caller uses a 600-second window. This is bounded bookkeeping cleanup; it does not remove player, match, moderation, enquiry, audit, or evidence records. The migration-chain test verifies that stale counters are removed while active counters continue to increment and enforce their existing limit.

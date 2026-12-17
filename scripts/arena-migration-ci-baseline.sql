@@ -821,3 +821,49 @@ GRANT SELECT ON public.match_result_audit TO service_role;
 GRANT SELECT ON public.arena_notifications TO authenticated, service_role;
 GRANT SELECT ON public.admin_inbox TO authenticated, service_role;
 GRANT USAGE ON SCHEMA public, auth, storage, private TO anon, authenticated, service_role, supabase_auth_admin;
+
+
+-- Synthetic contract for the service-role-only function rate-limit counter cleanup.
+CREATE TABLE public.function_rate_limits (
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  action text NOT NULL,
+  window_started_at timestamptz NOT NULL DEFAULT now(),
+  request_count integer NOT NULL DEFAULT 0 CHECK (request_count >= 0),
+  PRIMARY KEY (user_id, action)
+);
+ALTER TABLE public.function_rate_limits ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "deny client access to function rate limits"
+  ON public.function_rate_limits
+  FOR ALL TO anon, authenticated
+  USING (false) WITH CHECK (false);
+GRANT ALL ON public.function_rate_limits TO service_role;
+
+CREATE OR REPLACE FUNCTION public.consume_function_rate_limit(
+  p_user_id uuid,
+  p_action text,
+  p_max_requests integer,
+  p_window_seconds integer
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SET search_path TO 'public'
+AS $rate_limit_stub$
+DECLARE
+  resulting_count integer;
+BEGIN
+  INSERT INTO public.function_rate_limits (user_id, action, window_started_at, request_count)
+  VALUES (p_user_id, p_action, now(), 1)
+  ON CONFLICT (user_id, action) DO UPDATE
+  SET window_started_at = CASE
+        WHEN now() - function_rate_limits.window_started_at >= make_interval(secs => p_window_seconds)
+        THEN now() ELSE function_rate_limits.window_started_at END,
+      request_count = CASE
+        WHEN now() - function_rate_limits.window_started_at >= make_interval(secs => p_window_seconds)
+        THEN 1 ELSE function_rate_limits.request_count + 1 END
+  RETURNING request_count INTO resulting_count;
+
+  RETURN resulting_count <= p_max_requests;
+END;
+$rate_limit_stub$;
+REVOKE ALL ON FUNCTION public.consume_function_rate_limit(uuid,text,integer,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.consume_function_rate_limit(uuid,text,integer,integer) TO service_role;

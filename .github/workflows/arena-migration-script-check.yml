@@ -61,8 +61,8 @@ jobs:
           assertions = len(re.findall(r"(?im)^\s*SELECT\s+(?:ok|is|throws_ok)\(", test_sql))
           if plan is None or int(plan.group(1)) != assertions:
               raise SystemExit(f"pgTAP plan mismatch: plan={plan.group(1) if plan else 'missing'}, assertions={assertions}")
-          if assertions != 98:
-              raise SystemExit(f"Expected 98 Arena assertions, found {assertions}")
+          if assertions != 106:
+              raise SystemExit(f"Expected 106 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
 
@@ -91,6 +91,7 @@ jobs:
               "20261214222438_move_registration_completion_implementation_private_final.sql",
               "20261214222518_repair_private_registration_completion_email_flag.sql",
               "20261214223956_add_own_arena_registration_details_rpc_and_block_banned_completion.sql",
+              "20261217040000_expire_function_rate_limit_counters.sql",
           ]
           migration_dir = Path("tournament/migrations")
           missing_migrations = [name for name in expected_migrations if not (migration_dir / name).is_file()]
@@ -113,6 +114,19 @@ jobs:
               raise SystemExit("48-hour quota scheduling contract is incomplete: " + ", ".join(missing_schedule_contract))
 
 
+
+          rate_limit_migration_path = Path("tournament/migrations/20261217040000_expire_function_rate_limit_counters.sql")
+          rate_limit_migration = without_sql_comments(rate_limit_migration_path.read_text(encoding="utf-8")).lower()
+          required_rate_limit_markers = (
+              "create or replace function public.consume_function_rate_limit",
+              "delete from public.function_rate_limits",
+              "interval '24 hours'",
+              "return resulting_count <= p_max_requests",
+          )
+          missing_rate_limit_markers = [marker for marker in required_rate_limit_markers if marker not in rate_limit_migration]
+          if missing_rate_limit_markers:
+              raise SystemExit("Function rate-limit cleanup migration is missing: " + ", ".join(missing_rate_limit_markers))
+
           integration_workflow = Path(".github/workflows/club-reservation-trigger-integration.yml").read_text(encoding="utf-8")
           if integration_workflow.count("image: postgres:17.12") != 3:
               raise SystemExit("Both PostgreSQL integration services must pin production-compatible PostgreSQL 17.12")
@@ -133,8 +147,10 @@ jobs:
               "polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname='authenticated')]::oid[]",
               "arena-full-chain-pgtap:",
               "arena-migration-ci-baseline.sql",
-              "Execute all 98 pgTAP assertions",
-              "all 98 Arena pgTAP assertions executed and passed",
+              "20261217040000_expire_function_rate_limit_counters.sql",
+              "Replay all twenty migrations on the synthetic baseline",
+              "Execute all 106 pgTAP assertions",
+              "all 106 Arena pgTAP assertions executed and passed",
               "wait_event='advisory'",
           )
           missing_integration_contract = [marker for marker in required_integration_contract if marker not in integration_workflow]
@@ -227,6 +243,8 @@ jobs:
               "perform private.advance_arena_bracket(tournament.id)",
               "no_show_resolution=coalesce(no_show,'admin_decision')",
               "CREATE OR REPLACE FUNCTION private.process_arena_schedule",
+              "CREATE TABLE public.function_rate_limits",
+              "CREATE OR REPLACE FUNCTION public.consume_function_rate_limit",
           )
           missing_baseline = [marker for marker in required_baseline if marker not in baseline_sql]
           if missing_baseline:
