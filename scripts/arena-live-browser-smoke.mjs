@@ -4,6 +4,7 @@ const base = process.env.ARENA_BASE_URL || "https://reevyexe.store";
 const isolatedPreview = ["127.0.0.1", "localhost"].includes(new URL(base).hostname);
 const routes = [
   "/",
+  "/legal.html",
   "/tournament/",
   "/tournament/rules.html",
   "/tournament/login.html",
@@ -50,6 +51,42 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (route === "/legal.html") {
+          let currentLanguage = await page.locator("html").getAttribute("lang");
+          if (currentLanguage !== "ar") await page.locator("#lang").click();
+          const arabicDirection = await page.locator("html").getAttribute("dir");
+          const arabicText = await page.locator("#privacy [data-l='ar']").innerText();
+          if (await page.locator("html").getAttribute("lang") !== "ar" || arabicDirection !== "rtl" || !arabicText.includes("رابط Instagram المطلوب")) {
+            throw new Error("Arabic legal/privacy content or RTL direction is incorrect.");
+          }
+          await page.locator("#lang").click();
+          if (await page.locator("html").getAttribute("lang") !== "en" || await page.locator("html").getAttribute("dir") !== "ltr") {
+            throw new Error("English legal content did not switch to LTR correctly.");
+          }
+          console.log(`PASS ${profile.name} legal page switches between Arabic RTL and English LTR.`);
+        }
+        if (route === "/") {
+          await page.locator("article.card.partner").first().waitFor({ state: "visible", timeout: 15000 });
+          const cardCount = await page.locator("article.card.partner").count();
+          const disclosureCount = await page.locator("article.card.partner .partner-disclosure").count();
+          if (!cardCount || disclosureCount !== cardCount) {
+            throw new Error(`Expected one individual disclosure per partner card; found ${disclosureCount} for ${cardCount} cards.`);
+          }
+          const englishDisclosure = await page.locator("article.card.partner").first().locator(".partner-disclosure").innerText();
+          if (!/Affiliate link/i.test(englishDisclosure)) throw new Error("The English affiliate disclosure is not visible beside the offer.");
+          await page.locator("#lang-btn").click();
+          const arabicDisclosure = await page.locator("article.card.partner").first().locator(".partner-disclosure").innerText();
+          if (!/رابط تسويق بالعمولة/.test(arabicDisclosure)) throw new Error("The Arabic affiliate disclosure is not visible beside the offer.");
+          console.log(`PASS ${profile.name} every partner offer has a visible bilingual disclosure.`);
+        }
+        if (route === "/tournament/rules.html") {
+          const ageRule = await page.locator("#eligibility").innerText();
+          const appealRule = await page.locator("#appeals").innerText();
+          if (!ageRule.includes("19 years old") || !appealRule.includes("48 hours")) {
+            throw new Error("Arena age eligibility or appeal procedure is missing from the rulebook.");
+          }
+          console.log(`PASS ${profile.name} Arena age and appeal rules are present.`);
+        }
         if (new URL(url).pathname.endsWith("/tournament/register.html")) {
           const eligibilityText = await page.locator("label.rules-acceptance").innerText();
           if (!/minimum age requirement/i.test(eligibilityText)) {
