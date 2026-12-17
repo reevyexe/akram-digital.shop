@@ -89,6 +89,13 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .brand-word.apple { color:#F1F3F7; }
 .brand-word.google { color:#A9C7FF; }
 .brand-disclaimer { margin:14px 0 0; color:var(--muted); font-size:11px; }
+.provider-wordmark,.product-wordmark{display:inline-flex;align-items:center;justify-content:center;font-family:var(--f-display),system-ui,sans-serif;font-weight:700;letter-spacing:-.045em;line-height:1.05;text-align:center;color:var(--ink);text-wrap:balance}
+.provider-wordmark{font-size:clamp(19px,2.6vw,27px);min-height:48px;padding:4px 12px}
+.product-wordmark{font-size:clamp(24px,4vw,34px);max-width:90%;min-height:54px;padding:8px 14px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(8,13,26,.24)}
+.product-wordmark-adblock,.product-wordmark-advpn,.product-wordmark-dns{letter-spacing:-.055em}
+.product-wordmark-redotpay-referral{letter-spacing:-.035em}
+.provider-wordmark+ .brand-logo-copy{min-width:0}
+
 @media(max-width:760px){.brand-logos{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-width:420px){.brand-logos{grid-template-columns:repeat(2,minmax(0,1fr));}.brand-showcase{padding:15px;}}
 .catalog-tools { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr); align-items: end; gap: 14px; margin-top: 18px; }
@@ -225,10 +232,10 @@ textarea { min-height: 64px; resize: vertical; }
 </section>
 <div id="owner-campaigns" aria-live="polite"></div>
 <section class="brand-showcase" id="partner-identities" aria-labelledby="brands-title"><div class="brand-heading"><div><p class="eyebrow" id="brands-eyebrow">Current partner and referral offers</p><h2 id="brands-title">Digital services available now</h2></div><span class="brand-status" id="brands-status">Live offers</span></div><div class="brand-logos" aria-label="Provider identities">
-<div class="brand-logo-card" data-brand="surfshark" aria-label="Surfshark affiliate offer"><svg class="provider-mark surfshark-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 42 14v20L24 44 6 34V14L24 4Z" fill="currentColor" opacity=".14"/><path d="M14 18c4-5 16-5 20 0M12 25c6-7 18-7 24 0M15 32c5-5 13-5 18 0" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg><span class="brand-logo-copy"><strong>Surfshark</strong><small>Affiliate offer</small></span></div>
-<div class="brand-logo-card" data-brand="adguard" aria-label="AdGuard affiliate offers"><svg class="provider-mark adguard-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 41 10v12c0 11-7 18-17 22C14 40 7 33 7 22V10L24 4Z" fill="currentColor" opacity=".18"/><path d="m15 24 6 6 13-14" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand-logo-copy"><strong>AdGuard</strong><small>Affiliate offers</small></span></div>
-<div class="brand-logo-card" data-brand="redotpay" aria-label="RedotPay referral link"><svg class="provider-mark redotpay-mark" viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="8" width="38" height="32" rx="10" fill="currentColor" opacity=".16"/><path d="M16 34V14h9a7 7 0 0 1 0 14h-9m9-1 9 7" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand-logo-copy"><strong>RedotPay</strong><small>Referral link</small></span></div>
-</div><p class="brand-disclaimer" id="brands-disclaimer">Browse current partner and referral offers. Each provider sets its own availability and terms.</p></section>
+<div class="brand-logo-card" data-brand="surfshark" aria-label="Surfshark affiliate offer"><span class="provider-wordmark surfshark-wordmark" aria-hidden="true">Surfshark</span><span class="brand-logo-copy"><strong>Surfshark</strong><small>Affiliate offer</small></span></div>
+<div class="brand-logo-card" data-brand="adguard" aria-label="AdGuard affiliate offers"><span class="provider-wordmark adguard-wordmark" aria-hidden="true">AdGuard</span><span class="brand-logo-copy"><strong>AdGuard</strong><small>Affiliate offers</small></span></div>
+<div class="brand-logo-card" data-brand="redotpay" aria-label="RedotPay referral link"><span class="provider-wordmark redotpay-wordmark" aria-hidden="true">RedotPay</span><span class="brand-logo-copy"><strong>RedotPay</strong><small>Referral link</small></span></div>
+</div><p class="brand-disclaimer" id="brands-disclaimer">Brand names are shown only to identify the third-party services. Reevyexe is independent; offers, availability and terms are set by each provider.</p></section>
 <div class="catalog-tools"><label class="searchbox" for="catalog-search"><span id="search-label">Search products</span><input id="catalog-search" type="search" autocomplete="off" placeholder="Search privacy, security and payment services…"></label><p class="catalog-note" id="catalog-note">Browse current partner offers. Availability and terms are set by each provider.</p></div>
 <div class="tabs" id="tabs" role="group"></div>
 <div class="grid" id="grid"></div>
@@ -481,7 +488,7 @@ return categoryMatch && (!q || haystack.indexOf(q) !== -1);
 });
 document.getElementById("grid").innerHTML = list.length ? list.map(function (p) {
 var info = p[S.lang].info;
-return '<article class="card partner" data-product="' + esc(p.id) + '"><div class="tile"><span class="badge">' + esc(p.id === "redotpay-referral" ? t("badgeReferral") : t("badgePartner")) + '</span>' + icon(p.icon) + '</div>' +
+return '<article class="card partner" data-product="' + esc(p.id) + '"><div class="tile"><span class="badge">' + esc(p.id === "redotpay-referral" ? t("badgeReferral") : t("badgePartner")) + '</span>' + '<span class="product-wordmark product-wordmark-' + esc(p.id) + '" aria-label="' + esc(p[S.lang].n) + '">' + esc(p.id === "vpn" ? "Surfshark" : p.id === "redotpay-referral" ? "RedotPay" : "AdGuard") + '</span>' + '</div>' +
 '<div class="body"><h3>' + esc(p[S.lang].n) + '</h3><p>' + esc(p[S.lang].d) + '</p>' +
 '<section class="product-guide" aria-label="' + esc(t("detailTitle")) + '"><h4>' + esc(t("detailTitle")) + '</h4>' +
 '<p><strong>' + esc(t("purposeLabel")) + ':</strong> ' + esc(info.purpose) + '</p>' +
