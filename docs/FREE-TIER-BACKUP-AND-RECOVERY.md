@@ -78,17 +78,17 @@ Check that the linked project is `pwghpvhuyxjfwvudvbwp` before proceeding. Do no
 Run the three read-only exports:
 
 ```powershell
-supabase db dump --linked -f (Join-Path $backupDir "roles.sql") --role-only
+supabase db dump --remote -f (Join-Path $backupDir "roles.sql") --role-only
 if ($LASTEXITCODE -ne 0) { throw "Roles export failed" }
 
-supabase db dump --linked -f (Join-Path $backupDir "schema.sql")
+supabase db dump --remote -f (Join-Path $backupDir "schema.sql")
 if ($LASTEXITCODE -ne 0) { throw "Schema export failed" }
 
-supabase db dump --linked -f (Join-Path $backupDir "data.sql") --use-copy --data-only
+supabase db dump --remote -f (Join-Path $backupDir "data.sql") --use-copy --data-only
 if ($LASTEXITCODE -ne 0) { throw "Data export failed" }
 ```
 
-The `--linked` flag uses the project linked by the CLI. The CLI documentation confirms that `db dump` excludes managed schemas such as `auth` and `storage`; the default dump omits data and custom roles, which is why the separate role-only and data-only exports are required. These files are not a complete Supabase project backup.
+The `--remote` flag targets the project linked by the CLI. Use this current flag rather than the deprecated `--linked` alias. The CLI documentation confirms that `db dump` excludes managed schemas such as `auth` and `storage`; the default dump omits data and custom roles, which is why the separate role-only and data-only exports are required. These files are not a complete Supabase project backup.
 
 Check that all three files exist and are non-empty:
 
