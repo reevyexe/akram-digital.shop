@@ -12,7 +12,8 @@ Deno.serve(async(req:Request)=>{
   if(clean(body.website,200))return jsonResponse({success:true},200,origin);
   const name=clean(body.name,100),email=clean(body.email,254),subject=clean(body.subject,160),message=clean(body.message,5000),source=clean(body.source_path,200)||"/";
   if(name.length<2||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||subject.length<2||message.length<5)return fail("Please complete all fields with a valid email address.",400,origin);
-  const ip=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||req.headers.get("x-real-ip")||"unknown";
+  // Trust only Cloudflare's edge-provided address. Forwarded headers can be supplied by direct callers.
+  const ip=req.headers.get("cf-connecting-ip")||"unknown";
   const admin=createAdminClient(),ipHash=await hash(ip),{data:allowedToSend,error:limitError}=await admin.rpc("consume_owner_enquiry_rate_limit",{p_ip_hash:ipHash});
   if(limitError)throw limitError;if(allowedToSend!==true)return fail("Too many enquiries from this connection. Please try again later.",429,origin);
   const {error}=await admin.from("owner_enquiries").insert({name,email,subject,message,source_path:source});if(error)throw error;
