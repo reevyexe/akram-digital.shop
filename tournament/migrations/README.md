@@ -16,7 +16,7 @@ The original `20261210010000_create_player_cards_catalog.sql` file was not recor
 
 ## Safe testing
 
-The local migration runner uses an explicit, ordered 25-migration allowlist for the current reviewed chain. The 103-assertion pgTAP suite exercises that chain against a synthetic baseline, including a full 16-player group-to-final progression with a withdrawal. It is not proof that every historical migration has been replayed from an empty Supabase stack. Capacity, quota scheduling, Instagram registration, and player-card retirement also have dedicated PostgreSQL integration tests.
+The local migration runner uses an explicit, ordered 25-migration allowlist for the current reviewed chain. The 106-assertion pgTAP suite exercises that chain against a synthetic baseline, including a full 16-player group-to-final progression with a withdrawal. It is not proof that every historical migration has been replayed from an empty Supabase stack. Capacity, quota scheduling, Instagram registration, and player-card retirement also have dedicated PostgreSQL integration tests.
 
 Do not run every file in this directory against production with `supabase db push`. The live database already has its 77 applied migrations. Use the reviewed migration runner and the exact allowlist.
 
