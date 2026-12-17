@@ -2,3 +2,10 @@
 .nav button{border:0;cursor:pointer;font:inherit}.nav .lang-toggle{min-height:40px}
 
 .table-wrap{overflow-x:auto;border:1px solid #293c58;border-radius:16px;margin:20px 0 70px}.compare-table{width:100%;min-width:720px;border-collapse:collapse;background:#0c1423}.compare-table th,.compare-table td{padding:14px;text-align:start;vertical-align:top;border-bottom:1px solid #293c58}.compare-table thead{background:#14223a;color:#bcd2f4}.compare-table small{display:block;color:#9eacc4;margin-top:5px;max-width:240px}.compare-table a{color:#8db8ff;font-weight:700}
+
+.partner-card{position:relative;min-height:245px;display:flex;flex-direction:column;align-items:flex-start}
+.partner-logo{width:100%;height:78px;display:flex;align-items:center;justify-content:flex-start;margin:0 0 12px;position:relative}
+.partner-logo img{display:block;max-width:190px;max-height:58px;width:auto;height:auto;object-fit:contain;filter:brightness(0) invert(1)}
+.partner-logo span{display:none;font:700 28px Space Grotesk,system-ui;letter-spacing:.04em;color:#f4f7ff}
+.partner-logo.logo-fallback span{display:flex;align-items:center;justify-content:center;width:58px;height:58px;border-radius:15px;background:#1b3150;border:1px solid #45658c}
+.partner-card h2{margin-top:4px}
