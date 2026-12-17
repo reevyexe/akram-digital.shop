@@ -236,6 +236,18 @@ Deno.serve(async (req: Request) => {
         if(transitionError)throw transitionError;
         return corsError(transition?.message||"The moderation decision could not be completed.",transition?.status||409,origin);
       }
+      if(decision==="dismiss") {
+        const {data:report,error:reportError}=await admin.from("moderation_reports")
+          .select("content_type,content_id").eq("id",reportId).maybeSingle();
+        if(reportError)throw reportError;
+        if(report) {
+          const table=report.content_type==="post"?"community_posts":report.content_type==="reply"?"community_replies":report.content_type==="poll"?"community_polls":null;
+          if(table) {
+            const {error:approvalError}=await admin.from(table).update({moderation_status:"approved"}).eq("id",report.content_id);
+            if(approvalError)throw approvalError;
+          }
+        }
+      }
       return jsonResponse({success:true,already_applied:transition.already_applied===true},200,origin);
     }
 
