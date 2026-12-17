@@ -18,6 +18,7 @@ function payloadFor(type:string,input:unknown):Json|null{
   if(f==="featured")out[f]=v===true;
   else if(f==="sort_order"){const n=Number(v);if(!Number.isInteger(n)||n<0||n>100000)return null;out[f]=n}
   else if(f==="display_price"){if(v===""||v===null)out[f]=null;else{const n=Number(v);if(!Number.isFinite(n)||n<0||n>100000000)return null;out[f]=n}}
+  else if(f==="currency"){const currency=txt(v,3).toUpperCase()||"USD";if(!/^[A-Z]{3}$/.test(currency))return null;out[f]=currency}
   else if(["provider_url","affiliate_url","website_url","program_url","referral_url"].includes(f)){const u=https(v);if(txt(v)&&!u)return null;out[f]=u}
   else if(f==="cta_url"){const s=txt(v,2048);if(!s)out[f]=null;else if(s.startsWith("/")&&!s.startsWith("//"))out[f]=s;else{const u=https(s);if(!u)return null;out[f]=u}}
   else if(["starts_at","ends_at","published_at"].includes(f)){const s=txt(v,60);if(!s)out[f]=null;else{const d=new Date(s);if(Number.isNaN(d.getTime()))return null;out[f]=d.toISOString()}}
@@ -35,6 +36,7 @@ function payloadFor(type:string,input:unknown):Json|null{
  if(type==="campaign"&&!out.title_en)return null;
  if(type==="content"&&(!out.slug||!out.title_en||!["journal","homepage"].includes(String(out.content_type))))return null;
  if(type==="benefit"&&!out.title_en)return null;
+ if(type==="content"&&out.status==="published"&&!out.published_at)out.published_at=new Date().toISOString();
  out.updated_at=new Date().toISOString();return out;
 }
 async function audit(admin:any,actor:string,action:string,entity:string,id:unknown,details:Json={}){
