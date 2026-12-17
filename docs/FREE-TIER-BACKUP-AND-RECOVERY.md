@@ -116,7 +116,11 @@ When restoring, recreate the bucket as private and restore the object paths and 
 - Assume users may need to authenticate again and use the supported password-reset flow after recovery. Do not promise password/session continuity.
 - The Edge Function source is versioned under `supabase/functions/` in this repository. The active deployment inventory checked on 2026-12-17 contains: `arena-admin`, `arena-ai-review`, `manage-player-account`, `owner-console`, `register-player`, `submit-enquiry` and `verify-email`. Confirm this list against the live dashboard before a recovery.
 - JWT verification is enabled for the six functions other than `submit-enquiry`; that endpoint has JWT verification disabled by design and performs its own origin, validation, honeypot and rate-limit checks. Preserve this distinction during redeployment; do not flip verification settings blindly.
-- Keep an owner-only list of required secret *names* and the provider/source for each value. Re-enter values securely from their original provider dashboards during recovery. Never export secret values into this repository.
+- Keep an owner-only list of required secret *names* and the provider/source for each value. Source inspection on 2026-12-17 found these environment lookups across the deployed function source:
+  - Secret values: `RESEND_API_KEY`, `OPENAI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+  - Configuration / platform-provided values: `RESEND_FROM_EMAIL`, `ARENA_AI_MODEL`, `ARENA_ADMIN_EMAIL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
+  - This is a source-code inventory, not proof that every variable is currently configured in the project. Confirm the live Edge Function Secrets page before recovery.
+- Re-enter values securely from their original provider dashboards during recovery. Never export secret values into this repository.
 - Record Resend/email sender configuration, Cloudflare DNS records, GitHub Pages custom-domain configuration, GA4 measurement ID, Supabase region, extensions, scheduled jobs, redirect URLs and other non-secret settings.
 - Recreate and verify settings manually; database dumps do not restore project settings, deployed functions, secrets, DNS or external integrations.
 
