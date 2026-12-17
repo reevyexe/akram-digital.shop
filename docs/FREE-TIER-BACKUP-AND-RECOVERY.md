@@ -87,11 +87,17 @@ Remove-Item Env:REEVYEXE_DB_URL
 Check that all three files exist and are non-empty:
 
 ```powershell
-Get-Item (Join-Path $backupDir "roles.sql"), (Join-Path $backupDir "schema.sql"), (Join-Path $backupDir "data.sql") |
-  Select-Object Name, Length, LastWriteTime
+$files = @("roles.sql", "schema.sql", "data.sql") | ForEach-Object { Join-Path $backupDir $_ }
+Get-Item $files | Select-Object Name, Length, LastWriteTime
+if (($files | Where-Object { -not (Test-Path $_) -or (Get-Item $_).Length -eq 0 }).Count -gt 0) {
+  throw "One or more database export files are missing or empty"
+}
+Get-FileHash $files -Algorithm SHA256 | Format-Table Path, Hash
 ```
 
-A successful command is not a restore test. Keep the three files together and protect them as sensitive database exports.
+Save the displayed SHA-256 hashes in the private backup inventory, not in a public repository. Before storing the exports, confirm the destination is encrypted (for example, a BitLocker-protected external drive). Do not assume an ordinary Documents folder is encrypted. Keep the three SQL files together and protect them as sensitive database exports.
+
+A successful command is not a restore test.
 
 ## 3. Storage objects and bucket configuration
 
