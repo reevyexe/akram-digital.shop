@@ -300,7 +300,7 @@ en: {
 brand: "Reevyexe", brandsEyebrow: "Official provider identities", brandsTitle: "Services and referral offers", brandsStatus: "Offers available", brandsDisclaimer: "Surfshark and AdGuard affiliate offers; RedotPay referral link. Provider availability and terms apply.", langBtn: "العربية", contactLink: "Support", close: "Close", cartLabel: "Saved items", languageLabel: "Change language", decrease: "Decrease quantity", increase: "Increase quantity", skip: "Skip to content",
 heroH: "Your digital world, connected.", heroP: "Explore selected privacy, security and payment services through clearly identified affiliate and referral links.",
 steps: ["Explore digital categories", "Choose the right product", "Get clear delivery and support information"],
-all: "All offers", searchLabel: "Search the catalogue", searchPlaceholder: "Search gift cards, games, software…", catalogNote: "Browse active affiliate offers. Provider terms apply.", noResults: "No products match your search. Try another term.", partners: "Partner offers", badgePartner: "Partner offer", perMonth: "per month", priceAtPartner: "See offer and price", add: "Add to list", open: "View offer",
+all: "All offers", searchLabel: "Search the catalogue", searchPlaceholder: "Search gift cards, games, software…", catalogNote: "Browse active affiliate offers. Provider terms apply.", noResults: "No products match your search. Try another term.", partners: "Partner offers", badgePartner: "Affiliate offer", badgeReferral: "Referral", openReferral: "Get referral", heroPrimary: "Explore offers", heroSecondary: "Meet our partners", perMonth: "per month", priceAtPartner: "See offer and price", add: "Add to list", open: "View offer",
 disclose: "Some partner offers use affiliate or referral links and may earn Reevyexe a commission. Any commercial relationship is disclosed with the offer. Each provider controls its own pricing, availability, eligibility, support and terms.",
 discloseNone: "Partner offers open the provider's website. Prices and terms are set by each provider.",
 aboutH: "A smarter digital shop", aboutP: "Reevyexe features selected third-party digital services through clearly disclosed partner, affiliate or referral links. Each provider controls its own pricing, availability, eligibility, support and terms.",
@@ -319,7 +319,7 @@ ar: {
 brand: "Reevyexe", brandsEyebrow: "هويات مزوّدي الخدمات", brandsTitle: "خدمات وعروض إحالة", brandsStatus: "عروض متاحة", brandsDisclaimer: "عروض تسويق بالعمولة من Surfshark وAdGuard، ورابط إحالة من RedotPay. يخضع التوفر والشروط لكل مزوّد.", langBtn: "English", contactLink: "الدعم", close: "إغلاق", cartLabel: "العناصر المحفوظة", languageLabel: "تغيير اللغة", decrease: "تقليل الكمية", increase: "زيادة الكمية", skip: "تخطَّ إلى المحتوى",
 heroH: "عالمك الرقمي، أقرب إليك.", heroP: "اكتشف خدمات مختارة للخصوصية والأمان والدفع عبر روابط شراكة وإحالة موضّحة بوضوح.",
 steps: ["تصفّح الأقسام الرقمية", "اختر المنتج المناسب", "اطّلع على تفاصيل التسليم والدعم"],
-all: "كل العروض", searchLabel: "ابحث في المتجر", searchPlaceholder: "ابحث عن بطاقات الهدايا والألعاب والبرامج…", catalogNote: "تصفح عروض التسويق بالعمولة النشطة. تطبق شروط كل مزوّد.", noResults: "لا توجد منتجات مطابقة. جرّب كلمة أخرى.", partners: "عروض الشركاء", badgePartner: "عرض شريك", perMonth: "شهرياً", priceAtPartner: "عرض السعر والتفاصيل", add: "أضف إلى القائمة", open: "عرض العرض",
+all: "كل العروض", searchLabel: "ابحث في المتجر", searchPlaceholder: "ابحث عن بطاقات الهدايا والألعاب والبرامج…", catalogNote: "تصفح عروض التسويق بالعمولة النشطة. تطبق شروط كل مزوّد.", noResults: "لا توجد منتجات مطابقة. جرّب كلمة أخرى.", partners: "عروض الشركاء", badgePartner: "عرض تسويق بالعمولة", badgeReferral: "رابط إحالة", openReferral: "استخدم رابط الإحالة", heroPrimary: "استكشف العروض", heroSecondary: "تعرّف على شركائنا", perMonth: "شهرياً", priceAtPartner: "عرض السعر والتفاصيل", add: "أضف إلى القائمة", open: "عرض العرض",
 disclose: "قد تتضمن بعض عروض الشركاء روابط تسويق بالعمولة أو إحالة وقد تحصل Reevyexe على عمولة. يتم توضيح طبيعة العلاقة التجارية ضمن العرض، ويتحكم كل مزود في الأسعار والتوفر والأهلية والدعم والشروط.",
 discloseNone: "تفتح عروض الشركاء موقع المزوّد مباشرة. الأسعار والشروط يحددها كل مزوّد.",
 aboutH: "متجرك الرقمي بطريقة أسهل", aboutP: "تعرض Reevyexe خدمات رقمية مختارة عبر روابط شراكة أو تسويق بالعمولة أو إحالة مع توضيح طبيعة الرابط. يحدد كل مزود أسعاره وتوفره وأهليته ودعمه وشروطه.",
@@ -429,6 +429,8 @@ setText("search-label", t("searchLabel")); var searchInput = document.getElement
 setText("catalog-note", t("catalogNote"));
 setText("hero-h", t("heroH"));
 setText("hero-p", t("heroP"));
+var heroPrimary = document.getElementById("hero-primary"); if (heroPrimary) heroPrimary.textContent = t("heroPrimary");
+var heroSecondary = document.getElementById("hero-secondary"); if (heroSecondary) heroSecondary.textContent = t("heroSecondary");
 document.getElementById("hero-steps").innerHTML = t("steps").map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("");
 setText("disclose", (hasAffiliate() ? t("disclose") : t("discloseNone")) + " " + t("currencyNote"));
 setText("about-h", t("aboutH"));
@@ -467,8 +469,8 @@ var haystack = [p.en.n, p.en.d, p.ar.n, p.ar.d, p.category].join(" ").toLowerCas
 return categoryMatch && (!q || haystack.indexOf(q) !== -1);
 });
 document.getElementById("grid").innerHTML = list.length ? list.map(function (p) {
-return '<article class="card partner" data-product="' + esc(p.id) + '"><div class="tile"><span class="badge">' + esc(t("badgePartner")) + '</span>' + icon(p.icon) + '</div>' +
-'<div class="body"><h3>' + esc(p[S.lang].n) + '</h3><p>' + esc(p[S.lang].d) + '</p>' + '<div class="price note">' + esc(t("priceAtPartner")) + '</div><a class="btn" href="' + esc(partnerUrl(p)) + '" target="_blank" rel="sponsored noopener noreferrer">' + esc(t("open")) + '</a></div></article>';
+return '<article class="card partner" data-product="' + esc(p.id) + '"><div class="tile"><span class="badge">' + esc(p.id === "redotpay-referral" ? t("badgeReferral") : t("badgePartner")) + '</span>' + icon(p.icon) + '</div>' +
+'<div class="body"><h3>' + esc(p[S.lang].n) + '</h3><p>' + esc(p[S.lang].d) + '</p>' + '<div class="price note">' + esc(t("priceAtPartner")) + '</div><a class="btn" href="' + esc(partnerUrl(p)) + '" target="_blank" rel="sponsored noopener noreferrer">' + esc(p.id === "redotpay-referral" ? t("openReferral") : t("open")) + '</a></div></article>';
 }).join("") : '<p class="empty">' + esc(t("noResults")) + '</p>';
 }
 function renderCart() {
