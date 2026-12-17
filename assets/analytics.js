@@ -32,11 +32,13 @@
     if (destination.origin === window.location.origin) return;
 
     var host = destination.hostname.toLowerCase();
+    var productCard = link.closest("[data-product]");
+    var productId = productCard ? productCard.getAttribute("data-product") : "";
     var partner = host.indexOf("surfshark") !== -1 ? "surfshark" :
       host.indexOf("adguard") !== -1 ? "adguard" :
-      host.indexOf("redotpay") !== -1 ? "redotpay" : "";
+      (host.indexOf("redotpay") !== -1 || productId === "redotpay-referral") ? "redotpay" : "";
 
-    window.gtag("event", partner ? "affiliate_click" : "outbound_click", {
+    window.gtag("event", productId === "redotpay-referral" ? "referral_click" : (partner ? "affiliate_click" : "outbound_click"), {
       partner: partner || "other",
       link_domain: host,
       page_path: window.location.pathname
