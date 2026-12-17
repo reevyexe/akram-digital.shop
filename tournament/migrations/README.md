@@ -1,6 +1,6 @@
 # Arena migration history and replay safety
 
-Last reconciled: 2026-12-17.
+Last reconciled production ledger: 2026-12-14. Test-chain notes updated: 2026-12-17.
 
 ## Production ledger reconciliation
 
