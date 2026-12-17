@@ -1,49 +1,73 @@
-/* Reevyexe cinematic storefront release */
-:root{--accent:#4B91FF;--accent-ink:#fff}
+/* Reevyexe homepage: one restrained cinematic layer, no competing hero treatments. */
+:root{--accent:#4b91ff;--accent-ink:#fff}
 .hero{
- position:relative;isolation:isolate;overflow:hidden;min-height:clamp(520px,66vw,760px);
- display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:22px;
- margin-block:clamp(20px,4vw,52px) clamp(34px,5vw,68px);
- padding:clamp(34px,7vw,104px);border:1px solid rgba(135,184,255,.28);
- border-radius:clamp(22px,3.4vw,42px);
- background:linear-gradient(100deg,rgba(5,10,20,.97) 0%,rgba(5,10,20,.88) 42%,rgba(5,10,20,.22) 100%),url('/assets/reevyexe-cinematic.svg') center/cover no-repeat,#07111f;
- box-shadow:0 38px 100px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.08)
+ position:relative;isolation:isolate;overflow:hidden;
+ min-height:clamp(410px,48vw,570px);
+ display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+ gap:clamp(14px,1.7vw,22px);
+ margin-block:clamp(18px,3vw,34px) clamp(28px,4vw,48px);
+ padding:clamp(28px,6vw,76px);
+ border:1px solid rgba(135,184,255,.24);border-radius:30px;
+ background:linear-gradient(90deg,rgba(5,10,20,.97) 0%,rgba(5,10,20,.82) 46%,rgba(5,10,20,.2) 100%),url('/assets/reevyexe-cinematic.svg') 60% center/cover no-repeat,#07111f;
+ box-shadow:0 26px 72px rgba(0,0,0,.32);
+ animation:rx-hero-in .8s cubic-bezier(.2,.7,.2,1) both;
 }
-.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 80% 48%,rgba(65,145,255,.15),transparent 42%),linear-gradient(180deg,transparent 58%,rgba(4,9,18,.42));pointer-events:none}
-.hero::after{content:"";position:absolute;z-index:-1;inset:18px;border:1px solid rgba(166,204,255,.12);border-radius:inherit;pointer-events:none}
-.hero-eyebrow{color:#8FC2FF;font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
-.hero h1{max-width:780px;font-size:clamp(44px,7.6vw,96px);line-height:.99;letter-spacing:-.065em;text-wrap:balance;text-shadow:0 8px 44px #0008}
-.hero p{max-width:610px;color:#D4E3F8;font-size:clamp(16px,1.7vw,20px);line-height:1.85}
-.hero-ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
-.hero-ctas a{min-height:50px;padding:13px 22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:800}
-.hero-cta-primary{background:linear-gradient(110deg,#347FFF,#68AEFF);color:#fff;box-shadow:0 12px 34px #347fff44}
-.hero-cta-secondary{border:1px solid #a9cfff55;background:#ffffff0b;color:#f4f8ff;backdrop-filter:blur(12px)}
-.hero .steps{position:relative;z-index:1;gap:12px 22px;margin-top:12px;color:#d0e0f5}
-.hero .steps li::before{background:#80bbff;box-shadow:0 0 14px #6caeff}
-.brand-showcase{margin-block:0 clamp(34px,5vw,70px);padding:clamp(22px,3vw,42px);border:1px solid rgba(145,185,240,.18);border-radius:26px;background:linear-gradient(120deg,rgba(17,32,54,.96),rgba(8,16,29,.95));box-shadow:0 24px 68px #0003}
-.brand-heading h2{font-size:clamp(24px,3vw,36px);letter-spacing:-.04em}
-.brand-logos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0 16px}
-.brand-logo-card{min-height:104px;display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid rgba(160,193,238,.17);border-radius:18px;background:linear-gradient(145deg,#14243b,#0b1423);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
-.brand-logo-card:hover{transform:translateY(-4px);border-color:#6eacff88;box-shadow:0 16px 38px #0004}
-.brand-logo-mark{width:52px;height:52px;flex:none;display:grid;place-items:center;border-radius:15px;background:#ffffff0b;border:1px solid #ffffff18;font-family:Arial,sans-serif;font-size:27px;font-weight:900;letter-spacing:-.08em}
-.brand-logo-copy{display:grid;gap:5px;min-width:0}
-.brand-logo-copy strong{font-size:clamp(16px,1.7vw,21px);letter-spacing:-.04em;color:#f4f8ff}
-.brand-logo-copy small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9db6d8}
-.brand-logo-card[data-brand="surfshark"] .brand-logo-mark{color:#61d6c6}
-.brand-logo-card[data-brand="adguard"] .brand-logo-mark{color:#78b4ff}
-.brand-logo-card[data-brand="redotpay"] .brand-logo-mark{color:#ff9a9a}
-.brand-logo-card[data-brand="redotpay"]{border-color:rgba(255,125,125,.25);background:linear-gradient(145deg,#291b27,#111827)}
-.brand-disclaimer{line-height:1.8;color:#aebfd8}
-.card[data-product="redotpay-referral"]{border-color:rgba(255,137,137,.4);box-shadow:0 16px 42px rgba(120,30,50,.12)}
-.card[data-product="redotpay-referral"] .tile{background:radial-gradient(circle at 50% 40%,rgba(255,104,120,.25),transparent 60%),linear-gradient(145deg,#3a1d2b,#151827);color:#ffb0b0}
-.card[data-product="redotpay-referral"] .badge{background:#4a202c;color:#ffd9dc;border-color:#9e5363}
-.card[data-product="redotpay-referral"] .btn{background:linear-gradient(110deg,#df536a,#ff8d8d);box-shadow:0 8px 24px #e45a7040}
+.hero:before{content:"";position:absolute;z-index:-1;inset:-30%;background:radial-gradient(ellipse at 72% 48%,rgba(69,150,255,.24),transparent 33%),linear-gradient(110deg,transparent 35%,rgba(120,190,255,.07) 50%,transparent 65%);animation:rx-light-sweep 12s ease-in-out infinite;pointer-events:none}
+.hero:after{content:"";position:absolute;z-index:-1;inset:14px;border:1px solid rgba(170,207,255,.1);border-radius:22px;pointer-events:none}
+.hero-eyebrow{margin:0;color:#9bcaff;font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+.hero h1{max-width:760px;font-size:clamp(40px,6.4vw,78px);line-height:1.02;letter-spacing:-.06em;text-wrap:balance;text-shadow:0 8px 40px #0009}
+.hero p{max-width:560px;color:#d4e3f8;font-size:clamp(15px,1.45vw,18px);line-height:1.75}
+.hero-ctas{display:flex;flex-wrap:wrap;gap:10px;margin-top:5px}
+.hero-ctas a{min-height:46px;padding:11px 20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:750;transition:transform .22s ease,filter .22s ease}
+.hero-ctas a:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.hero-cta-primary{background:linear-gradient(110deg,#347fff,#69adff);color:white;box-shadow:0 10px 28px #347fff35}
+.hero-cta-secondary{border:1px solid #a9cfff55;background:#ffffff0b;color:#f4f8ff;backdrop-filter:blur(10px)}
+.hero .steps{display:flex;gap:8px 18px;margin:5px 0 0;padding:0;list-style:none;color:#c5d8f2;font-size:12px}
+.hero .steps li{animation:rx-rise .65s both}
+.hero .steps li:nth-child(2){animation-delay:.1s}.hero .steps li:nth-child(3){animation-delay:.2s}
+.hero .steps li:before{background:#80bbff;box-shadow:0 0 12px #6caeff}
+.brand-showcase{margin:0 0 32px;padding:20px 22px;border:1px solid rgba(145,185,240,.16);border-radius:22px;background:linear-gradient(120deg,rgba(17,32,54,.86),rgba(8,16,29,.9));box-shadow:0 16px 42px #0002}
+.brand-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.brand-heading h2{font-size:clamp(20px,2.5vw,28px)}
+.brand-logos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 8px}
+.brand-logo-card{min-height:76px;display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid rgba(160,193,238,.14);border-radius:15px;background:linear-gradient(145deg,#14243b,#0b1423);transition:transform .22s ease,border-color .22s ease}
+.brand-logo-card:hover{transform:translateY(-3px);border-color:#6eacff77}
+.provider-mark{width:42px;height:42px;flex:none}
+.brand-logo-copy{display:grid;gap:3px;min-width:0}
+.brand-logo-copy strong{font-size:16px;letter-spacing:-.03em;color:#f4f8ff}
+.brand-logo-copy small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#9db6d8}
+.brand-logo-card[data-brand="surfshark"] .provider-mark{color:#65d7c5}
+.brand-logo-card[data-brand="adguard"] .provider-mark{color:#7bb7ff}
+.brand-logo-card[data-brand="redotpay"] .provider-mark{color:#ff9a9a}
+.brand-logo-card[data-brand="redotpay"]{border-color:#ff9a9a33;background:linear-gradient(145deg,#291b27,#111827)}
+.brand-disclaimer{margin:8px 0 0;color:#aebfd8;font-size:11px;line-height:1.7}
+.top .wrap{flex-wrap:nowrap;min-height:68px;gap:10px}
+.top .wrap>.brand{flex:1 1 auto;min-width:130px}
+.top .wrap>.btn-ghost{flex:0 0 auto;white-space:nowrap;padding:8px 12px;font-size:13px}
+#shop-link{display:none}
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:16px}
+.card{animation:rx-rise .55s both}
+.card:nth-child(2){animation-delay:.05s}.card:nth-child(3){animation-delay:.1s}.card:nth-child(4){animation-delay:.15s}.card:nth-child(5){animation-delay:.2s}
+.bot-launch,.order-launch{padding:10px 14px;font-size:12px;box-shadow:0 8px 22px #0005}
+@keyframes rx-hero-in{from{opacity:0;transform:translateY(14px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes rx-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes rx-light-sweep{0%,100%{transform:translateX(-8%) rotate(0deg);opacity:.55}50%{transform:translateX(8%) rotate(4deg);opacity:1}}
 @media(max-width:760px){
- .hero{min-height:560px;padding:34px 24px;background-position:58% center;border-radius:24px}
- .hero h1{font-size:clamp(42px,11vw,66px);max-width:12ch}
- .hero p{max-width:34ch;font-size:15px}
- .brand-logos{grid-template-columns:1fr;gap:10px}
- .brand-logo-card{min-height:82px}
- .hero-ctas{width:100%}.hero-ctas a{flex:1 1 100%}
+ .top .wrap{min-height:62px;gap:6px;padding-block:7px;overflow-x:auto;scrollbar-width:none}
+ .top .wrap::-webkit-scrollbar{display:none}
+ .top .wrap>.brand{flex:1 0 auto;font-size:16px;min-width:118px}
+ .top .wrap>.btn-ghost{padding:7px 9px;font-size:11px;min-height:36px}
+ .hero{min-height:430px;margin-block:14px 26px;padding:30px 22px;border-radius:23px;background-position:58% center}
+ .hero h1{font-size:clamp(38px,10vw,58px);max-width:12ch}
+ .hero p{max-width:34ch;font-size:14px}
+ .hero .steps{display:grid;gap:5px}
+ .brand-showcase{padding:16px;border-radius:18px;margin-bottom:26px}
+ .brand-heading{align-items:flex-start;flex-direction:column}
+ .brand-logos{grid-template-columns:1fr;gap:8px}
+ .brand-logo-card{min-height:66px;padding:9px 12px}
+ .provider-mark{width:36px;height:36px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .body{padding:13px}.body h3{font-size:15px}.body p{font-size:12px}.tile{height:118px}
 }
-@media(prefers-reduced-motion:reduce){.brand-logo-card{transition:none}}
+@media(max-width:390px){.grid{grid-template-columns:1fr}.hero{min-height:410px}.top .wrap>.brand{min-width:108px}}
+@media(prefers-reduced-motion:reduce){.hero,.hero .steps li,.card{animation:none!important}.hero:before{animation:none!important}.hero-ctas a,.brand-logo-card{transition:none!important}}
