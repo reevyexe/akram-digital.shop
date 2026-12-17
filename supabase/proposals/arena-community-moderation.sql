@@ -14,6 +14,17 @@ ALTER TABLE public.community_posts ADD CONSTRAINT community_posts_moderation_sta
 ALTER TABLE public.community_replies ADD CONSTRAINT community_replies_moderation_status_check CHECK (moderation_status IN ('pending','approved','removed'));
 ALTER TABLE public.community_polls ADD CONSTRAINT community_polls_moderation_status_check CHECK (moderation_status IN ('pending','approved','removed'));
 
+-- Preserve visibility for legacy content unless an unresolved moderation report exists.
+UPDATE public.community_posts p SET moderation_status = CASE
+  WHEN EXISTS (SELECT 1 FROM public.moderation_reports r WHERE r.content_type='post' AND r.content_id=p.id AND r.ai_status='pending')
+  THEN 'pending' ELSE 'approved' END;
+UPDATE public.community_replies p SET moderation_status = CASE
+  WHEN EXISTS (SELECT 1 FROM public.moderation_reports r WHERE r.content_type='reply' AND r.content_id=p.id AND r.ai_status='pending')
+  THEN 'pending' ELSE 'approved' END;
+UPDATE public.community_polls p SET moderation_status = CASE
+  WHEN EXISTS (SELECT 1 FROM public.moderation_reports r WHERE r.content_type='poll' AND r.content_id=p.id AND r.ai_status='pending')
+  THEN 'pending' ELSE 'approved' END;
+
 CREATE INDEX IF NOT EXISTS community_posts_moderation_feed_idx ON public.community_posts (moderation_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS community_replies_moderation_feed_idx ON public.community_replies (moderation_status, created_at);
 CREATE INDEX IF NOT EXISTS community_polls_moderation_feed_idx ON public.community_polls (moderation_status, created_at DESC);
