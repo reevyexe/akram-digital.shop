@@ -50,6 +50,13 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (new URL(url).pathname.endsWith("/tournament/register.html")) {
+          const eligibilityText = await page.locator("label.rules-acceptance").innerText();
+          if (!/minimum age requirement/i.test(eligibilityText)) {
+            throw new Error("Registration does not require confirmation of the minimum age rule.");
+          }
+          console.log(`PASS ${profile.name} registration requires minimum-age confirmation.`);
+        }
         if (route === "/tournament/profile.html" && !isolatedPreview) {
           const playerId = await page.evaluate(async () => {
             const db = window.arenaSupabase;
