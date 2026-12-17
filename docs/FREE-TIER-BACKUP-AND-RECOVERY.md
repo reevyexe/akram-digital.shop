@@ -76,6 +76,7 @@ if ($LASTEXITCODE -ne 0) { throw "Schema export failed" }
 
 supabase db dump --db-url "$env:REEVYEXE_DB_URL" -f (Join-Path $backupDir "data.sql") --use-copy --data-only
 if ($LASTEXITCODE -ne 0) { throw "Data export failed" }
+```
 
 Remove the temporary connection string from this PowerShell session:
 
