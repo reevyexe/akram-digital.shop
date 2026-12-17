@@ -865,4 +865,5 @@ BEGIN
   RETURN resulting_count <= p_max_requests;
 END;
 $rate_limit_stub$;
+REVOKE ALL ON FUNCTION public.consume_function_rate_limit(uuid,text,integer,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.consume_function_rate_limit(uuid,text,integer,integer) TO service_role;
