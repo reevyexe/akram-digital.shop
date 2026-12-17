@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(102);
+SELECT plan(104);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -269,6 +269,21 @@ SELECT ok(
   AND private.is_arena_admin() IS FALSE,
   'anonymous callers can evaluate the owner helper but cannot become an owner'
 );
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000109',true);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000109","session_id":"00000000-0000-4000-8000-000000000209"}',true);
+SELECT ok(
+  private.is_arena_admin() IS FALSE,
+  'ordinary active player is not recognized as an Arena owner'
+);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000108',true);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000108","session_id":"00000000-0000-4000-8000-000000000208"}',true);
+SELECT ok(
+  private.is_arena_admin() IS TRUE,
+  'the designated owner account is recognized as the Arena owner'
+);
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claims','{}',true);
 
 -- The four Arena administration RPCs are callable only by the trusted Edge Function role.
 SELECT ok(
