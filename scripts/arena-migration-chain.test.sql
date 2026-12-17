@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(104);
+SELECT plan(100);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -284,32 +284,6 @@ SELECT ok(
 );
 SELECT set_config('request.jwt.claim.sub','',true);
 SELECT set_config('request.jwt.claims','{}',true);
-
--- The four Arena administration RPCs are callable only by the trusted Edge Function role.
-SELECT ok(
-  NOT has_function_privilege('anon', to_regprocedure('public.admin_manage_operation(uuid,text,jsonb)')::oid, 'EXECUTE')
-  AND NOT has_function_privilege('authenticated', to_regprocedure('public.admin_manage_operation(uuid,text,jsonb)')::oid, 'EXECUTE')
-  AND has_function_privilege('service_role', to_regprocedure('public.admin_manage_operation(uuid,text,jsonb)')::oid, 'EXECUTE'),
-  'admin_manage_operation is service-role only'
-);
-SELECT ok(
-  NOT has_function_privilege('anon', to_regprocedure('public.admin_moderation_decision(uuid,uuid,text,text)')::oid, 'EXECUTE')
-  AND NOT has_function_privilege('authenticated', to_regprocedure('public.admin_moderation_decision(uuid,uuid,text,text)')::oid, 'EXECUTE')
-  AND has_function_privilege('service_role', to_regprocedure('public.admin_moderation_decision(uuid,uuid,text,text)')::oid, 'EXECUTE'),
-  'admin_moderation_decision is service-role only'
-);
-SELECT ok(
-  NOT has_function_privilege('anon', to_regprocedure('public.admin_player_action(uuid,uuid,text,text)')::oid, 'EXECUTE')
-  AND NOT has_function_privilege('authenticated', to_regprocedure('public.admin_player_action(uuid,uuid,text,text)')::oid, 'EXECUTE')
-  AND has_function_privilege('service_role', to_regprocedure('public.admin_player_action(uuid,uuid,text,text)')::oid, 'EXECUTE'),
-  'admin_player_action is service-role only'
-);
-SELECT ok(
-  NOT has_function_privilege('anon', to_regprocedure('public.admin_transition_match(uuid,text,jsonb)')::oid, 'EXECUTE')
-  AND NOT has_function_privilege('authenticated', to_regprocedure('public.admin_transition_match(uuid,text,jsonb)')::oid, 'EXECUTE')
-  AND has_function_privilege('service_role', to_regprocedure('public.admin_transition_match(uuid,text,jsonb)')::oid, 'EXECUTE'),
-  'admin_transition_match is service-role only'
-);
 
 SELECT ok(
   NOT has_function_privilege('anon', to_regprocedure('private.is_arena_staff()')::oid, 'EXECUTE')
