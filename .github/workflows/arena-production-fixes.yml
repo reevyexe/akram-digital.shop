@@ -13,6 +13,7 @@ on:
       - "tournament/register.html"
       - "tournament/fixtures.html"
       - "supabase/proposals/arena-community-moderation*.sql"
+      - "supabase/migrations/20261217020000_arena_community_moderation.sql"
       - ".github/workflows/arena-production-fixes.yml"
 
 permissions:
@@ -131,5 +132,5 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql -h localhost -U postgres -d arena_moderation_test -v ON_ERROR_STOP=1 -f supabase/proposals/arena-community-moderation.sql
+          psql -h localhost -U postgres -d arena_moderation_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261217020000_arena_community_moderation.sql
           psql -h localhost -U postgres -d arena_moderation_test -v ON_ERROR_STOP=1 -f supabase/proposals/arena-community-moderation-smoke.sql
