@@ -44,20 +44,25 @@ async function sendFixtureEmail(admin: any, playerIds: string[], fixture: any) {
   const key = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("RESEND_FROM_EMAIL");
   if (!key || !from) return false;
-  const { data: p1 } = await admin.auth.admin.getUserById(playerIds[0]);
-  const { data: p2 } = await admin.auth.admin.getUserById(playerIds[1]);
-  const recipients = [p1?.user?.email,p2?.user?.email].filter(Boolean);
-  if (!recipients.length) return false;
-  const response = await fetch("https://api.resend.com/emails",{
-    method:"POST",
-    headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
-    body:JSON.stringify({
-      from,to:recipients,subject:"Your Reevyexe Arena fixture is ready",
-      html:`<p>Your Reevyexe Arena fixture has been published.</p><p>Open the <a href="https://reevyexe.store/tournament/fixtures.html">fixture centre</a> to see your opponent and countdown. Times use Algeria time (GMT+1).</p>`
-    })
-  });
-  if (!response.ok) throw new Error("Fixture email could not be sent.");
-  return true;
+  const recipients = await Promise.all(playerIds.slice(0, 2).map(async (id) => {
+    const { data, error } = await admin.auth.admin.getUserById(id);
+    if (error) throw error;
+    return data?.user?.email || null;
+  }));
+  const uniqueRecipients = [...new Set(recipients.filter((email): email is string => Boolean(email)))];
+  if (!uniqueRecipients.length) return false;
+  const results = await Promise.all(uniqueRecipients.map(async (to) => {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from, to: [to], subject: "Your Reevyexe Arena fixture is ready",
+        html: `<p>Your Reevyexe Arena fixture has been published.</p><p>Open the <a href="https://reevyexe.store/tournament/fixtures.html">fixture centre</a> to see your opponent and countdown. Times use Algeria time (GMT+1).</p>`
+      })
+    });
+    return response.ok;
+  }));
+  return results.length === 2 && results.every(Boolean);
 }
 
 Deno.serve(async (req: Request) => {
