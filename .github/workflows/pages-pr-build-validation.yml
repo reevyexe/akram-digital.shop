@@ -15,9 +15,20 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Prepare public site artifact without private drafts
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/pages-site"
+          rsync -a --exclude='/.git/' --exclude='/.github/' --exclude='/_drafts/' ./ "$RUNNER_TEMP/pages-site/"
+          test -f "$RUNNER_TEMP/pages-site/index.html"
+          if [ -e "$RUNNER_TEMP/pages-site/_drafts" ]; then
+            echo "::error::Draft content must never be included in the public Pages artifact."
+            exit 1
+          fi
+
       - name: Package the exact GitHub Pages artifact without deploying
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
-          path: .
+          path: ${{ runner.temp }}/pages-site
           name: github-pages
           retention-days: 1
