@@ -114,7 +114,8 @@ When restoring, recreate the bucket as private and restore the object paths and 
 - The standard CLI database dump excludes managed Auth and Storage schemas. Do not claim that it preserves all user accounts, password credentials, sessions or Auth provider configuration.
 - Record the enabled Auth providers, email confirmation behavior, redirect URLs and required site URLs without recording credentials.
 - Assume users may need to authenticate again and use the supported password-reset flow after recovery. Do not promise password/session continuity.
-- The Edge Function source is versioned under `supabase/functions/` in this repository. Record the deployed function names and verify their source is committed.
+- The Edge Function source is versioned under `supabase/functions/` in this repository. The active deployment inventory checked on 2026-12-17 contains: `arena-admin`, `arena-ai-review`, `manage-player-account`, `owner-console`, `register-player`, `submit-enquiry` and `verify-email`. Confirm this list against the live dashboard before a recovery.
+- JWT verification is enabled for the six functions other than `submit-enquiry`; that endpoint has JWT verification disabled by design and performs its own origin, validation, honeypot and rate-limit checks. Preserve this distinction during redeployment; do not flip verification settings blindly.
 - Keep an owner-only list of required secret *names* and the provider/source for each value. Re-enter values securely from their original provider dashboards during recovery. Never export secret values into this repository.
 - Record Resend/email sender configuration, Cloudflare DNS records, GitHub Pages custom-domain configuration, GA4 measurement ID, Supabase region, extensions, scheduled jobs, redirect URLs and other non-secret settings.
 - Recreate and verify settings manually; database dumps do not restore project settings, deployed functions, secrets, DNS or external integrations.
