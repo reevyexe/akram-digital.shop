@@ -10,7 +10,7 @@ const tables={
 };
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function say(m,e=false){$("notice").textContent=m;$("notice").classList.toggle("error",e)}
-async function call(action,payload={}){const {data,error}=await db.functions.invoke("owner-console",{body:{action,...payload}});if(error)throw error;if(!data?.success)throw new Error(data?.message||"Operation failed.");return data}
+async function call(action,payload={}){const {data,error}=await db.functions.invoke("owner-console",{body:{action,...payload}});if(error){let message=error.message||"Owner operation failed.";try{const response=error.context;if(response&&typeof response.json==="function"){const body=await response.json();message=body?.message||body?.error||message}}catch{}throw new Error(message)}if(!data?.success)throw new Error(data?.message||"Operation failed.");return data}
 function rows(k){return state.data[k]||[]}
 function stat(title,value,sub){return '<article class="stat"><strong>'+esc(value)+'</strong><span>'+esc(title)+'</span><p class="muted">'+esc(sub||"")+'</p></article>'}
 function recordCard(type,row){const label=type==="partner"?row.name:row.title_en||row.name_en;const sub=type==="content"?row.slug:type==="campaign"?row.placement:type==="product"?row.category:type==="benefit"?row.benefit_type:row.website_url||"";return '<article class="record"><div><h3>'+esc(label)+'</h3><p>'+esc(sub)+'</p><span class="status">'+esc(row.status||"")+'</span></div><div class="actions"><button class="button secondary" data-edit="'+type+'" data-id="'+esc(row.id)+'">Edit</button><button class="button danger" data-delete="'+type+'" data-id="'+esc(row.id)+'">Delete</button></div></article>'}
