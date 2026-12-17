@@ -1,0 +1,49 @@
+/* Reevyexe cinematic storefront release */
+:root{--accent:#4B91FF;--accent-ink:#fff}
+.hero{
+ position:relative;isolation:isolate;overflow:hidden;min-height:clamp(520px,66vw,760px);
+ display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:22px;
+ margin-block:clamp(20px,4vw,52px) clamp(34px,5vw,68px);
+ padding:clamp(34px,7vw,104px);border:1px solid rgba(135,184,255,.28);
+ border-radius:clamp(22px,3.4vw,42px);
+ background:linear-gradient(100deg,rgba(5,10,20,.97) 0%,rgba(5,10,20,.88) 42%,rgba(5,10,20,.22) 100%),url('/assets/reevyexe-cinematic.svg') center/cover no-repeat,#07111f;
+ box-shadow:0 38px 100px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.08)
+}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 80% 48%,rgba(65,145,255,.15),transparent 42%),linear-gradient(180deg,transparent 58%,rgba(4,9,18,.42));pointer-events:none}
+.hero::after{content:"";position:absolute;z-index:-1;inset:18px;border:1px solid rgba(166,204,255,.12);border-radius:inherit;pointer-events:none}
+.hero-eyebrow{color:#8FC2FF;font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+.hero h1{max-width:780px;font-size:clamp(44px,7.6vw,96px);line-height:.99;letter-spacing:-.065em;text-wrap:balance;text-shadow:0 8px 44px #0008}
+.hero p{max-width:610px;color:#D4E3F8;font-size:clamp(16px,1.7vw,20px);line-height:1.85}
+.hero-ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+.hero-ctas a{min-height:50px;padding:13px 22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:800}
+.hero-cta-primary{background:linear-gradient(110deg,#347FFF,#68AEFF);color:#fff;box-shadow:0 12px 34px #347fff44}
+.hero-cta-secondary{border:1px solid #a9cfff55;background:#ffffff0b;color:#f4f8ff;backdrop-filter:blur(12px)}
+.hero .steps{position:relative;z-index:1;gap:12px 22px;margin-top:12px;color:#d0e0f5}
+.hero .steps li::before{background:#80bbff;box-shadow:0 0 14px #6caeff}
+.brand-showcase{margin-block:0 clamp(34px,5vw,70px);padding:clamp(22px,3vw,42px);border:1px solid rgba(145,185,240,.18);border-radius:26px;background:linear-gradient(120deg,rgba(17,32,54,.96),rgba(8,16,29,.95));box-shadow:0 24px 68px #0003}
+.brand-heading h2{font-size:clamp(24px,3vw,36px);letter-spacing:-.04em}
+.brand-logos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0 16px}
+.brand-logo-card{min-height:104px;display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid rgba(160,193,238,.17);border-radius:18px;background:linear-gradient(145deg,#14243b,#0b1423);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+.brand-logo-card:hover{transform:translateY(-4px);border-color:#6eacff88;box-shadow:0 16px 38px #0004}
+.brand-logo-mark{width:52px;height:52px;flex:none;display:grid;place-items:center;border-radius:15px;background:#ffffff0b;border:1px solid #ffffff18;font-family:Arial,sans-serif;font-size:27px;font-weight:900;letter-spacing:-.08em}
+.brand-logo-copy{display:grid;gap:5px;min-width:0}
+.brand-logo-copy strong{font-size:clamp(16px,1.7vw,21px);letter-spacing:-.04em;color:#f4f8ff}
+.brand-logo-copy small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9db6d8}
+.brand-logo-card[data-brand="surfshark"] .brand-logo-mark{color:#61d6c6}
+.brand-logo-card[data-brand="adguard"] .brand-logo-mark{color:#78b4ff}
+.brand-logo-card[data-brand="redotpay"] .brand-logo-mark{color:#ff9a9a}
+.brand-logo-card[data-brand="redotpay"]{border-color:rgba(255,125,125,.25);background:linear-gradient(145deg,#291b27,#111827)}
+.brand-disclaimer{line-height:1.8;color:#aebfd8}
+.card[data-product="redotpay-referral"]{border-color:rgba(255,137,137,.4);box-shadow:0 16px 42px rgba(120,30,50,.12)}
+.card[data-product="redotpay-referral"] .tile{background:radial-gradient(circle at 50% 40%,rgba(255,104,120,.25),transparent 60%),linear-gradient(145deg,#3a1d2b,#151827);color:#ffb0b0}
+.card[data-product="redotpay-referral"] .badge{background:#4a202c;color:#ffd9dc;border-color:#9e5363}
+.card[data-product="redotpay-referral"] .btn{background:linear-gradient(110deg,#df536a,#ff8d8d);box-shadow:0 8px 24px #e45a7040}
+@media(max-width:760px){
+ .hero{min-height:560px;padding:34px 24px;background-position:58% center;border-radius:24px}
+ .hero h1{font-size:clamp(42px,11vw,66px);max-width:12ch}
+ .hero p{max-width:34ch;font-size:15px}
+ .brand-logos{grid-template-columns:1fr;gap:10px}
+ .brand-logo-card{min-height:82px}
+ .hero-ctas{width:100%}.hero-ctas a{flex:1 1 100%}
+}
+@media(prefers-reduced-motion:reduce){.brand-logo-card{transition:none}}
