@@ -26,7 +26,7 @@ The owner portal manages published offers/products, partner records, campaign ba
 6. Never put the service-role key in browser code or commit secrets to the repository.
 
 ## Backups and recovery
-The owner portal links to Supabase backup controls but does not create backups or change retention settings. Confirm backup/PITR entitlement and retention in Supabase. Before major schema or content changes, export a database backup and test restoration into a separate project/branch. Record the restore point and verify public pages and owner access after restoration.
+The owner portal does not create backups or change retention settings. Follow the [Free-tier backup and recovery runbook](FREE-TIER-BACKUP-AND-RECOVERY.md). Database roles/schema/data, Storage objects, Auth recovery, Edge Function secrets and project settings require separate handling. No full backup or restore rehearsal is claimed until the runbook completion checklist has been verified.
 
 ## Analytics
 GA4 Measurement ID G-M27L5GF8SM remains the source for traffic and outbound/affiliate click reporting. The portal displays that reporting API is not connected; it does not fabricate sessions, conversion rates, sales, or commissions. Connect the GA4 Data API only after securely configuring server-side credentials and read-only scopes.
