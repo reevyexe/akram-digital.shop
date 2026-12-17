@@ -78,13 +78,13 @@ Check that the linked project is `pwghpvhuyxjfwvudvbwp` before proceeding. Do no
 Run the three read-only exports:
 
 ```powershell
-supabase db dump --remote -f (Join-Path $backupDir "roles.sql") --role-only
+supabase db dump --remote=pwghpvhuyxjfwvudvbwp -f (Join-Path $backupDir "roles.sql") --role-only
 if ($LASTEXITCODE -ne 0) { throw "Roles export failed" }
 
-supabase db dump --remote -f (Join-Path $backupDir "schema.sql")
+supabase db dump --remote=pwghpvhuyxjfwvudvbwp -f (Join-Path $backupDir "schema.sql")
 if ($LASTEXITCODE -ne 0) { throw "Schema export failed" }
 
-supabase db dump --remote -f (Join-Path $backupDir "data.sql") --use-copy --data-only
+supabase db dump --remote=pwghpvhuyxjfwvudvbwp -f (Join-Path $backupDir "data.sql") --use-copy --data-only
 if ($LASTEXITCODE -ne 0) { throw "Data export failed" }
 ```
 
@@ -139,6 +139,10 @@ When restoring, recreate the bucket as private and restore the object paths and 
 ## 5. Recovery rehearsal — do not use production
 
 A restore rehearsal must use an isolated local/self-hosted Postgres environment or a separate disposable project, never the live Reevyexe database.
+
+Before importing into the disposable target, inspect its default privileges. Supabase documents that a new project's default grants can add privileges beyond those represented in the dump, including for tables, functions and sequences. Reconcile the target's `pg_default_acl` entries and revoke inappropriate defaults for `anon` and `authenticated` under the correct object-owning role before restoring the schema. Do not assume the source dump alone neutralizes target defaults.
+
+Use this order in the isolated target only: (1) prepare the disposable database and compatible roles, (2) restore `roles.sql`, (3) reconcile target default privileges, (4) restore `schema.sql`, (5) restore `data.sql`, (6) recreate managed Auth/Storage configuration and objects separately, and (7) verify grants, RLS, triggers, row counts and application behavior. Use a PostgreSQL client version compatible with the source server. Never point these restore steps at production.
 
 The rehearsal is not complete until it demonstrates:
 
