@@ -46,23 +46,17 @@
 const db=window.arenaSupabase,$=id=>document.getElementById(id);let user=null,player=null;
 const say=(m,e=false)=>{$('hub-status').textContent=m;$('hub-status').classList.toggle('error',e)};
 const moderateCommunityContent=async(type,id,table)=>{
- const invoke=()=>db.functions.invoke('arena-ai-review',{body:{action:'review_community_content',content_type:type,content_id:id}});
- let result;
- try{result=await invoke()}catch(error){result={error}}
- if(result.error){try{result=await invoke()}catch(error){result={error}}}
- const allowed=['administrator_review','automatic_first_warning','already_reviewed','safe_or_uncertain','empty'];
- if(result.error||!result.data?.success||!allowed.includes(result.data.status)){
-  const {data:removed,error:cleanupError}=await db.from(table).delete().eq('id',id).select('id').maybeSingle();
-  if(cleanupError||!removed){
-   console.error('Community moderation failed and content withdrawal could not be confirmed.',{type,id,error:cleanupError?.message||result.error?.message});
-   throw new Error('Moderation could not be queued and content withdrawal failed. Contact an Arena administrator immediately.');
-  }
-  throw new Error('Moderation could not be queued. Your content was withdrawn; please try again later.');
+ const {data,error}=await db.functions.invoke('arena-ai-review',{body:{action:'review_community_content',content_type:type,content_id:id}});
+ if(error||!data?.success||!['administrator_review','automatic_first_warning','already_reviewed','safe_or_uncertain','empty','not_configured'].includes(data.status)){
+  // A newly submitted record is not public until its database moderation state is approved.
+  // Never delete a player's work merely because the AI service is unavailable.
+  console.warn('Community content remains pending manual review.',{type,id,error:error?.message||null,status:data?.status||null});
+  return 'It is saved privately and awaiting administrator review.';
  }
- if(result.data.status==='administrator_review')return 'It is queued for administrator review.';
- if(result.data.status==='automatic_first_warning')return 'An automatic first warning was issued. Contact an Arena administrator if you believe this is a mistake.';
- if(result.data.status==='already_reviewed')return 'It already has a moderation decision.';
- if(result.data.status==='safe_or_uncertain')return 'Automated moderation cleared it.';
+ if(data.status==='administrator_review'||data.status==='not_configured')return 'It is saved privately and awaiting administrator review.';
+ if(data.status==='automatic_first_warning')return 'An automatic first warning was issued. Contact an Arena administrator if you believe this is a mistake.';
+ if(data.status==='already_reviewed')return 'It already has a moderation decision.';
+ if(data.status==='safe_or_uncertain')return 'Automated moderation processed it; administrator approval is required if flagged.';
  return 'It is queued for administrator review.';
 };
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};

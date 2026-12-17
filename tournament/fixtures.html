@@ -20,7 +20,7 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefine
 const timeLeft=ms=>{if(ms<=0)return '00:00:00';const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);return [h,m,s].map(x=>String(x).padStart(2,'0')).join(':')};
 try{
  const auth=await db.auth.getUser();user=auth.data.user||null;
- const {data:t,error:te}=await db.from('tournaments').select('id,name,status,max_players').neq('status','draft').order('created_at',{ascending:true}).limit(1).maybeSingle();if(te)throw te;
+ const {data:t,error:te}=await db.from('tournaments').select('id,name,status,max_players').neq('status','draft').order('created_at',{ascending:false}).limit(1).maybeSingle();if(te)throw te;
  if(!t){$('fixtures').textContent='No tournament has been published yet.';return}
  const {data:matches,error:me}=await db.from('matches').select('id,group_id,player_1,player_2,player_1_archived_id,player_2_archived_id,player_1_base_team_snapshot,player_2_base_team_snapshot,winner_player_id,winner_player_id_archived,score_1,score_2,status,scheduled_at,confirmed_at,stage,match_number,preparation_started_at,result_deadline_at,screenshot_submitted_at,next_fixture_due_at,is_surrender,no_show_resolution').eq('tournament_id',t.id).order('created_at');if(me)throw me;
  if(!matches?.length){$('fixtures').textContent='The group draw has not been published yet.';return}

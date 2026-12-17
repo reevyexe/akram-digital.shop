@@ -260,7 +260,29 @@ Deno.serve(async (req: Request) => {
       }
       const textContent=contentType==="poll"?String(content.question||""):String(content.body||"");
       if(!textContent.trim())return jsonResponse({success:true,status:"empty"},200,origin);
-      if(!Deno.env.get("OPENAI_API_KEY"))return jsonResponse({success:true,status:"not_configured"},200,origin);
+      if(!Deno.env.get("OPENAI_API_KEY")) {
+        let pendingReportId:string|null=null;
+        const {data:pendingReport,error:pendingReportError}=await admin.from("moderation_reports").insert({
+          content_type:contentType,content_id:contentId,reported_by:user.id,
+          reason:"AI moderation is not configured; manual administrator review is required.",
+          ai_status:"pending",ai_summary:"Automated moderation was unavailable. Content remains hidden until an administrator reviews it.",
+          admin_decision:null
+        }).select("id").single();
+        if(pendingReportError?.code==="23505") {
+          const {data:existing,error:existingError}=await admin.from("moderation_reports")
+            .select("id").eq("content_type",contentType).eq("content_id",contentId)
+            .eq("reported_by",user.id).eq("ai_status","pending").maybeSingle();
+          if(existingError)throw existingError;
+          pendingReportId=existing?.id||null;
+        } else if(pendingReportError) {
+          throw pendingReportError;
+        } else {
+          pendingReportId=pendingReport?.id||null;
+        }
+        if(!pendingReportId)throw new Error("The manual moderation review could not be recorded.");
+        await ensurePendingCommunityReview(admin,contentType,contentId,authorId,pendingReportId);
+        return jsonResponse({success:true,status:"not_configured",report_id:pendingReportId},200,origin);
+      }
       const result=await askAI([
         {role:"system",content:[
           "You are a content moderator for a youth-friendly football community.",
@@ -288,8 +310,12 @@ Deno.serve(async (req: Request) => {
         required:["classification","severity","confidence","reason","summary"]
       });
       const moderationDecision=classifyCommunityModerationResult(result);
-      if(moderationDecision==="safe")
+      if(moderationDecision==="safe") {
+        const {error:approvalError}=await admin.from(table)
+          .update({moderation_status:"approved"}).eq("id",contentId);
+        if(approvalError)throw approvalError;
         return jsonResponse({success:true,status:"safe_or_uncertain",summary:result.summary},200,origin);
+      }
       const {data:player,error:playerError}=await admin.from("players").select("display_name").eq("id",authorId).maybeSingle();
       if(playerError)throw playerError;
       const autoFirst=moderationDecision==="automatic_first_warning";

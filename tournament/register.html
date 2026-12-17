@@ -89,6 +89,18 @@
     }
   }
 
+  async function readableFunctionError(error) {
+    let message = error?.message || "The request could not be completed.";
+    try {
+      const response = error?.context;
+      if (response && typeof response.json === "function") {
+        const body = await response.json();
+        message = body?.error || body?.message || message;
+      }
+    } catch {}
+    return message;
+  }
+
   async function finish(detailsOverride) {
     const { data: { session }, error: sessionError } = await client.auth.getSession();
     if (sessionError) throw sessionError;
@@ -186,7 +198,7 @@
         document.getElementById("verification-email").textContent = email;
       }
     } catch (error) {
-      say(error.message || "Could not complete registration.", true);
+      say(await readableFunctionError(error) || "Could not complete registration.", true);
     }
   });
 
@@ -207,7 +219,7 @@
       if (error) throw error;
       say("A new verification email has been sent. Use the newest link.");
     } catch (error) {
-      say(error.message || "Could not resend email.", true);
+      say(await readableFunctionError(error) || "Could not resend email.", true);
     }
   });
 

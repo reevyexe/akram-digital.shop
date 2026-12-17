@@ -21,7 +21,6 @@ Deno.serve(async (req: Request) => {
 
   try {
     const user = await requireVerifiedUser(req);
-    await enforceRateLimit(user.id, "register-player", 3, 600);
     const body = await req.json().catch(() => ({}));
     const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 40) : "";
     const clubId = typeof body.club_id === "string" ? body.club_id : "";
@@ -62,6 +61,9 @@ Deno.serve(async (req: Request) => {
     const { data: existing, error: existingError } = await admin.from("players").select("id").eq("id", user.id).maybeSingle();
     if (existingError) throw existingError;
     if (existing) return jsonResponse({ error: "This account is already registered. Sign in to view your player profile." }, 409, origin);
+
+    // Count only fully validated registration attempts; malformed form submissions do not consume the limit.
+    await enforceRateLimit(user.id, "register-player", 3, 600);
 
     // Keep player creation and profile creation in one database transaction.
     const { data: player, error: registrationError } = await admin.rpc("register_arena_player_atomic", {

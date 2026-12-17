@@ -1,0 +1,136 @@
+name: Arena Production Regression Checks
+
+on:
+  pull_request:
+    paths:
+      - "assets/owner-console.js"
+      - "supabase/functions/arena-admin/**"
+      - "supabase/functions/owner-console/**"
+      - "supabase/functions/register-player/**"
+      - "supabase/functions/arena-ai-review/**"
+      - "supabase/functions/_shared/**"
+      - "tournament/hub.html"
+      - "tournament/register.html"
+      - "tournament/fixtures.html"
+      - "supabase/proposals/arena-community-moderation*.sql"
+      - "supabase/migrations/20261217020000_arena_community_moderation.sql"
+      - ".github/workflows/arena-production-fixes.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  javascript-and-edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb # v2.0.3
+        with:
+          deno-version: v2.x
+      - name: Check owner console JavaScript
+        run: node --check assets/owner-console.js
+      - name: Check inline Arena page scripts
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess, tempfile
+          pages = [
+              "tournament/hub.html",
+              "tournament/register.html",
+              "tournament/fixtures.html",
+          ]
+          with tempfile.TemporaryDirectory() as directory:
+              for page in pages:
+                  source = pathlib.Path(page).read_text()
+                  scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", source, re.I)
+                  for index, script in enumerate(scripts):
+                      if not script.strip():
+                          continue
+                      path = pathlib.Path(directory) / f"{pathlib.Path(page).stem}-{index}.js"
+                      path.write_text(script)
+                      subprocess.run(["node", "--check", str(path)], check=True)
+          PY
+      - name: Type-check Arena Edge Functions
+        run: |
+          deno check supabase/functions/arena-admin/index.ts
+          deno check supabase/functions/owner-console/index.ts
+          deno check supabase/functions/register-player/index.ts
+          deno check supabase/functions/arena-ai-review/index.ts
+  community-moderation-migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: arena_moderation_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d arena_moderation_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Prepare synthetic Arena community schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d arena_moderation_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE SCHEMA auth;
+          CREATE SCHEMA private;
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULL::uuid $$;
+          CREATE FUNCTION private.is_arena_admin() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
+          GRANT USAGE ON SCHEMA auth, private TO anon, authenticated, service_role;
+          GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
+          GRANT EXECUTE ON FUNCTION private.is_arena_admin() TO anon, authenticated, service_role;
+          CREATE TABLE public.moderation_reports (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            content_type text NOT NULL,
+            content_id uuid NOT NULL,
+            reported_by uuid NOT NULL,
+            ai_status text NOT NULL
+          );
+          CREATE TABLE public.community_posts (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(), author_id uuid NOT NULL,
+            body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE public.community_replies (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(), post_id uuid NOT NULL,
+            author_id uuid NOT NULL, body text NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE public.community_polls (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(), created_by uuid NOT NULL,
+            question text NOT NULL, is_official boolean NOT NULL DEFAULT false,
+            published_at timestamptz, created_at timestamptz NOT NULL DEFAULT now()
+          );
+          ALTER TABLE public.community_posts ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.community_replies ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.community_polls ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY "public can read community posts" ON public.community_posts FOR SELECT USING (true);
+          CREATE POLICY "public can read community replies" ON public.community_replies FOR SELECT USING (true);
+          CREATE POLICY "public can read community polls" ON public.community_polls FOR SELECT USING (NOT is_official OR published_at IS NOT NULL);
+          GRANT SELECT, INSERT, UPDATE, DELETE ON public.community_posts, public.community_replies, public.community_polls TO anon, authenticated, service_role;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON public.moderation_reports TO service_role;
+          SQL
+      - name: Apply moderation migration and verify its policies
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d arena_moderation_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261217020000_arena_community_moderation.sql
+          psql -h localhost -U postgres -d arena_moderation_test -v ON_ERROR_STOP=1 -f supabase/proposals/arena-community-moderation-smoke.sql
