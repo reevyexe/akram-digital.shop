@@ -70,6 +70,46 @@ function render(){
  drawButton.disabled=!drawDue||drawExists;
  drawPanel.append(drawInfo,drawTime,drawButton,el('p','The system publishes the draw automatically at 22:00. If the scheduled run fails, the owner can retry it here after the scheduled time.','admin-meta'));
  host.append(section('Automatic group draw & fixture generator',drawPanel));
+ const qualification=el('div');
+ const rankingCompare=(a,b)=>b.points-a.points||b.goal_difference-a.goal_difference||b.goals_for-a.goals_for;
+ const tiedGroups=(state.groups||[]).filter(g=>g.tournament_id===tournament?.id).map(g=>{
+  const rows=(state.standings||[]).filter(s=>s.group_id===g.id).sort(rankingCompare);
+  const hasTie=rows.some(row=>{
+   const rank=1+rows.filter(other=>rankingCompare(other,row)<0).length;
+   const tied=rows.filter(other=>other.points===row.points&&other.goal_difference===row.goal_difference&&other.goals_for===row.goals_for).length;
+   return rank<=2&&tied>1;
+  });
+  return {group:g,rows,hasTie};
+ }).filter(x=>x.hasTie);
+ if(!tiedGroups.length)qualification.append(el('p','No unresolved group qualification ties.','admin-empty'));
+ for(const entry of tiedGroups){
+  const panel=el('article',undefined,'admin-item');
+  panel.append(el('strong',entry.group.name+' · qualification tie'));
+  panel.append(el('p','The current ranking is tied across a qualification position. Choose the two players who advance; the decision and reason will be recorded in the audit log.','admin-meta'));
+  const form=el('form',undefined,'admin-form'),first=el('select'),second=el('select'),reasonInput=el('input');
+  first.required=second.required=true;
+  first.add(new Option('Choose first qualifier',''));second.add(new Option('Choose second qualifier',''));
+  for(const player of entry.rows){
+   const label=player.display_name+' · '+player.points+' pts · GD '+player.goal_difference+' · GF '+player.goals_for;
+   first.add(new Option(label,player.player_id));second.add(new Option(label,player.player_id));
+  }
+  reasonInput.required=true;reasonInput.minLength=5;reasonInput.maxLength=1000;reasonInput.placeholder='Reason for the owner decision';
+  const firstLabel=el('label','1st qualifier');firstLabel.append(first);
+  const secondLabel=el('label','2nd qualifier');secondLabel.append(second);
+  const reasonLabel=el('label','Decision reason');reasonLabel.append(reasonInput);
+  const save=el('button','Save qualifiers and continue bracket','btn');save.type='submit';
+  form.append(firstLabel,secondLabel,reasonLabel,save);
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();
+   if(!first.value||!second.value||first.value===second.value){say('Choose two different players.',true);return}
+   if(!confirm('Confirm '+entry.group.name+': '+(entry.rows.find(p=>p.player_id===first.value)?.display_name||'Player 1')+' and '+(entry.rows.find(p=>p.player_id===second.value)?.display_name||'Player 2')+' qualify?'))return;
+   save.disabled=true;
+   try{await call('resolve_group_qualification',{tournament_id:tournament.id,group_id:entry.group.id,first_player_id:first.value,second_player_id:second.value,reason:reasonInput.value});say('Qualification decision saved and audited.');await refresh()}
+   catch(error){say(error.message||'Could not save the qualification decision.',true);save.disabled=false}
+  });
+  panel.append(form);qualification.append(panel);
+ }
+ host.append(section('Group qualification tie-break decisions',qualification));
  const reviews=el('div');if(!(state.reports||[]).length)reviews.append(el('p','No screenshots are awaiting review.','admin-empty'));
  for(const r of state.reports||[]){const m=state.matchMap[r.match_id],item=el('article',undefined,'admin-item');item.append(el('strong',m?matchLabel(m):'Unknown fixture'),el('p','Submitted score: '+r.proposed_score_1+' – '+r.proposed_score_2),el('p','Submitted: '+date(r.submitted_at),'admin-meta'));if(r.ai_review_status)item.append(el('p','AI review: '+r.ai_review_status,'admin-meta'));if(r.ai_review_notes)item.append(el('p',r.ai_review_notes,'admin-meta'));item.append(el('p','AI visual check: '+(r.ai_review_status||'pending')+' · administrator approval required.','admin-meta'));if(r.ai_review_notes)item.append(el('p',r.ai_review_notes,'admin-meta'));if(r.screenshot_url){const img=el('img');img.src=r.screenshot_url;img.alt='Submitted match screenshot';img.className='admin-evidence';item.append(img);const link=el('a','Open screenshot ↗');link.href=r.screenshot_url;link.target='_blank';link.rel='noopener noreferrer';item.append(link)}else item.append(el('p','Screenshot file is unavailable.','admin-empty'));
  const actions=el('div',undefined,'admin-actions');
