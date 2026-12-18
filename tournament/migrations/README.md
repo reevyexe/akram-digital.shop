@@ -4,7 +4,7 @@ Last reconciled: 2026-12-18.
 
 ## Production ledger reconciliation
 
-The live Supabase migration ledger contains 87 applied entries. The repository contains exact version/name-matched SQL source for all 87 applied entries.
+The live Supabase migration ledger contains 90 applied entries. The repository contains exact version/name-matched SQL source for all 90 applied entries: 87 Arena migrations under tournament/migrations and three shared/shop migrations under supabase/migrations.
 
 The 16-player draw now refuses to close registration if any registered or active player lacks a verified email, base club, Instagram URL, or acceptance of the current rules. Existing players can complete those details through the authenticated profile flow before the draw; the completion RPC locks the tournament before the player row, derives email verification from the confirmed Auth record, repairs the player verification flag, and refuses changes after groups or fixtures exist.
 
@@ -13,6 +13,10 @@ The registration completion implementation is stored in the private schema behin
 The old player-card catalogue was retired by `20261214192639_retire_unused_player_cards_catalog.sql`. Before retirement, the live table contained zero rows, no player profile referenced a favorite card, and no current frontend code referenced the catalogue. The migration refuses to run if card records or profile references exist; it then drops `public.player_cards` and `public.player_profiles.favorite_card_id`.
 
 The original `20261210010000_create_player_cards_catalog.sql` file was not recorded in the live migration ledger. It is archived under `tournament/bootstrap/` because the later historical expansion migration assumes that table exists. It is only a pre-ledger reconstruction prerequisite; do not apply it to the existing production database.
+
+
+
+The three shared/shop migration sources remain in supabase/migrations: 20261217001419_owner_portal_foundation.sql, 20261217013045_index_owner_products_partner_id.sql, and 20261217013132_drop_redundant_matches_group_id_index.sql. They are included in the live ledger count and were not moved or altered as part of the Arena work.
 
 ## Safe testing
 
