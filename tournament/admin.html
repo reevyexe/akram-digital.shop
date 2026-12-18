@@ -2,9 +2,10 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arena Admin | Reevyexe</title><link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css">
 <style>
-.admin-shell{max-width:1180px;margin:auto}.admin-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}.admin-stat,.admin-panel{padding:16px;border:1px solid var(--line);border-radius:13px;background:#111a2d}.admin-stat strong{display:block;font:800 27px var(--display)}.admin-stat span{color:var(--muted);font-size:11px;text-transform:uppercase}
+.admin-shell{max-width:1180px;margin:auto;min-width:0}.admin-panel,.admin-item{min-width:0;overflow-wrap:anywhere}.admin-actions .btn{min-height:42px}.admin-power{color:var(--cyan);font-weight:800}.admin-state{display:inline-flex;padding:4px 8px;border:1px solid var(--line);border-radius:999px;font-size:10px;text-transform:uppercase;letter-spacing:.06em}.admin-player-actions{display:flex;gap:8px;flex-wrap:wrap}.admin-player-actions button{flex:1 1 135px}.admin-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}.admin-stat,.admin-panel{padding:16px;border:1px solid var(--line);border-radius:13px;background:#111a2d}.admin-stat strong{display:block;font:800 27px var(--display)}.admin-stat span{color:var(--muted);font-size:11px;text-transform:uppercase}
 .admin-panel{margin:15px 0}.admin-panel h2{margin-top:0}.admin-item{padding:13px 0;border-bottom:1px solid var(--line)}.admin-item:last-child{border:0}.admin-meta{font-size:11px;color:var(--muted);display:flex;gap:9px;flex-wrap:wrap}.admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.admin-actions button{cursor:pointer}.admin-form{display:grid;gap:10px}.admin-form input,.admin-form textarea,.admin-form select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#0b1424;color:var(--text);font:inherit}.admin-form textarea{min-height:100px}.admin-evidence{max-width:min(100%,560px);max-height:380px;object-fit:contain;border-radius:9px;border:1px solid var(--line);display:block;margin:10px 0}.admin-table{width:100%;border-collapse:collapse}.admin-table th,.admin-table td{text-align:left;padding:9px;border-bottom:1px solid var(--line);font-size:12px;vertical-align:top}.admin-table th{color:var(--muted)}.admin-empty{color:var(--muted)}
-@media(max-width:760px){.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-panel{padding:13px}.admin-table{display:block;overflow-x:auto;white-space:nowrap}}
+@media(max-width:760px){.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-panel{padding:13px}.admin-table{display:block;overflow-x:auto;white-space:nowrap}.admin-actions .btn{flex:1 1 145px}.admin-player-actions button{flex:1 1 100%}.admin-shell h1{font-size:clamp(32px,8vw,48px)}}
+@media(max-width:420px){.admin-grid{gap:8px}.admin-stat{padding:12px}.admin-stat strong{font-size:22px}.admin-panel{margin:12px 0}.admin-actions{gap:7px}}
 </style></head>
 <body><header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="index.html">Tournament</a><a href="fixtures.html">Fixtures</a><a href="community.html">Players</a><a href="hub.html">Hub</a><a href="official.html">Official</a><a href="profile.html">My profile</a><a class="back" href="../">Back to Shop</a></nav></div></header>
 <main id="admin-app" class="wrap app-main" hidden><div class="admin-shell"><span class="eyebrow">PRIVATE CONTROL ROOM</span><h1>Arena administration</h1><p class="lead">Manage tournament fixtures, verified results, players, community content and official updates.</p>
@@ -40,7 +41,7 @@ async function refresh(){
 function render(){
  const host=$('admin-content');host.replaceChildren();
  const stats=el('div',undefined,'admin-grid');
- for(const [label,value] of [['Players',(state.players||[]).length],['Fixtures',(state.matches||[]).length],['Screenshots pending',(state.reports||[]).length],['Open inbox',(state.inbox||[]).length]]){const c=el('div',undefined,'admin-stat');c.append(el('strong',String(value)),el('span',label));stats.append(c)}host.append(stats);
+ for(const [label,value] of [['Players',(state.players||[]).filter(p=>['registered','active'].includes(p.status)&&!p.is_banned).length],['Waiting list',(state.players||[]).filter(p=>p.status==='waitlisted'&&!p.is_banned).length],['Fixtures',(state.matches||[]).length],['Screenshots pending',(state.reports||[]).length],['Open inbox',(state.inbox||[]).length]]){const c=el('div',undefined,'admin-stat');c.append(el('strong',String(value)),el('span',label));stats.append(c)}host.append(stats);
  const tournament=state.tournaments?.[0];
  const startForm=el('form',undefined,'admin-form');
  const startInput=el('input');startInput.type='datetime-local';startInput.value=tournament?.scheduled_start_at?new Date(new Date(tournament.scheduled_start_at).getTime()+3600000).toISOString().slice(0,16):'';
@@ -52,7 +53,8 @@ function render(){
  const eligibleCount=(state.players||[]).filter(p=>p.tournament_id===tournament?.id&&(p.status==='registered'||p.status==='active')
    &&p.email_verified===true&&p.club_id&&p.instagram_url&&p.rules_accepted_at
    &&p.rules_version===tournament?.rules_version&&!p.is_banned).length;
- const drawInfo=el('p',eligibleCount+' / 16 eligible players. All 16 must have verified email, a base team, Instagram and current rules acceptance.','admin-empty');
+ const quota=Number(tournament?.max_players||16);
+ const drawInfo=el('p',eligibleCount+' / '+quota+' eligible players. All participants must have verified email, a base team, Instagram and current rules acceptance.','admin-empty');
  const drawTime=el('p',tournament?.draw_scheduled_at?'Scheduled draw: '+date(tournament.draw_scheduled_at)+' · Algeria time (GMT+1)':'The draw will be scheduled automatically when the 16th eligible player registers.','admin-meta');
  const drawDue=!!tournament?.draw_scheduled_at&&new Date(tournament.draw_scheduled_at).getTime()<=Date.now();
  const drawExists=(state.groups||[]).some(g=>g.tournament_id===tournament?.id);
@@ -127,9 +129,57 @@ function render(){
  matchSelect.addEventListener('change',()=>{winner.replaceChildren(new Option('No knockout winner / group draw',''));const m=state.matchMap[matchSelect.value];if(m){const p1=m.player_1||m.player_1_archived_id,p2=m.player_2||m.player_2_archived_id;if(p1)winner.add(new Option(playerName(p1),p1));if(p2)winner.add(new Option(playerName(p2),p2))}updateWinnerVisibility()});score1.addEventListener('input',updateWinnerVisibility);score2.addEventListener('input',updateWinnerVisibility);
  manual.addEventListener('submit',async e=>{e.preventDefault();const m=state.matchMap[matchSelect.value];if(!m){say('Choose a fixture.',true);return}if(bothAbsent.checked&&(Number(score1.value)!==0||Number(score2.value)!==0)){say('Both-absent results must be 0–0.',true);return}if(m.stage!=='group'&&!bothAbsent.checked&&Number(score1.value)===Number(score2.value)&&!winner.value){say('Choose the knockout winner after penalties.',true);return}await call('resolve_fixture',{match_id:m.id,score_1:Number(score1.value),score_2:Number(score2.value),winner_player_id:m.stage==='group'?null:(winner.value||null),is_surrender:surrender.checked,no_show_resolution:bothAbsent.checked?'both_absent':surrender.checked?(Number(score1.value)===3&&Number(score2.value)===0?'player_2_surrender':Number(score1.value)===0&&Number(score2.value)===3?'player_1_surrender':'admin_decision'):'admin_decision',reason:reason.value||'Administrator result decision'});say('Administrator result saved.');await refresh()});
  host.append(section('Manual result / no-show decision',manual));
- const players=el('div');if(!(state.players||[]).length)players.append(el('p','No registered players.','admin-empty'));
- for(const p of state.players||[]){const item=el('article',undefined,'admin-item');item.append(el('strong',p.display_name),el('p','Warnings: '+p.warning_count+' · Inactive matches: '+p.inactive_match_count+' · Status: '+p.status+(p.is_banned?' · BANNED':''),'admin-meta'));const actions=el('div',undefined,'admin-actions');actions.append(button('Issue warning',async()=>{const reason=prompt('Warning reason:');if(!reason)return;await call('player_action',{player_id:p.id,decision:'warn',reason});await refresh()}));actions.append(button('Ban player',async()=>{if(!confirm('Ban '+p.display_name+' from Reevyexe Arena?'))return;const reason=prompt('Reason for ban:')||'Administrator decision';await call('player_action',{player_id:p.id,decision:'ban',reason});await refresh()}));actions.append(button('Delete account',async()=>{if(!confirm('Permanently delete '+p.display_name+'? Historical match references are preserved where configured.'))return;const typed=prompt('Type the exact player name to confirm:');if(typed!==p.display_name)return;await call('player_action',{player_id:p.id,decision:'delete',confirm_display_name:typed,reason:'Administrator deletion'});await refresh()}));item.append(actions);players.append(item)}
- host.append(section('Player management',players));
+ const players=el('div');
+ const rankedPlayers=[...(state.players||[])].sort((a,b)=>(b.team_power??-1)-(a.team_power??-1)||String(a.display_name||'').localeCompare(String(b.display_name||'')));
+ if(!rankedPlayers.length)players.append(el('p','No registered players.','admin-empty'));
+ rankedPlayers.forEach((p,index)=>{
+  const item=el('article',undefined,'admin-item');
+  const heading=el('strong',(p.team_power!=null?'#'+(index+1)+' · ':'')+p.display_name);
+  const meta=el('p','Team power: '+(p.team_power??'Not set')+' · Warnings: '+p.warning_count+' · Inactive matches: '+p.inactive_match_count+' · Status: '+p.status+(p.is_banned?' · BANNED':''),'admin-meta');
+  if(p.team_power!=null)meta.classList.add('admin-power');
+  item.append(heading,meta);
+  const actions=el('div',undefined,'admin-actions','admin-player-actions');
+  actions.append(button('Issue warning',async()=>{const reason=prompt('Warning reason:');if(!reason)return;await call('player_action',{player_id:p.id,decision:'warn',reason});await refresh()}));
+  const canBan=['registered','active','waitlisted'].includes(p.status)&&!p.is_banned;
+  const banButton=button(p.is_banned?'Already banned':canBan?'Ban player':'Not eligible',async()=>{
+   if(!canBan)return;
+   if(!confirm('Ban '+p.display_name+' from Reevyexe Arena? This blocks sign-in and removes tournament eligibility.'))return;
+   const reason=prompt('Reason for ban:')||'Administrator decision';
+   await call('player_action',{player_id:p.id,decision:'ban',reason});say('Player banned and removed from tournament eligibility.');await refresh();
+  },'btn secondary');
+  banButton.disabled=!canBan;actions.append(banButton);
+  actions.append(button('Delete account',async()=>{
+   if(!confirm('Permanently delete '+p.display_name+'? Historical match records will be archived and preserved.'))return;
+   const typed=prompt('Type the exact player name to confirm:');if(typed!==p.display_name)return;
+   const {data:{user:ownerUser},error:userError}=await db.auth.getUser();
+   if(userError||!ownerUser?.email)throw new Error('Your owner session could not be verified. Sign in again.');
+   let password=prompt('Re-enter your owner account password to authorize this deletion:');
+   if(!password)return;
+   say('Verifying your recent sign-in…');
+   try{
+    const {error:reauthError}=await db.auth.signInWithPassword({email:ownerUser.email,password});
+    password='';
+    if(reauthError)throw new Error('Recent sign-in failed. Check your password and try again.');
+    await call('player_action',{player_id:p.id,decision:'delete',confirm_display_name:typed,reason:'Owner-confirmed account deletion'});
+    say('Player account deleted and historical records archived.');await refresh();
+   }finally{password=''}
+  },'btn secondary'));
+  item.append(actions);players.append(item);
+ });
+ host.append(section('Player management · team-power ranking',players));
+ const waitlist=el('div');
+ const waiting=[...(state.players||[])].filter(p=>p.status==='waitlisted'&&!p.is_banned).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+ if(!waiting.length)waitlist.append(el('p','No players are currently waiting for a place.','admin-empty'));
+ for(const p of waiting){
+  const item=el('article',undefined,'admin-item');
+  item.append(el('strong',p.display_name),el('p','Joined: '+date(p.created_at)+' · Team power: '+(p.team_power??'Not set'),'admin-meta'));
+  item.append(button('Promote to tournament',async()=>{
+   if(!confirm('Promote '+p.display_name+' into the tournament? This requires an open place and must happen before the group draw.'))return;
+   await call('promote_waitlisted_player',{player_id:p.id});say(p.display_name+' has been promoted from the waiting list.');await refresh();
+  },'btn'));
+  waitlist.append(item);
+ }
+ host.append(section('Waiting list · oldest first',waitlist));
  const mod=el('div');if(!(state.moderation||[]).length)mod.append(el('p','No community moderation reports.','admin-empty'));
  for(const r of state.moderation||[]){const item=el('article',undefined,'admin-item');item.append(el('strong',(r.content_type||'Content')+' report'),el('p',r.reason||r.ai_summary||'No reason provided'),el('p','Status: '+r.ai_status+' · '+date(r.created_at),'admin-meta'));const actions=el('div',undefined,'admin-actions');for(const [label,decision] of [['Dismiss','dismiss'],['Warn author','warn'],['Ban author','ban'],['Delete content','delete_content']])actions.append(button(label,async()=>{if(!confirm(label+'?'))return;await call('moderation_decision',{report_id:r.id,decision,reason:r.reason});await refresh()}));item.append(actions);mod.append(item)}
  host.append(section('Community moderation queue',mod));
