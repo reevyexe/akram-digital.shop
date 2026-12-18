@@ -154,18 +154,9 @@ function render(){
   const deleteButton=button(protectedAdmin?'Protected admin':'Delete account',async()=>{
    if(!confirm('Permanently delete '+p.display_name+'? Historical match records will be archived and preserved.'))return;
    const typed=prompt('Type the exact player name to confirm:');if(typed!==p.display_name)return;
-   const {data:{user:ownerUser},error:userError}=await db.auth.getUser();
-   if(userError||!ownerUser?.email)throw new Error('Your owner session could not be verified. Sign in again.');
-   let password=prompt('Re-enter your owner account password to authorize this deletion:');
-   if(!password)return;
-   say('Verifying your recent sign-in…');
-   try{
-    const {error:reauthError}=await db.auth.signInWithPassword({email:ownerUser.email,password});
-    password='';
-    if(reauthError)throw new Error('Recent sign-in failed. Check your password and try again.');
-    await call('player_action',{player_id:p.id,decision:'delete',confirm_display_name:typed,reason:'Owner-confirmed account deletion'});
-    say('Player account deleted and historical records archived.');await refresh();
-   }finally{password=''}
+   say('Deleting player account…');
+   await call('player_action',{player_id:p.id,decision:'delete',confirm_display_name:typed,reason:'Owner-confirmed account deletion'});
+   say('Player account deleted and historical records archived.');await refresh();
   },'btn secondary');
   deleteButton.disabled=protectedAdmin;actions.append(deleteButton);
   item.append(actions);players.append(item);
