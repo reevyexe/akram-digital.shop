@@ -138,7 +138,7 @@ function render(){
   const meta=el('p','Team power: '+(p.team_power??'Not set')+' · Warnings: '+p.warning_count+' · Inactive matches: '+p.inactive_match_count+' · Status: '+p.status+(p.is_banned?' · BANNED':''),'admin-meta');
   if(p.team_power!=null)meta.classList.add('admin-power');
   item.append(heading,meta);
-  const actions=el('div',undefined,'admin-actions','admin-player-actions');
+  const actions=el('div',undefined,'admin-actions');actions.classList.add('admin-player-actions');
   actions.append(button('Issue warning',async()=>{const reason=prompt('Warning reason:');if(!reason)return;await call('player_action',{player_id:p.id,decision:'warn',reason});await refresh()}));
   const canBan=['registered','active','waitlisted'].includes(p.status)&&!p.is_banned;
   const banButton=button(p.is_banned?'Already banned':canBan?'Ban player':'Not eligible',async()=>{
