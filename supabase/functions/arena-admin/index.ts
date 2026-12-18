@@ -306,12 +306,19 @@ Deno.serve(async (req: Request) => {
       let authBanApplied=false;
       let priorAuthBanActive=false;
       if(decision==="ban"){
-        if(target.is_banned)return corsError("The player is already banned.",409,origin);
         const {data:authResult,error:authLookupError}=await admin.auth.admin.getUserById(targetId);
         if(authLookupError)throw authLookupError;
         const authUser=authResult?.user as (typeof authResult.user & {banned_until?:string|null})|undefined;
         const bannedUntil=authUser?.banned_until ? Date.parse(authUser.banned_until) : 0;
         priorAuthBanActive=Number.isFinite(bannedUntil)&&bannedUntil>Date.now();
+        if(target.is_banned){
+          if(!priorAuthBanActive){
+            const {error:repairError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});
+            if(repairError)throw repairError;
+            await writeAudit(admin,user.id,"player_ban_auth_repaired","player",targetId,{});
+          }
+          return jsonResponse({success:true,decision,already_applied:true,auth_ban_active:true},200,origin);
+        }
         if(!priorAuthBanActive){
           const {error:banError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});
           if(banError)throw banError;
