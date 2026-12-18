@@ -1,3 +1,4 @@
+-- This migration follows the team-power grants already merged into main.
 -- Make the Arena directory obey caller permissions and player visibility RLS.
 ALTER VIEW public.arena_player_directory SET (security_invoker = true);
 GRANT SELECT (team_power) ON TABLE public.archived_players TO anon, authenticated;
