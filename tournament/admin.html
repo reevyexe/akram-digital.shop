@@ -41,6 +41,23 @@ function render(){
  const startBtn=el('button','Save tournament start','btn');startBtn.type='submit';startForm.append(startLabel,startBtn);
  startForm.addEventListener('submit',async e=>{e.preventDefault();if(!tournament){say('No tournament found.',true);return}if(!startInput.value){say('Choose a start date and time.',true);return}await call('set_tournament_start',{tournament_id:tournament.id,scheduled_start_at:new Date(startInput.value+':00+01:00').toISOString()});say('Tournament start time saved.');await refresh()});
  host.append(section('Tournament schedule',startForm));
+ const drawPanel=el('div',undefined,'admin-form');
+ const eligibleCount=(state.players||[]).filter(p=>p.status==='registered').length;
+ const drawInfo=el('p',eligibleCount+' / 16 registered players. The secure generator additionally checks verified email, Instagram URL, base-team selection and rules acceptance.','admin-empty');
+ const drawButton=button('Generate groups and 24 group fixtures',async()=>{
+   if(!tournament){say('No tournament found.',true);return}
+   if(!confirm('Generate and permanently lock the random draw for 4 groups of 4? This creates all 24 group-stage fixtures and cannot be undone.'))return;
+   drawButton.disabled=true;drawButton.textContent='Generating draw…';
+   try{
+     const {data,error}=await db.functions.invoke('arena-draw',{body:{tournament_id:tournament.id}});
+     if(error)throw error;
+     if(data?.error||data?.success===false)throw new Error(data?.error||data?.message||'The draw could not be generated.');
+     say('Draw generated and locked. Four groups and '+data.group_fixtures+' fixtures created.');
+     await refresh();
+   }catch(e){say(e.message||'The draw could not be generated.',true);drawButton.disabled=false;drawButton.textContent='Generate groups and 24 group fixtures'}
+ });
+ drawPanel.append(drawInfo,drawButton,el('p','This button remains unavailable until the tournament has exactly 16 eligible players and registration is closed.','admin-meta'));
+ host.append(section('Automatic group draw & fixture generator',drawPanel));
  const reviews=el('div');if(!(state.reports||[]).length)reviews.append(el('p','No screenshots are awaiting review.','admin-empty'));
  for(const r of state.reports||[]){const m=state.matchMap[r.match_id],item=el('article',undefined,'admin-item');item.append(el('strong',m?matchLabel(m):'Unknown fixture'),el('p','Submitted score: '+r.proposed_score_1+' – '+r.proposed_score_2),el('p','Submitted: '+date(r.submitted_at),'admin-meta'));if(r.ai_review_status)item.append(el('p','AI review: '+r.ai_review_status,'admin-meta'));if(r.ai_review_notes)item.append(el('p',r.ai_review_notes,'admin-meta'));item.append(el('p','AI visual check: '+(r.ai_review_status||'pending')+' · administrator approval required.','admin-meta'));if(r.ai_review_notes)item.append(el('p',r.ai_review_notes,'admin-meta'));if(r.screenshot_url){const img=el('img');img.src=r.screenshot_url;img.alt='Submitted match screenshot';img.className='admin-evidence';item.append(img);const link=el('a','Open screenshot ↗');link.href=r.screenshot_url;link.target='_blank';link.rel='noopener noreferrer';item.append(link)}else item.append(el('p','Screenshot file is unavailable.','admin-empty'));
  const actions=el('div',undefined,'admin-actions');
