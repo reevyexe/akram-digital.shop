@@ -47,11 +47,19 @@ Deno.serve(async (req: Request) => {
     if (clubError) throw clubError;
     if (!club) return jsonResponse({ error: "That base team selection is not valid." }, 400, origin);
 
-    const { data: tournament, error: tournamentError } = await admin
+    const { data: openTournament, error: openTournamentError } = await admin
       .from("tournaments").select("id,max_players,status,rules_version")
-      .in("status", ["registration_open", "registration_closed"]).order("created_at", { ascending: true }).limit(1).maybeSingle();
-    if (tournamentError) throw tournamentError;
-    if (!tournament) return jsonResponse({ error: "Registration is not currently open." }, 409, origin);
+      .eq("status", "registration_open").order("created_at", { ascending: true }).limit(1).maybeSingle();
+    if (openTournamentError) throw openTournamentError;
+    let tournament: any = openTournament;
+    if (!tournament) {
+      const { data: closedTournament, error: closedTournamentError } = await admin
+        .from("tournaments").select("id,max_players,status,rules_version")
+        .eq("status", "registration_closed").order("created_at", { ascending: true }).limit(1).maybeSingle();
+      if (closedTournamentError) throw closedTournamentError;
+      tournament = closedTournament;
+    }
+    if (!tournament) return jsonResponse({ error: "Registration is not currently open and no pre-draw waiting list is available." }, 409, origin);
     if (!tournament.rules_version) {
       return jsonResponse({ error: "The current tournament rules version is not configured." }, 409, origin);
     }
