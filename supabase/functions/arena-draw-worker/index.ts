@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
     const resendKey = Deno.env.get("RESEND_API_KEY");
     const from = Deno.env.get("RESEND_FROM_EMAIL");
     const { data: pending, error: pendingError } = await admin.from("arena_draw_email_outbox")
-      .select("id,tournament_id,user_id,recipient_email,subject,html_body,attempts")
+      .select("id,tournament_id,user_id,reference_id,event_type,recipient_email,subject,html_body,attempts")
       .eq("status", "pending").lte("next_attempt_at", new Date().toISOString())
       .order("created_at", { ascending: true }).limit(40);
     if (pendingError) throw pendingError;
@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
           headers: {
             "Authorization": "Bearer " + resendKey,
             "Content-Type": "application/json",
-            "Idempotency-Key": "arena-draw-" + mail.tournament_id + "-" + mail.user_id,
+            "Idempotency-Key": "arena-" + mail.event_type + "-" + mail.tournament_id + "-" + (mail.reference_id || mail.user_id) + "-" + mail.user_id,
           },
           body: JSON.stringify({ from, to: [mail.recipient_email], subject: mail.subject, html: mail.html_body }),
         });
