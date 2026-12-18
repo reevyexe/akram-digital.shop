@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "overview") {
       const [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox] = await Promise.all([
-        admin.from("tournaments").select("id,name,status,max_players,starts_on,scheduled_start_at,registration_closed_at,draw_at,draw_scheduled_at,timezone").order("created_at",{ascending:false}),
+        admin.from("tournaments").select("id,name,status,max_players,starts_on,scheduled_start_at,registration_closed_at,draw_at,draw_scheduled_at,rules_version,timezone").order("created_at",{ascending:false}),
         admin.from("players").select("id,display_name,status,tournament_id,group_id,club_id,instagram_url,email_verified,rules_accepted_at,rules_version,availability_status,warning_count,inactive_match_count,is_banned,created_at").order("created_at"),
         admin.from("arena_player_directory").select("id,display_name,tournament_id,group_id,status,club_id,base_team_name,instagram_url,availability_status,is_archived"),
         admin.from("groups").select("id,tournament_id,name").order("name"),
