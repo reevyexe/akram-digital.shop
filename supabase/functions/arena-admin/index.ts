@@ -62,10 +62,10 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "overview") {
-      const [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox] = await Promise.all([
+      const [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox,adminUsers] = await Promise.all([
         admin.from("tournaments").select("id,name,status,max_players,starts_on,scheduled_start_at,registration_closed_at,draw_at,draw_scheduled_at,rules_version,timezone").order("created_at",{ascending:false}),
-        admin.from("players").select("id,display_name,status,tournament_id,group_id,club_id,instagram_url,email_verified,rules_accepted_at,rules_version,availability_status,warning_count,inactive_match_count,is_banned,created_at").order("created_at"),
-        admin.from("arena_player_directory").select("id,display_name,tournament_id,group_id,status,club_id,base_team_name,instagram_url,availability_status,is_archived"),
+        admin.from("players").select("id,display_name,status,tournament_id,group_id,club_id,instagram_url,email_verified,rules_accepted_at,rules_version,availability_status,warning_count,inactive_match_count,is_banned,team_power,created_at").order("created_at"),
+        admin.from("arena_player_directory").select("id,display_name,tournament_id,group_id,status,club_id,base_team_name,instagram_url,availability_status,is_archived,team_power"),
         admin.from("groups").select("id,tournament_id,name").order("name"),
         admin.from("matches").select("id,tournament_id,group_id,player_1,player_2,player_1_archived_id,player_2_archived_id,score_1,score_2,status,stage,match_number,scheduled_at,preparation_started_at,result_deadline_at,screenshot_submitted_at,next_fixture_due_at,winner_player_id,winner_player_id_archived,is_surrender,no_show_resolution").order("created_at"),
         admin.from("match_reports").select("id,match_id,submitted_by,proposed_score_1,proposed_score_2,notes,status,reviewed_by,created_at,reviewed_at,submitted_at,screenshot_path,ai_review_status,ai_review_notes").eq("status","pending").order("created_at"),
@@ -79,15 +79,16 @@ Deno.serve(async (req: Request) => {
         admin.from("match_attendance").select("*").order("checked_in_at",{ascending:false}).limit(200),
         admin.from("arena_automation_log").select("id,tournament_id,task,status,attempt,details,created_at").order("created_at",{ascending:false}).limit(100),
         admin.from("arena_group_standings").select("*"),
-        admin.from("arena_draw_email_outbox").select("id,tournament_id,user_id,recipient_email,event_type,subject,status,attempts,last_error,created_at,sent_at").order("created_at",{ascending:false}).limit(100)
+        admin.from("arena_draw_email_outbox").select("id,tournament_id,user_id,recipient_email,event_type,subject,status,attempts,last_error,created_at,sent_at").order("created_at",{ascending:false}).limit(100),
+        admin.from("tournament_admins").select("user_id,role").order("created_at")
       ]);
-      for (const r of [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox]) if (r.error) throw r.error;
+      for (const r of [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox,adminUsers]) if (r.error) throw r.error;
       const evidence = await Promise.all((reports.data||[]).map(async (r:any)=>{
         if(!r.screenshot_path) return {...r,screenshot_url:null};
         const {data,error}=await admin.storage.from("arena-match-evidence").createSignedUrl(r.screenshot_path,600);
         return {...r,screenshot_url:error?null:data?.signedUrl||null};
       }));
-      return jsonResponse({success:true,role:roleRow.role,tournaments:tournaments.data,players:players.data,directory:directory.data,groups:groups.data,matches:matches.data,reports:evidence,inbox:inbox.data,moderation:moderation.data,announcements:announcements.data,newsletters:newsletters.data,polls:polls.data,posts:posts.data,audit:audit.data,attendance:attendance.data,automation_logs:automationLogs.data,standings:standings.data,email_outbox:emailOutbox.data},200,origin);
+      return jsonResponse({success:true,role:roleRow.role,tournaments:tournaments.data,players:players.data,directory:directory.data,groups:groups.data,matches:matches.data,reports:evidence,inbox:inbox.data,moderation:moderation.data,announcements:announcements.data,newsletters:newsletters.data,polls:polls.data,posts:posts.data,audit:audit.data,attendance:attendance.data,automation_logs:automationLogs.data,standings:standings.data,email_outbox:emailOutbox.data,admin_users:adminUsers.data},200,origin);
     }
 
     if (action === "review_result") {
@@ -248,6 +249,17 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({success:true,already_applied:transition.already_applied===true},200,origin);
     }
 
+    if (action === "promote_waitlisted_player") {
+      const targetId=String(body.player_id||"");
+      if(!targetId)return corsError("Choose a waitlisted player.",400,origin);
+      const {data:promotion,error:promotionError}=await admin.rpc("admin_promote_waitlisted_player",{
+        p_admin_id:user.id,p_target_id:targetId
+      });
+      if(promotionError)throw promotionError;
+      if(!promotion?.success)return corsError(promotion?.message||"The waitlisted player could not be promoted.",promotion?.status||409,origin);
+      return jsonResponse(promotion,200,origin);
+    }
+
     if (action === "player_action") {
       const targetId=String(body.player_id||""),decision=String(body.decision||"");
       const reason=String(body.reason||"Administrator decision").slice(0,500);
@@ -295,12 +307,19 @@ Deno.serve(async (req: Request) => {
       let authBanApplied=false;
       let priorAuthBanActive=false;
       if(decision==="ban"){
-        if(target.is_banned)return corsError("The player is already banned.",409,origin);
         const {data:authResult,error:authLookupError}=await admin.auth.admin.getUserById(targetId);
         if(authLookupError)throw authLookupError;
         const authUser=authResult?.user as (typeof authResult.user & {banned_until?:string|null})|undefined;
         const bannedUntil=authUser?.banned_until ? Date.parse(authUser.banned_until) : 0;
         priorAuthBanActive=Number.isFinite(bannedUntil)&&bannedUntil>Date.now();
+        if(target.is_banned){
+          if(!priorAuthBanActive){
+            const {error:repairError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});
+            if(repairError)throw repairError;
+            await writeAudit(admin,user.id,"player_ban_auth_repaired","player",targetId,{});
+          }
+          return jsonResponse({success:true,decision,already_applied:true,auth_ban_active:true},200,origin);
+        }
         if(!priorAuthBanActive){
           const {error:banError}=await admin.auth.admin.updateUserById(targetId,{ban_duration:"876000h"});
           if(banError)throw banError;
