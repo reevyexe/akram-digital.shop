@@ -145,6 +145,20 @@ function render(){
   automation.append(item);
  }
  host.append(section('Automation & email delivery log',automation));
+ const emailQueue=el('div');
+ if(!(state.email_outbox||[]).length)emailQueue.append(el('p','No email delivery jobs yet.','admin-empty'));
+ for(const mail of (state.email_outbox||[])){
+  const item=el('article',undefined,'admin-item');
+  item.append(el('strong',mail.subject||mail.event_type));
+  item.append(el('p',mail.event_type+' · '+mail.status+' · attempts '+mail.attempts,'admin-meta'));
+  item.append(el('p',mail.recipient_email+' · '+date(mail.created_at),'admin-meta'));
+  if(mail.last_error)item.append(el('p',mail.last_error,'admin-meta'));
+  if(mail.status==='failed')item.append(button('Retry email',async()=>{
+   await call('retry_email',{email_id:mail.id});say('Email queued for retry.');await refresh();
+  }));
+  emailQueue.append(item);
+ }
+ host.append(section('Email delivery queue',emailQueue));
  const official=el('div');const announcement=el('form',undefined,'admin-form');const at=el('input'),ab=el('textarea');at.placeholder='Announcement title';at.required=true;ab.placeholder='Official announcement';ab.required=true;const ap=el('button','Publish announcement','btn');ap.type='submit';announcement.append(at,ab,ap);announcement.addEventListener('submit',async e=>{e.preventDefault();await call('publish_announcement',{title:at.value,body:ab.value});at.value='';ab.value='';say('Announcement published.');await refresh()});
  const newsletter=el('form',undefined,'admin-form');const nt=el('input'),nb=el('textarea');nt.placeholder='Newsletter title';nt.required=true;nb.placeholder='Newsletter text';nb.required=true;const np=el('button','Publish newsletter','btn');np.type='submit';newsletter.append(nt,nb,np);newsletter.addEventListener('submit',async e=>{e.preventDefault();await call('publish_newsletter',{title:nt.value,body:nb.value});nt.value='';nb.value='';say('Newsletter published.');await refresh()});
  const poll=el('form',undefined,'admin-form');const pq=el('input'),po=el('textarea');pq.placeholder='Official poll question';pq.required=true;po.placeholder='One option per line (2–5 options)';po.required=true;const pp=el('button','Publish official poll','btn');pp.type='submit';poll.append(pq,po,pp);poll.addEventListener('submit',async e=>{e.preventDefault();await call('create_official_poll',{question:pq.value,options:po.value.split('\n').map(x=>x.trim()).filter(Boolean)});pq.value='';po.value='';say('Official poll published.');await refresh()});
@@ -155,7 +169,7 @@ function render(){
  const audit=el('div');for(const a of state.audit||[]){const item=el('p',a.action+' · '+a.entity_type+' · '+date(a.created_at),'admin-meta');audit.append(item)}if(!(state.audit||[]).length)audit.append(el('p','No administrative actions recorded yet.','admin-empty'));host.append(section('Administrative history',audit));
 }
 $('refresh').addEventListener('click',()=>refresh().catch(e=>say(e.message||'Could not refresh.',true)));
-$('publish-next').addEventListener('click',async()=>{if(!confirm('Publish the next scheduled fixture and start its 12-hour preparation countdown?'))return;try{await call('publish_next_fixture');say('Next fixture published and both players notified.');await refresh()}catch(e){say(e.message||'Could not publish the next fixture.',true)}});
+$('publish-next').addEventListener('click',async()=>{if(!confirm('Publish the next scheduled fixture and start its 12-hour preparation countdown?'))return;try{await call('publish_next_fixture');say('Next fixture published. Player notifications and email delivery have been queued.');await refresh()}catch(e){say(e.message||'Could not publish the next fixture.',true)}});
 try{
  const {data:{user},error:authError}=await db.auth.getUser();
  if(authError)throw authError;
