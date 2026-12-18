@@ -41,7 +41,7 @@ async function refresh(){
 function render(){
  const host=$('admin-content');host.replaceChildren();
  const stats=el('div',undefined,'admin-grid');
- for(const [label,value] of [['Players',(state.players||[]).filter(p=>['registered','active'].includes(p.status)&&!p.is_banned).length],['Waiting list',(state.players||[]).filter(p=>p.status==='waitlisted'&&!p.is_banned).length],['Fixtures',(state.matches||[]).length],['Screenshots pending',(state.reports||[]).length],['Open inbox',(state.inbox||[]).length]]){const c=el('div',undefined,'admin-stat');c.append(el('strong',String(value)),el('span',label));stats.append(c)}host.append(stats);
+ for(const [label,value] of [['Players',(state.players||[]).filter(p=>['registered','active'].includes(p.status)).length],['Waiting list',(state.players||[]).filter(p=>p.status==='waitlisted'&&!p.is_banned).length],['Fixtures',(state.matches||[]).length],['Screenshots pending',(state.reports||[]).length],['Open inbox',(state.inbox||[]).length]]){const c=el('div',undefined,'admin-stat');c.append(el('strong',String(value)),el('span',label));stats.append(c)}host.append(stats);
  const tournament=state.tournaments?.[0];
  const startForm=el('form',undefined,'admin-form');
  const startInput=el('input');startInput.type='datetime-local';startInput.value=tournament?.scheduled_start_at?new Date(new Date(tournament.scheduled_start_at).getTime()+3600000).toISOString().slice(0,16):'';
