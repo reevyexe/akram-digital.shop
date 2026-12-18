@@ -74,32 +74,36 @@
 @media(max-width:390px){.grid{grid-template-columns:1fr}.hero{min-height:410px}.top .wrap>.brand{min-width:108px}}
 @media(prefers-reduced-motion:reduce){.hero,.hero .steps li,.card{animation:none!important}.hero:before{animation:none!important}.hero-ctas a,.brand-logo-card{transition:none!important}}
 
-/* eFootball affiliate top-up centre */
+/* eFootball top-up — native Reevyexe visual language */
 .topup-en{display:block}.topup-ar{display:none}
 html[lang="ar"] .topup-en{display:none}html[lang="ar"] .topup-ar{display:block}
-.efootball-topup{position:relative;isolation:isolate;overflow:hidden;margin:0 0 32px;padding:clamp(20px,3vw,32px);border:1px solid #e9b85a35;border-radius:24px;background:radial-gradient(ellipse at 88% 0%,#9a6b242c,transparent 42%),linear-gradient(125deg,#171d2d 0%,#101827 55%,#151a29 100%);box-shadow:0 18px 48px #0003}
-.efootball-topup:before{content:"";position:absolute;inset:-40% auto auto 58%;width:360px;height:260px;background:#e8a83a12;filter:blur(50px);pointer-events:none;z-index:-1}
-.efootball-topup-head{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;margin-bottom:22px}
-.topup-kicker{margin:0 0 8px;color:#f2bd64;font-size:11px;font-weight:850;letter-spacing:.14em}
-.efootball-topup h2{margin:0 0 9px;color:#fff;font-size:clamp(24px,3.2vw,36px);letter-spacing:-.04em}
-.efootball-topup-head p:not(.topup-kicker){max-width:720px;margin:0;color:#b9c7dc;font-size:14px;line-height:1.75}
-.topup-main-cta{flex:none;display:inline-flex;align-items:center;gap:10px;padding:13px 18px;border-radius:999px;background:linear-gradient(110deg,#f1b84f,#e68a2c);color:#211608;text-decoration:none;font-size:13px;font-weight:850;box-shadow:0 10px 28px #e99c3430;transition:transform .2s ease,filter .2s ease}
-.topup-main-cta:hover{transform:translateY(-2px);filter:brightness(1.08)}
-.efootball-topup-grid{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}
-.topup-choice{min-height:205px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:19px;border:1px solid #a8bad01c;border-radius:17px;background:linear-gradient(145deg,#202b3d,#111a29);color:#f5f7fb;text-decoration:none;transition:transform .22s ease,border-color .22s ease,background .22s ease}
-.topup-choice:hover{transform:translateY(-4px);border-color:#efb24f77;background:linear-gradient(145deg,#2b3040,#151e2c)}
-.topup-choice-featured{border-color:#eab04b55;background:linear-gradient(145deg,#382b1b,#182131)}
-.topup-choice-icon{font-size:27px;line-height:1}
-.topup-choice-label{color:#e9b85f;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
-.topup-choice strong{font-size:17px;line-height:1.3}
-.topup-choice small{color:#aebed3;font-size:12px;line-height:1.65}
-.topup-choice-link{margin-top:auto;padding-top:8px;color:#f2c777;font-size:12px;font-weight:800}
-.topup-disclosure{margin:17px 0 0;color:#9eafc6;font-size:11px;line-height:1.7}
+.brand-logo-card[data-brand="ldshop"]{border-color:rgba(86,151,255,.24);background:linear-gradient(145deg,#142844,#0b1423)}
+.ldshop-wordmark{width:42px;height:42px;flex:none;display:grid;place-items:center;border:1px solid rgba(130,180,255,.28);border-radius:11px;background:linear-gradient(145deg,#347fff,#1d4f9c);color:#fff;font-size:20px;font-weight:900;letter-spacing:-.08em;box-shadow:0 6px 20px rgba(52,127,255,.22)}
+.efootball-topup{position:relative;isolation:isolate;overflow:hidden;margin:0 0 clamp(34px,5vw,68px);padding:clamp(22px,3vw,42px);border:1px solid rgba(130,174,255,.2);border-radius:28px;background:linear-gradient(115deg,rgba(19,34,58,.92),rgba(10,17,30,.92));box-shadow:0 24px 70px rgba(0,0,0,.2)}
+.efootball-topup:before{content:"";position:absolute;z-index:-1;inset:-45% -8% auto auto;width:min(620px,65vw);aspect-ratio:1;border:1px solid rgba(86,151,255,.16);border-radius:50%;box-shadow:0 0 0 34px rgba(86,151,255,.025),0 0 0 68px rgba(86,151,255,.018),0 0 100px rgba(52,127,255,.12);pointer-events:none}
+.efootball-topup:after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 28%,rgba(110,170,255,.055) 50%,transparent 72%);animation:rx-light-sweep 13s ease-in-out infinite}
+.efootball-topup-head{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:22px;margin-bottom:22px}
+.topup-kicker{margin:0 0 8px;color:#77aeff;font-size:11px;font-weight:800;letter-spacing:.16em}
+.efootball-topup h2{margin:0 0 9px;color:#f5f8ff;font-size:clamp(25px,3.2vw,38px);letter-spacing:-.045em}
+.efootball-topup-head p:not(.topup-kicker){max-width:720px;margin:0;color:#b9c7dc;font-size:14px;line-height:1.8}
+.topup-main-cta{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:13px 20px;border:1px solid rgba(174,207,255,.25);border-radius:999px;background:linear-gradient(110deg,#347fff,#69a8ff);color:#fff;text-decoration:none;font-size:13px;font-weight:800;box-shadow:0 12px 30px rgba(52,127,255,.24);transition:transform .22s ease,filter .22s ease,box-shadow .22s ease}
+.topup-main-cta:hover{transform:translateY(-3px);filter:brightness(1.08);box-shadow:0 16px 38px rgba(52,127,255,.32)}
+.efootball-topup-grid{position:relative;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px}
+.topup-choice{position:relative;min-height:190px;display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:20px;border:1px solid rgba(155,185,230,.15);border-radius:20px;background:linear-gradient(155deg,rgba(19,31,51,.96),rgba(9,15,27,.98));color:#f5f8ff;text-decoration:none;box-shadow:0 16px 42px rgba(0,0,0,.16);transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
+.topup-choice:hover{transform:translateY(-5px);border-color:rgba(86,151,255,.55);box-shadow:0 24px 55px rgba(0,0,0,.25),0 0 28px rgba(56,123,230,.08)}
+.topup-choice-featured{border-color:rgba(86,151,255,.38);background:radial-gradient(ellipse at 90% 0,rgba(52,127,255,.18),transparent 58%),linear-gradient(145deg,#142b4b,#0b1628)}
+.topup-choice-icon{display:grid;place-items:center;width:42px;height:42px;border:1px solid rgba(130,180,255,.2);border-radius:13px;background:rgba(52,127,255,.12);color:#8fc0ff;font-size:22px;line-height:1}
+.topup-choice-label{color:#83b6ff;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.topup-choice strong{font-family:var(--f-display);font-size:18px;line-height:1.35;letter-spacing:-.025em}
+.topup-choice small{color:#aebed3;font-size:12px;line-height:1.75}
+.topup-choice-link{margin-top:auto;padding-top:8px;color:#8fc0ff;font-size:12px;font-weight:800}
+.topup-disclosure{position:relative;margin:17px 0 0;padding-top:14px;border-top:1px solid rgba(150,180,225,.14);color:#9eafc6;font-size:11px;line-height:1.8}
 @media(max-width:760px){
- .efootball-topup{padding:17px;border-radius:19px;margin-bottom:24px}
+ .efootball-topup{padding:17px;border-radius:20px;margin-bottom:28px}
  .efootball-topup-head{align-items:flex-start;flex-direction:column;gap:15px}
- .topup-main-cta{width:100%;justify-content:center}
+ .topup-main-cta{width:100%}
  .efootball-topup-grid{grid-template-columns:1fr;gap:9px}
- .topup-choice{min-height:160px;padding:16px}
+ .topup-choice{min-height:0;padding:16px;border-radius:16px}
+ .topup-choice-featured{min-height:170px}
 }
-@media(prefers-reduced-motion:reduce){.topup-main-cta,.topup-choice{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.efootball-topup:after{animation:none}.topup-main-cta,.topup-choice{transition:none!important}}
