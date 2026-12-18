@@ -1,0 +1,73 @@
+/* Reevyexe cinematic storefront finish — layered on top of the existing shop styles. */
+:root{--rx-blue:#4b91ff;--rx-blue-soft:#8fc0ff;--rx-glass:rgba(12,22,39,.72)}
+body{background-color:#070b14}
+main.wrap{position:relative}
+.top{background:rgba(7,12,22,.82);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%)}
+.top .wrap{min-height:72px}
+.brand{letter-spacing:-.045em}
+.brand svg{filter:drop-shadow(0 0 13px rgba(75,145,255,.35))}
+.btn-ghost{border-radius:999px;transition:background .2s ease,border-color .2s ease,transform .2s ease}
+.btn-ghost:focus-visible,.btn:focus-visible,.hero-ctas a:focus-visible{outline:2px solid var(--rx-blue-soft);outline-offset:3px}
+.hero{isolation:isolate;box-shadow:0 34px 100px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.08)}
+.hero:before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(ellipse at 78% 48%,rgba(74,145,255,.22),transparent 36%),linear-gradient(110deg,transparent 30%,rgba(120,180,255,.07) 50%,transparent 70%);animation:rx-ambient 15s ease-in-out infinite}
+.hero:after{content:"";position:absolute;z-index:-1;inset:14px;border:1px solid rgba(177,207,255,.12);border-radius:inherit;pointer-events:none}
+.hero-eyebrow{color:#a6ceff;font-weight:800;letter-spacing:.19em}
+.hero h1{max-width:900px;text-shadow:0 10px 44px rgba(0,0,0,.32)}
+.hero-ctas{position:relative;z-index:1}
+.hero-ctas a{min-height:48px;padding:12px 22px;border-radius:999px;font-weight:750;transition:transform .22s ease,filter .22s ease,box-shadow .22s ease}
+.hero-cta-primary{background:linear-gradient(110deg,#347fff,#72b4ff);box-shadow:0 12px 30px rgba(52,127,255,.25)}
+.hero-cta-secondary{border:1px solid rgba(180,210,255,.35);background:rgba(255,255,255,.055);color:#f4f8ff;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.hero-ctas a:hover{transform:translateY(-3px);filter:brightness(1.08)}
+.brand-showcase,.redotpay-service{box-shadow:0 24px 72px rgba(0,0,0,.2)}
+.brand-logo-card{position:relative;z-index:1;min-width:0;min-height:82px;display:flex;align-items:center;gap:13px;padding:14px 16px;border:1px solid rgba(160,193,238,.16);border-radius:17px;background:linear-gradient(145deg,rgba(20,36,59,.96),rgba(9,18,32,.96));transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease}
+.brand-logo-card:hover{transform:translateY(-4px);border-color:rgba(110,172,255,.55);box-shadow:0 14px 34px rgba(0,0,0,.22)}
+.brand-logo-card[data-brand="redotpay"]{border-color:rgba(255,154,154,.25);background:linear-gradient(145deg,#291b27,#111827)}
+.brand-logo-card .provider-wordmark{flex:0 0 auto;min-width:88px;min-height:42px;padding:6px 9px;border:1px solid rgba(255,255,255,.12);border-radius:11px;background:rgba(255,255,255,.035);font-size:18px;letter-spacing:-.04em}
+.brand-logo-copy{display:grid;gap:4px;min-width:0}
+.brand-logo-copy strong{font-size:15px;letter-spacing:-.025em}
+.brand-logo-copy small{color:#a9bddb;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.brand-logo-card[data-brand="surfshark"] .provider-wordmark{color:#65d7c5}
+.brand-logo-card[data-brand="adguard"] .provider-wordmark{color:#8fc0ff}
+.brand-logo-card[data-brand="redotpay"] .provider-wordmark{color:#ffaaaa}
+.brand-disclaimer{line-height:1.8}
+.catalog-intro{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:clamp(38px,6vw,78px) 0 18px}
+.catalog-intro h2{font-size:clamp(27px,4vw,46px);letter-spacing:-.05em}
+.catalog-intro p{max-width:480px;margin:0;color:var(--muted);line-height:1.8}
+.catalog-intro .eyebrow{margin:0 0 7px}
+.catalog-intro .catalog-ar{display:none}
+html[lang="ar"] .catalog-intro .catalog-en{display:none}
+html[lang="ar"] .catalog-intro .catalog-ar{display:block}
+.catalog-tools{margin-top:12px}
+.grid{align-items:stretch}
+.card{border-radius:22px;box-shadow:0 16px 42px rgba(0,0,0,.18)}
+.card .tile{position:relative;isolation:isolate}
+.card .tile:after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 50% 45%,rgba(110,170,255,.14),transparent 58%)}
+.card .body{gap:12px}
+.card .body .btn{margin-top:5px}
+.card.partner .body{background:linear-gradient(180deg,rgba(240,185,104,.025),transparent)}
+.tab{transition:transform .2s ease,border-color .2s ease,background .2s ease}
+.tab:hover{transform:translateY(-2px)}
+.info{align-items:stretch}
+.panel{position:relative;overflow:hidden;min-height:220px}
+.panel:before{content:"";position:absolute;inset-inline-end:-90px;top:-110px;width:220px;aspect-ratio:1;border:1px solid rgba(100,160,255,.12);border-radius:50%;box-shadow:0 0 0 26px rgba(100,160,255,.025),0 0 0 52px rgba(100,160,255,.018);pointer-events:none}
+.panel>*{position:relative}
+#contact{border-color:rgba(91,155,255,.28);background:linear-gradient(145deg,rgba(20,42,70,.96),rgba(9,17,30,.98))}
+.actions{gap:10px}
+.foot{align-items:center;line-height:1.8}
+.bot-launch,.order-launch{border:1px solid rgba(190,215,255,.2);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.7,.2,1)}
+.reveal.is-visible{opacity:1;transform:none}
+@keyframes rx-ambient{0%,100%{opacity:.45;transform:translateX(-1%)}50%{opacity:1;transform:translateX(1%)}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.card{transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}.card:hover{transform:translateY(-6px)}}
+@media(max-width:760px){
+ .top .wrap{min-height:62px}
+ .brand-logo-card{min-height:72px;padding:10px 11px;gap:9px}
+ .brand-logo-card .provider-wordmark{min-width:72px;font-size:15px}
+ .brand-logo-copy strong{font-size:13px}
+ .catalog-intro{display:block;margin-top:42px}
+ .catalog-intro p{margin-top:8px}
+ .hero:after{inset:9px}
+ .panel{min-height:0}
+}
+@media(max-width:390px){.brand-logo-card{gap:7px;padding:9px}.brand-logo-card .provider-wordmark{min-width:64px;font-size:13px}.brand-logo-copy small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.hero:before{animation:none}.reveal,.reveal.is-visible{opacity:1;transform:none;transition:none}.brand-logo-card,.hero-ctas a,.btn-ghost,.card,.tab{transition:none}}
