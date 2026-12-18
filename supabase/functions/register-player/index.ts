@@ -49,7 +49,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: tournament, error: tournamentError } = await admin
       .from("tournaments").select("id,max_players,status,rules_version")
-      .eq("status", "registration_open").order("created_at", { ascending: true }).limit(1).maybeSingle();
+      .in("status", ["registration_open", "registration_closed"]).order("created_at", { ascending: true }).limit(1).maybeSingle();
     if (tournamentError) throw tournamentError;
     if (!tournament) return jsonResponse({ error: "Registration is not currently open." }, 409, origin);
     if (!tournament.rules_version) {
@@ -84,7 +84,9 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({
           error: drawBlocked
             ? registrationError.message
-            : "The tournament is full or registration is closed."
+            : registrationError.message?.includes("waiting list")
+              ? registrationError.message
+              : "The tournament is full or registration is closed."
         }, 409, origin);
       }
       throw registrationError;
@@ -105,7 +107,7 @@ Deno.serve(async (req: Request) => {
             from,
             to: [user.email],
             subject: "Welcome to Reevyexe Arena",
-            html: `<p>Hello ${escapeHtml(displayName)},</p><p>Your Reevyexe Arena player account is registered.</p><p>Your selected base team is saved. The tournament draw and fixtures will appear in your Arena account when published.</p><p><a href="https://reevyexe.store/tournament/profile.html?id=${encodeURIComponent(user.id)}">View your player profile</a></p>`
+            html: `<p>Hello ${escapeHtml(displayName)},</p><p>${player.status === "waitlisted" ? "Your Reevyexe Arena account has been added to the waiting list. Your place is not confirmed yet; the organiser will promote players if a tournament place becomes available." : "Your Reevyexe Arena player account is registered."}</p><p>Your selected base team is saved. ${player.status === "waitlisted" ? "You will receive an Arena notification if you are promoted." : "The tournament draw and fixtures will appear in your Arena account when published."}</p><p><a href="https://reevyexe.store/tournament/profile.html?id=${encodeURIComponent(user.id)}">View your player profile</a></p>`
           })
         });
         emailSent = mail.ok;
@@ -119,6 +121,7 @@ Deno.serve(async (req: Request) => {
       player,
       email_sent: emailSent,
       registration_limit: tournament.max_players,
+      waitlisted: player.status === "waitlisted",
       profile_url: "/tournament/profile.html?id=" + encodeURIComponent(user.id)
     }, 201, origin);
   } catch (error) {
