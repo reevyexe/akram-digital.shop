@@ -5,3 +5,12 @@ verify_jwt = true
 
 [functions.submit-enquiry]
 verify_jwt = false
+
+[functions.arena-admin]
+verify_jwt = true
+
+[functions.arena-draw]
+verify_jwt = true
+
+[functions.arena-draw-worker]
+verify_jwt = false
