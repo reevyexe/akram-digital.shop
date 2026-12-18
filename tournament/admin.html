@@ -140,12 +140,13 @@ function render(){
   item.append(heading,meta);
   const actions=el('div',undefined,'admin-actions');actions.classList.add('admin-player-actions');
   actions.append(button('Issue warning',async()=>{const reason=prompt('Warning reason:');if(!reason)return;await call('player_action',{player_id:p.id,decision:'warn',reason});await refresh()}));
-  const canBan=['registered','active','waitlisted'].includes(p.status)&&!p.is_banned;
-  const banButton=button(p.is_banned?'Already banned':canBan?'Ban player':'Not eligible',async()=>{
+  const canBan=p.is_banned||['registered','active','waitlisted'].includes(p.status);
+  const banButton=button(p.is_banned?'Verify ban':'Ban player',async()=>{
    if(!canBan)return;
-   if(!confirm('Ban '+p.display_name+' from Reevyexe Arena? This blocks sign-in and removes tournament eligibility.'))return;
-   const reason=prompt('Reason for ban:')||'Administrator decision';
-   await call('player_action',{player_id:p.id,decision:'ban',reason});say('Player banned and removed from tournament eligibility.');await refresh();
+   if(!confirm(p.is_banned?'Verify and repair the account ban for '+p.display_name+'?':'Ban '+p.display_name+' from Reevyexe Arena? This blocks sign-in and removes tournament eligibility.'))return;
+   const reason=p.is_banned?'Owner requested Auth ban verification':prompt('Reason for ban:')||'Administrator decision';
+   await call('player_action',{player_id:p.id,decision:'ban',reason});
+   say(p.is_banned?'Account ban status verified.':'Player banned and removed from tournament eligibility.');await refresh();
   },'btn secondary');
   banButton.disabled=!canBan;actions.append(banButton);
   actions.append(button('Delete account',async()=>{
