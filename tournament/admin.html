@@ -9,6 +9,7 @@
 <body><header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="index.html">Tournament</a><a href="fixtures.html">Fixtures</a><a href="community.html">Players</a><a href="hub.html">Hub</a><a href="official.html">Official</a><a href="profile.html">My profile</a><a class="back" href="../">Back to Shop</a></nav></div></header>
 <main id="admin-app" class="wrap app-main" hidden><div class="admin-shell"><span class="eyebrow">PRIVATE CONTROL ROOM</span><h1>Arena administration</h1><p class="lead">Manage tournament fixtures, verified results, players, community content and official updates.</p>
 <div class="admin-actions"><button id="refresh" class="btn secondary" type="button">Refresh data</button><button id="publish-next" class="btn" type="button">Publish next fixture</button></div>
+<section class="admin-panel" id="email-test-panel"><h2>Transactional email test</h2><p class="admin-empty">Send one configuration test to reevy2024@gmail.com. This does not create tournament records or trigger the draw worker.</p><div class="admin-actions"><button id="send-email-test" class="btn secondary" type="button">Send test email</button></div><p id="email-test-status" class="admin-meta" role="status" aria-live="polite">Ready — owner verification is required by the server.</p></section>
 <p id="admin-status" class="app-status" role="status" aria-live="polite"></p><div id="admin-content"><p class="admin-empty">Checking administrator access…</p></div>
 </div></main><main id="admin-denied" class="wrap app-main" hidden><section class="admin-panel"><span class="eyebrow">RESTRICTED AREA</span><h1>Site owner access only</h1><p class="lead">The Reevyexe Arena administration area is available only to the site owner.</p><a class="btn" href="./">Return to Arena</a></section></main><footer class="wrap foot"><span>© 2026 Reevyexe Arena · Administrator area</span><a href="./">Arena homepage</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script><script src="assets/tournament-auth-nav.js"></script>
@@ -170,6 +171,23 @@ function render(){
 }
 $('refresh').addEventListener('click',()=>refresh().catch(e=>say(e.message||'Could not refresh.',true)));
 $('publish-next').addEventListener('click',async()=>{if(!confirm('Publish the next scheduled fixture and start its 12-hour preparation countdown?'))return;try{await call('publish_next_fixture');say('Next fixture published. Player notifications and email delivery have been queued.');await refresh()}catch(e){say(e.message||'Could not publish the next fixture.',true)}});
+const emailTestButton=$('send-email-test'),emailTestStatus=$('email-test-status');
+emailTestButton.addEventListener('click',async()=>{
+ if(!confirm('Send the one-time Reevyexe Arena email test to reevy2024@gmail.com?'))return;
+ emailTestButton.disabled=true;emailTestStatus.textContent='Sending test email…';
+ try{
+  const {data,error}=await db.functions.invoke('arena-email-test',{body:{}});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.error||'The email test was not accepted.');
+  emailTestStatus.textContent='Resend accepted the test for '+data.recipient+'. Message ID: '+(data.provider_id||'not supplied')+'. Check inbox and spam.';
+  emailTestStatus.classList.remove('error');
+  emailTestButton.textContent='Test accepted by Resend';
+ }catch(error){
+  emailTestStatus.textContent=error.message||'Email test failed.';
+  emailTestStatus.classList.add('error');
+  emailTestButton.disabled=false;
+ }
+});
 try{
  const {data:{user},error:authError}=await db.auth.getUser();
  if(authError)throw authError;
