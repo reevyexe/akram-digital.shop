@@ -1,0 +1,103 @@
+/* Mobile composition correction — storefront only. Keeps existing controls and shop logic intact. */
+@media (max-width: 760px) {
+  html { scroll-padding-top: 112px; }
+  body { padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
+  .top { position: sticky; top: env(safe-area-inset-top, 0px); }
+  .top .wrap {
+    min-height: 0;
+    padding-block: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+  }
+  .brand {
+    order: 0;
+    flex: 1 0 100%;
+    min-height: 36px;
+    margin: 0;
+    font-size: 17px;
+  }
+  #lang-btn, #contact-link, #tournament-link, #cart-btn {
+    order: 1;
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 36px;
+    padding: 6px 10px;
+    justify-content: center;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  #cart-btn { margin-inline-start: auto; }
+  #cart-label { display: none; }
+  #cart-count { min-width: 21px; height: 21px; }
+  .hero {
+    margin-block: 18px 18px;
+    padding: 27px 21px 24px;
+    gap: 13px;
+    border-radius: 23px;
+  }
+  .hero-eyebrow {
+    font-size: 10px;
+    line-height: 1.65;
+    letter-spacing: .13em;
+    overflow-wrap: anywhere;
+  }
+  .hero h1 {
+    font-size: clamp(31px, 8.2vw, 39px);
+    line-height: 1.22;
+    letter-spacing: -.035em;
+  }
+  .hero p { font-size: 15px; line-height: 1.75; }
+  .hero-ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    align-items: stretch;
+  }
+  .hero-ctas a {
+    flex: 1 1 100%;
+    min-height: 46px;
+    padding: 10px 15px;
+    font-size: 14px;
+  }
+  .steps {
+    display: grid;
+    gap: 7px;
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .brand-showcase, .redotpay-service { margin-block: 20px; }
+  .catalog-intro { margin-top: 30px; }
+  .bot-launch {
+    inset-inline-end: 12px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(50vw - 20px);
+    padding: 10px 13px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .order-launch {
+    inset-inline-start: 12px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(50vw - 20px);
+    padding: 10px 12px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .bot-panel { bottom: calc(138px + env(safe-area-inset-bottom, 0px)); }
+  .order-panel { bottom: calc(138px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 390px) {
+  .top .wrap { gap: 6px; }
+  #lang-btn, #contact-link, #tournament-link, #cart-btn {
+    padding-inline: 8px;
+    font-size: 11px;
+  }
+  .hero { padding-inline: 18px; }
+  .hero h1 { font-size: clamp(29px, 8vw, 35px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero:before { animation: none; }
+}
