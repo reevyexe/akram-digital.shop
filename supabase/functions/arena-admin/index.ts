@@ -40,26 +40,6 @@ async function runAdminOperation(admin:any,userId:string,action:string,payload:J
   return jsonResponse(data,status,origin);
 }
 
-async function sendFixtureEmail(admin: any, playerIds: string[], fixture: any) {
-  const key = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("RESEND_FROM_EMAIL");
-  if (!key || !from) return false;
-  const { data: p1 } = await admin.auth.admin.getUserById(playerIds[0]);
-  const { data: p2 } = await admin.auth.admin.getUserById(playerIds[1]);
-  const recipients = [p1?.user?.email,p2?.user?.email].filter(Boolean);
-  if (!recipients.length) return false;
-  const response = await fetch("https://api.resend.com/emails",{
-    method:"POST",
-    headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
-    body:JSON.stringify({
-      from,to:recipients,subject:"Your Reevyexe Arena fixture is ready",
-      html:`<p>Your Reevyexe Arena fixture has been published.</p><p>Open the <a href="https://reevyexe.store/tournament/fixtures.html">fixture centre</a> to see your opponent and countdown. Times use Algeria time (GMT+1).</p>`
-    })
-  });
-  if (!response.ok) throw new Error("Fixture email could not be sent.");
-  return true;
-}
-
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   let action = "unknown";
@@ -82,9 +62,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "overview") {
-      const [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance] = await Promise.all([
-        admin.from("tournaments").select("id,name,status,max_players,starts_on,scheduled_start_at,registration_closed_at,draw_at,timezone").order("created_at",{ascending:false}),
-        admin.from("players").select("id,display_name,status,tournament_id,group_id,club_id,instagram_url,availability_status,warning_count,inactive_match_count,is_banned,created_at").order("created_at"),
+      const [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox] = await Promise.all([
+        admin.from("tournaments").select("id,name,status,max_players,starts_on,scheduled_start_at,registration_closed_at,draw_at,draw_scheduled_at,timezone").order("created_at",{ascending:false}),
+        admin.from("players").select("id,display_name,status,tournament_id,group_id,club_id,instagram_url,email_verified,rules_accepted_at,rules_version,availability_status,warning_count,inactive_match_count,is_banned,created_at").order("created_at"),
         admin.from("arena_player_directory").select("id,display_name,tournament_id,group_id,status,club_id,base_team_name,instagram_url,availability_status,is_archived"),
         admin.from("groups").select("id,tournament_id,name").order("name"),
         admin.from("matches").select("id,tournament_id,group_id,player_1,player_2,player_1_archived_id,player_2_archived_id,score_1,score_2,status,stage,match_number,scheduled_at,preparation_started_at,result_deadline_at,screenshot_submitted_at,next_fixture_due_at,winner_player_id,winner_player_id_archived,is_surrender,no_show_resolution").order("created_at"),
@@ -96,15 +76,18 @@ Deno.serve(async (req: Request) => {
         admin.from("community_polls").select("*").eq("is_official",true).order("created_at",{ascending:false}).limit(50),
         admin.from("community_posts").select("id,author_id,body,is_pinned,created_at").order("created_at",{ascending:false}).limit(100),
         admin.from("admin_audit_log").select("*").order("created_at",{ascending:false}).limit(100),
-        admin.from("match_attendance").select("*").order("checked_in_at",{ascending:false}).limit(200)
+        admin.from("match_attendance").select("*").order("checked_in_at",{ascending:false}).limit(200),
+        admin.from("arena_automation_log").select("id,tournament_id,task,status,attempt,details,created_at").order("created_at",{ascending:false}).limit(100),
+        admin.from("arena_group_standings").select("*"),
+        admin.from("arena_draw_email_outbox").select("id,tournament_id,user_id,recipient_email,event_type,subject,status,attempts,last_error,created_at,sent_at").order("created_at",{ascending:false}).limit(100)
       ]);
-      for (const r of [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance]) if (r.error) throw r.error;
+      for (const r of [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox]) if (r.error) throw r.error;
       const evidence = await Promise.all((reports.data||[]).map(async (r:any)=>{
         if(!r.screenshot_path) return {...r,screenshot_url:null};
         const {data,error}=await admin.storage.from("arena-match-evidence").createSignedUrl(r.screenshot_path,600);
         return {...r,screenshot_url:error?null:data?.signedUrl||null};
       }));
-      return jsonResponse({success:true,role:roleRow.role,tournaments:tournaments.data,players:players.data,directory:directory.data,groups:groups.data,matches:matches.data,reports:evidence,inbox:inbox.data,moderation:moderation.data,announcements:announcements.data,newsletters:newsletters.data,polls:polls.data,posts:posts.data,audit:audit.data,attendance:attendance.data},200,origin);
+      return jsonResponse({success:true,role:roleRow.role,tournaments:tournaments.data,players:players.data,directory:directory.data,groups:groups.data,matches:matches.data,reports:evidence,inbox:inbox.data,moderation:moderation.data,announcements:announcements.data,newsletters:newsletters.data,polls:polls.data,posts:posts.data,audit:audit.data,attendance:attendance.data,automation_logs:automationLogs.data,standings:standings.data,email_outbox:emailOutbox.data},200,origin);
     }
 
     if (action === "review_result") {
@@ -152,10 +135,41 @@ Deno.serve(async (req: Request) => {
       if(publishError)throw publishError;
       if(!published?.success)return corsError(published?.message||"The next fixture could not be published.",published?.status||409,origin);
       const fixture=published.fixture;
-      let emailSent=false;
-      try { emailSent=await sendFixtureEmail(admin,[fixture.player_1,fixture.player_2],fixture); }
-      catch(emailError) { console.error("fixture email delivery failed",errorMeta(emailError)); }
-      return jsonResponse({success:true,fixture,email_sent:emailSent},200,origin);
+      return jsonResponse({success:true,fixture,email_queued:true},200,origin);
+    }
+
+    if (action === "retry_email") {
+      const emailId=String(body.email_id||"");
+      if(!emailId)return corsError("Choose an email delivery record.",400,origin);
+      const {data:mail,error:mailError}=await admin.from("arena_draw_email_outbox")
+        .select("id,status").eq("id",emailId).maybeSingle();
+      if(mailError)throw mailError;
+      if(!mail)return corsError("Email delivery record not found.",404,origin);
+      if(mail.status==="sent")return corsError("This email has already been sent.",409,origin);
+      const {error:updateError}=await admin.from("arena_draw_email_outbox").update({
+        status:"pending",attempts:0,next_attempt_at:new Date().toISOString(),last_error:null
+      }).eq("id",emailId);
+      if(updateError)throw updateError;
+      await writeAudit(admin,user.id,"retry_arena_email","email_outbox",emailId,{});
+      return jsonResponse({success:true,message:"Email queued for retry."},200,origin);
+    }
+
+    if (action === "resolve_group_qualification") {
+      const tournamentId=String(body.tournament_id||"");
+      const groupId=String(body.group_id||"");
+      const firstPlayerId=String(body.first_player_id||"");
+      const secondPlayerId=String(body.second_player_id||"");
+      const reason=String(body.reason||"").trim().slice(0,1000);
+      if(!tournamentId||!groupId||!firstPlayerId||!secondPlayerId||!reason){
+        return corsError("Choose a tournament, group, two qualifiers and enter the decision reason.",400,origin);
+      }
+      const {data:decision,error:decisionError}=await admin.rpc("set_arena_group_qualification_override",{
+        p_admin_id:user.id,p_tournament_id:tournamentId,p_group_id:groupId,
+        p_first_player_id:firstPlayerId,p_second_player_id:secondPlayerId,p_reason:reason
+      });
+      if(decisionError)throw decisionError;
+      if(!decision?.success)return corsError(decision?.message||"The qualification decision could not be saved.",decision?.status||409,origin);
+      return jsonResponse(decision,200,origin);
     }
 
     if (action === "pin_post") {
