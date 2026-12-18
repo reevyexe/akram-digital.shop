@@ -48,7 +48,7 @@ function render(){
  startForm.addEventListener('submit',async e=>{e.preventDefault();if(!tournament){say('No tournament found.',true);return}if(!startInput.value){say('Choose a start date and time.',true);return}await call('set_tournament_start',{tournament_id:tournament.id,scheduled_start_at:new Date(startInput.value+':00+01:00').toISOString()});say('Tournament start time saved.');await refresh()});
  host.append(section('Tournament schedule',startForm));
  const drawPanel=el('div',undefined,'admin-form');
- const eligibleCount=(state.players||[]).filter(p=>(p.status==='registered'||p.status==='active')
+ const eligibleCount=(state.players||[]).filter(p=>p.tournament_id===tournament?.id&&(p.status==='registered'||p.status==='active')
    &&p.email_verified===true&&p.club_id&&p.instagram_url&&p.rules_accepted_at
    &&p.rules_version===tournament?.rules_version&&!p.is_banned).length;
  const drawInfo=el('p',eligibleCount+' / 16 eligible players. All 16 must have verified email, a base team, Instagram and current rules acceptance.','admin-empty');
