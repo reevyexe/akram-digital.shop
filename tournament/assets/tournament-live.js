@@ -29,7 +29,8 @@
       .from('arena_player_directory')
       .select('id', { count: 'exact', head: true })
       .eq('tournament_id', event.id)
-      .in('status', ['registered', 'active']);
+      .in('status', ['registered', 'active'])
+      .not('id', 'in', '(11e73031-3794-466f-a336-eeb383c49a6d,bfdf2d3a-e9d4-4a48-aa58-a4fae26e4e59)');
     if (countError) throw countError;
     const joined = count ?? 0;
     const capacity = event.max_players ?? 16;
