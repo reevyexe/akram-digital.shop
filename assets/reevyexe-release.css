@@ -31,7 +31,7 @@
 .brand-heading h2{font-size:clamp(20px,2.5vw,28px)}
 .brand-logos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 8px}
 .brand-logo-card{min-height:76px;display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid rgba(160,193,238,.14);border-radius:15px;background:linear-gradient(145deg,#14243b,#0b1423);transition:transform .22s ease,border-color .22s ease}
-.brand-logo-card:hover{transform:translateY(-3px);border-color:#6eacff77}
+.brand-logo-card{text-decoration:none;color:inherit}.brand-logo-card:hover{transform:translateY(-3px);border-color:#6eacff77}
 .provider-mark{width:42px;height:42px;flex:none}
 .brand-logo-copy{display:grid;gap:3px;min-width:0}
 .brand-logo-copy strong{font-size:16px;letter-spacing:-.03em;color:#f4f8ff}
@@ -39,7 +39,7 @@
 .brand-logo-card[data-brand="surfshark"] .provider-mark{color:#65d7c5}
 .brand-logo-card[data-brand="adguard"] .provider-mark{color:#7bb7ff}
 .brand-logo-card[data-brand="redotpay"] .provider-mark{color:#ff9a9a}
-.brand-logo-card[data-brand="redotpay"]{border-color:#ff9a9a33;background:linear-gradient(145deg,#291b27,#111827)}
+.brand-logo-card[data-brand="redotpay"]{border-color:#ff9a9a33;background:linear-gradient(145deg,#291b27,#111827)}\n.brand-logo-card[data-brand="ldshop"]{border-color:#f3b34a44;background:linear-gradient(145deg,#2a2418,#111827)}\n.ldshop-wordmark{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,#f5bd57,#e58c27);color:#17120a;font-size:20px;font-weight:900;letter-spacing:-.08em}
 .brand-disclaimer{margin:8px 0 0;color:#aebfd8;font-size:11px;line-height:1.7}
 .top .wrap{flex-wrap:nowrap;min-height:68px;gap:10px}
 .top .wrap>.brand{flex:1 1 auto;min-width:130px}
