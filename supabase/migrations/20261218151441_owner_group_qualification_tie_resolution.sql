@@ -18,7 +18,7 @@ CREATE OR REPLACE FUNCTION public.set_arena_group_qualification_override(
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
 AS $function$
-DECLARE group_name_value text;tied_count integer;
+DECLARE group_name_value text;qualification_tie_rows integer;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.tournament_admins WHERE user_id=p_admin_id AND role='owner') THEN
   RAISE EXCEPTION 'Owner access required' USING ERRCODE='42501';
@@ -35,13 +35,13 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM public.arena_group_standings s WHERE s.tournament_id=p_tournament_id AND s.group_id=p_group_id AND s.player_id=p_second_player_id) THEN
   RETURN jsonb_build_object('success',false,'status',400,'message','Both qualifiers must belong to the selected group.');
  END IF;
- SELECT count(*) INTO tied_count FROM (
+ SELECT count(*) INTO qualification_tie_rows FROM (
   SELECT rank() OVER(ORDER BY points DESC,goal_difference DESC,goals_for DESC) AS qualification_rank,
-   count(*) OVER(PARTITION BY points,goal_difference,goals_for) AS tied_count
+   count(*) OVER(PARTITION BY points,goal_difference,goals_for) AS same_stat_count
   FROM public.arena_group_standings WHERE tournament_id=p_tournament_id AND group_name=group_name_value
    AND status IN ('registered','active','waitlisted')
- ) ranked WHERE qualification_rank<=2 AND tied_count>1;
- IF tied_count=0 THEN RETURN jsonb_build_object('success',false,'status',409,'message','This group has no unresolved tie affecting qualification.'); END IF;
+ ) ranked WHERE qualification_rank<=2 AND same_stat_count>1;
+ IF qualification_tie_rows=0 THEN RETURN jsonb_build_object('success',false,'status',409,'message','This group has no unresolved tie affecting qualification.'); END IF;
  INSERT INTO public.arena_group_qualification_overrides(tournament_id,group_id,first_player_id,second_player_id,admin_user_id,reason)
  VALUES(p_tournament_id,p_group_id,p_first_player_id,p_second_player_id,p_admin_id,btrim(p_reason))
  ON CONFLICT(tournament_id,group_id) DO UPDATE SET first_player_id=EXCLUDED.first_player_id,
