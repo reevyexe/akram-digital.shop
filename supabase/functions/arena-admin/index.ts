@@ -62,7 +62,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "overview") {
-      const [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox] = await Promise.all([
+      const [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox,adminUsers] = await Promise.all([
         admin.from("tournaments").select("id,name,status,max_players,starts_on,scheduled_start_at,registration_closed_at,draw_at,draw_scheduled_at,rules_version,timezone").order("created_at",{ascending:false}),
         admin.from("players").select("id,display_name,status,tournament_id,group_id,club_id,instagram_url,email_verified,rules_accepted_at,rules_version,availability_status,warning_count,inactive_match_count,is_banned,team_power,created_at").order("created_at"),
         admin.from("arena_player_directory").select("id,display_name,tournament_id,group_id,status,club_id,base_team_name,instagram_url,availability_status,is_archived,team_power"),
@@ -79,15 +79,16 @@ Deno.serve(async (req: Request) => {
         admin.from("match_attendance").select("*").order("checked_in_at",{ascending:false}).limit(200),
         admin.from("arena_automation_log").select("id,tournament_id,task,status,attempt,details,created_at").order("created_at",{ascending:false}).limit(100),
         admin.from("arena_group_standings").select("*"),
-        admin.from("arena_draw_email_outbox").select("id,tournament_id,user_id,recipient_email,event_type,subject,status,attempts,last_error,created_at,sent_at").order("created_at",{ascending:false}).limit(100)
+        admin.from("arena_draw_email_outbox").select("id,tournament_id,user_id,recipient_email,event_type,subject,status,attempts,last_error,created_at,sent_at").order("created_at",{ascending:false}).limit(100),
+        admin.from("tournament_admins").select("user_id,role").order("created_at")
       ]);
-      for (const r of [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox]) if (r.error) throw r.error;
+      for (const r of [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox,adminUsers]) if (r.error) throw r.error;
       const evidence = await Promise.all((reports.data||[]).map(async (r:any)=>{
         if(!r.screenshot_path) return {...r,screenshot_url:null};
         const {data,error}=await admin.storage.from("arena-match-evidence").createSignedUrl(r.screenshot_path,600);
         return {...r,screenshot_url:error?null:data?.signedUrl||null};
       }));
-      return jsonResponse({success:true,role:roleRow.role,tournaments:tournaments.data,players:players.data,directory:directory.data,groups:groups.data,matches:matches.data,reports:evidence,inbox:inbox.data,moderation:moderation.data,announcements:announcements.data,newsletters:newsletters.data,polls:polls.data,posts:posts.data,audit:audit.data,attendance:attendance.data,automation_logs:automationLogs.data,standings:standings.data,email_outbox:emailOutbox.data},200,origin);
+      return jsonResponse({success:true,role:roleRow.role,tournaments:tournaments.data,players:players.data,directory:directory.data,groups:groups.data,matches:matches.data,reports:evidence,inbox:inbox.data,moderation:moderation.data,announcements:announcements.data,newsletters:newsletters.data,polls:polls.data,posts:posts.data,audit:audit.data,attendance:attendance.data,automation_logs:automationLogs.data,standings:standings.data,email_outbox:emailOutbox.data,admin_users:adminUsers.data},200,origin);
     }
 
     if (action === "review_result") {
