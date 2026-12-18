@@ -27,7 +27,13 @@ async function refresh(){
  say('Loading administrator data…');
  const data=await call('overview');state=data;
  state.playerMap=Object.fromEntries((data.directory||data.players||[]).map(p=>[p.id,p]));
- state.matchMap=Object.fromEntries((data.matches||[]).map(m=>[m.id,m]));
+ const groupNames=Object.fromEntries((data.groups||[]).map(g=>[g.id,g.name]));
+ const stageRank={group:0,quarter_final:1,semi_final:2,final:3};
+ state.matches=(data.matches||[]).sort((a,b)=>(stageRank[a.stage]??9)-(stageRank[b.stage]??9)
+   ||String(groupNames[a.group_id]||'').localeCompare(String(groupNames[b.group_id]||''))
+   ||(a.match_number??9999)-(b.match_number??9999)
+   ||String(a.created_at||'').localeCompare(String(b.created_at||'')));
+ state.matchMap=Object.fromEntries(state.matches.map(m=>[m.id,m]));
  render();say('Administrator data refreshed.');
 }
 function render(){
@@ -42,9 +48,14 @@ function render(){
  startForm.addEventListener('submit',async e=>{e.preventDefault();if(!tournament){say('No tournament found.',true);return}if(!startInput.value){say('Choose a start date and time.',true);return}await call('set_tournament_start',{tournament_id:tournament.id,scheduled_start_at:new Date(startInput.value+':00+01:00').toISOString()});say('Tournament start time saved.');await refresh()});
  host.append(section('Tournament schedule',startForm));
  const drawPanel=el('div',undefined,'admin-form');
- const eligibleCount=(state.players||[]).filter(p=>p.status==='registered').length;
- const drawInfo=el('p',eligibleCount+' / 16 registered players. The secure generator additionally checks verified email, Instagram URL, base-team selection and rules acceptance.','admin-empty');
- const drawButton=button('Generate groups and 24 group fixtures',async()=>{
+ const eligibleCount=(state.players||[]).filter(p=>p.tournament_id===tournament?.id&&(p.status==='registered'||p.status==='active')
+   &&p.email_verified===true&&p.club_id&&p.instagram_url&&p.rules_accepted_at
+   &&p.rules_version===tournament?.rules_version&&!p.is_banned).length;
+ const drawInfo=el('p',eligibleCount+' / 16 eligible players. All 16 must have verified email, a base team, Instagram and current rules acceptance.','admin-empty');
+ const drawTime=el('p',tournament?.draw_scheduled_at?'Scheduled draw: '+date(tournament.draw_scheduled_at)+' · Algeria time (GMT+1)':'The draw will be scheduled automatically when the 16th eligible player registers.','admin-meta');
+ const drawDue=!!tournament?.draw_scheduled_at&&new Date(tournament.draw_scheduled_at).getTime()<=Date.now();
+ const drawExists=(state.groups||[]).some(g=>g.tournament_id===tournament?.id);
+ const drawButton=button(drawExists?'Draw already published':'Retry scheduled draw',async()=>{
    if(!tournament){say('No tournament found.',true);return}
    if(!confirm('Generate and permanently lock the random draw for 4 groups of 4? This creates all 24 group-stage fixtures and cannot be undone.'))return;
    drawButton.disabled=true;drawButton.textContent='Generating draw…';
@@ -54,10 +65,51 @@ function render(){
      if(data?.error||data?.success===false)throw new Error(data?.error||data?.message||'The draw could not be generated.');
      say('Draw generated and locked. Four groups and '+data.group_fixtures+' fixtures created.');
      await refresh();
-   }catch(e){say(e.message||'The draw could not be generated.',true);drawButton.disabled=false;drawButton.textContent='Generate groups and 24 group fixtures'}
+   }catch(e){say(e.message||'The draw could not be generated.',true);drawButton.disabled=false;drawButton.textContent='Retry scheduled draw'}
  });
- drawPanel.append(drawInfo,drawButton,el('p','This button remains unavailable until the tournament has exactly 16 eligible players and registration is closed.','admin-meta'));
+ drawButton.disabled=!drawDue||drawExists;
+ drawPanel.append(drawInfo,drawTime,drawButton,el('p','The system publishes the draw automatically at 22:00. If the scheduled run fails, the owner can retry it here after the scheduled time.','admin-meta'));
  host.append(section('Automatic group draw & fixture generator',drawPanel));
+ const qualification=el('div');
+ const rankingCompare=(a,b)=>b.points-a.points||b.goal_difference-a.goal_difference||b.goals_for-a.goals_for;
+ const tiedGroups=(state.groups||[]).filter(g=>g.tournament_id===tournament?.id).map(g=>{
+  const rows=(state.standings||[]).filter(s=>s.group_id===g.id).sort(rankingCompare);
+  const hasTie=rows.some(row=>{
+   const rank=1+rows.filter(other=>rankingCompare(other,row)<0).length;
+   const tied=rows.filter(other=>other.points===row.points&&other.goal_difference===row.goal_difference&&other.goals_for===row.goals_for).length;
+   return rank<=2&&tied>1;
+  });
+  return {group:g,rows,hasTie};
+ }).filter(x=>x.hasTie);
+ if(!tiedGroups.length)qualification.append(el('p','No unresolved group qualification ties.','admin-empty'));
+ for(const entry of tiedGroups){
+  const panel=el('article',undefined,'admin-item');
+  panel.append(el('strong',entry.group.name+' · qualification tie'));
+  panel.append(el('p','The current ranking is tied across a qualification position. Choose the two players who advance; the decision and reason will be recorded in the audit log.','admin-meta'));
+  const form=el('form',undefined,'admin-form'),first=el('select'),second=el('select'),reasonInput=el('input');
+  first.required=second.required=true;
+  first.add(new Option('Choose first qualifier',''));second.add(new Option('Choose second qualifier',''));
+  for(const player of entry.rows){
+   const label=player.display_name+' · '+player.points+' pts · GD '+player.goal_difference+' · GF '+player.goals_for;
+   first.add(new Option(label,player.player_id));second.add(new Option(label,player.player_id));
+  }
+  reasonInput.required=true;reasonInput.minLength=5;reasonInput.maxLength=1000;reasonInput.placeholder='Reason for the owner decision';
+  const firstLabel=el('label','1st qualifier');firstLabel.append(first);
+  const secondLabel=el('label','2nd qualifier');secondLabel.append(second);
+  const reasonLabel=el('label','Decision reason');reasonLabel.append(reasonInput);
+  const save=el('button','Save qualifiers and continue bracket','btn');save.type='submit';
+  form.append(firstLabel,secondLabel,reasonLabel,save);
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();
+   if(!first.value||!second.value||first.value===second.value){say('Choose two different players.',true);return}
+   if(!confirm('Confirm '+entry.group.name+': '+(entry.rows.find(p=>p.player_id===first.value)?.display_name||'Player 1')+' and '+(entry.rows.find(p=>p.player_id===second.value)?.display_name||'Player 2')+' qualify?'))return;
+   save.disabled=true;
+   try{await call('resolve_group_qualification',{tournament_id:tournament.id,group_id:entry.group.id,first_player_id:first.value,second_player_id:second.value,reason:reasonInput.value});say('Qualification decision saved and audited.');await refresh()}
+   catch(error){say(error.message||'Could not save the qualification decision.',true);save.disabled=false}
+  });
+  panel.append(form);qualification.append(panel);
+ }
+ host.append(section('Group qualification tie-break decisions',qualification));
  const reviews=el('div');if(!(state.reports||[]).length)reviews.append(el('p','No screenshots are awaiting review.','admin-empty'));
  for(const r of state.reports||[]){const m=state.matchMap[r.match_id],item=el('article',undefined,'admin-item');item.append(el('strong',m?matchLabel(m):'Unknown fixture'),el('p','Submitted score: '+r.proposed_score_1+' – '+r.proposed_score_2),el('p','Submitted: '+date(r.submitted_at),'admin-meta'));if(r.ai_review_status)item.append(el('p','AI review: '+r.ai_review_status,'admin-meta'));if(r.ai_review_notes)item.append(el('p',r.ai_review_notes,'admin-meta'));item.append(el('p','AI visual check: '+(r.ai_review_status||'pending')+' · administrator approval required.','admin-meta'));if(r.ai_review_notes)item.append(el('p',r.ai_review_notes,'admin-meta'));if(r.screenshot_url){const img=el('img');img.src=r.screenshot_url;img.alt='Submitted match screenshot';img.className='admin-evidence';item.append(img);const link=el('a','Open screenshot ↗');link.href=r.screenshot_url;link.target='_blank';link.rel='noopener noreferrer';item.append(link)}else item.append(el('p','Screenshot file is unavailable.','admin-empty'));
  const actions=el('div',undefined,'admin-actions');
@@ -81,8 +133,32 @@ function render(){
  for(const r of state.moderation||[]){const item=el('article',undefined,'admin-item');item.append(el('strong',(r.content_type||'Content')+' report'),el('p',r.reason||r.ai_summary||'No reason provided'),el('p','Status: '+r.ai_status+' · '+date(r.created_at),'admin-meta'));const actions=el('div',undefined,'admin-actions');for(const [label,decision] of [['Dismiss','dismiss'],['Warn author','warn'],['Ban author','ban'],['Delete content','delete_content']])actions.append(button(label,async()=>{if(!confirm(label+'?'))return;await call('moderation_decision',{report_id:r.id,decision,reason:r.reason});await refresh()}));item.append(actions);mod.append(item)}
  host.append(section('Community moderation queue',mod));
  const posts=el('div');if(!(state.posts||[]).length)posts.append(el('p','No community posts yet.','admin-empty'));
- for(const p of state.posts||[]){const item=el('article',undefined,'admin-item');item.append(el('strong',playerName(p.author_id)),el('p',p.body));item.append(button(p.is_pinned?'Unpin post':'Pin post',async()=>{await call('pin_post',{post_id:p.id,pinned:!p.is_pinned});await refresh()}));posts.append(item)}
+ for(const p of state.posts||[]){const item=el('article',undefined,'admin-item');item.append(el('strong',playerName(p.author_id)),el('p',p.body));if(p.moderation_state&&p.moderation_state!=='visible')item.append(el('p','MODERATION: '+p.moderation_state,'admin-meta'));item.append(button(p.is_pinned?'Unpin post':'Pin post',async()=>{await call('pin_post',{post_id:p.id,pinned:!p.is_pinned});await refresh()}));posts.append(item)}
  host.append(section('Community pin controls',posts));
+ const automation=el('div');
+ if(!(state.automation_logs||[]).length)automation.append(el('p','No automation events have been recorded yet.','admin-empty'));
+ for(const log of (state.automation_logs||[]).slice(0,20)){
+  const item=el('article',undefined,'admin-item');
+  item.append(el('strong',(log.task||'Arena automation')+' · '+(log.status||'unknown')));
+  item.append(el('p',date(log.created_at)+' · attempt '+(log.attempt||1),'admin-meta'));
+  if(log.details?.message||log.details?.error)item.append(el('p',String(log.details.message||log.details.error),'admin-meta'));
+  automation.append(item);
+ }
+ host.append(section('Automation & email delivery log',automation));
+ const emailQueue=el('div');
+ if(!(state.email_outbox||[]).length)emailQueue.append(el('p','No email delivery jobs yet.','admin-empty'));
+ for(const mail of (state.email_outbox||[])){
+  const item=el('article',undefined,'admin-item');
+  item.append(el('strong',mail.subject||mail.event_type));
+  item.append(el('p',mail.event_type+' · '+mail.status+' · attempts '+mail.attempts,'admin-meta'));
+  item.append(el('p',mail.recipient_email+' · '+date(mail.created_at),'admin-meta'));
+  if(mail.last_error)item.append(el('p',mail.last_error,'admin-meta'));
+  if(mail.status==='failed')item.append(button('Retry email',async()=>{
+   await call('retry_email',{email_id:mail.id});say('Email queued for retry.');await refresh();
+  }));
+  emailQueue.append(item);
+ }
+ host.append(section('Email delivery queue',emailQueue));
  const official=el('div');const announcement=el('form',undefined,'admin-form');const at=el('input'),ab=el('textarea');at.placeholder='Announcement title';at.required=true;ab.placeholder='Official announcement';ab.required=true;const ap=el('button','Publish announcement','btn');ap.type='submit';announcement.append(at,ab,ap);announcement.addEventListener('submit',async e=>{e.preventDefault();await call('publish_announcement',{title:at.value,body:ab.value});at.value='';ab.value='';say('Announcement published.');await refresh()});
  const newsletter=el('form',undefined,'admin-form');const nt=el('input'),nb=el('textarea');nt.placeholder='Newsletter title';nt.required=true;nb.placeholder='Newsletter text';nb.required=true;const np=el('button','Publish newsletter','btn');np.type='submit';newsletter.append(nt,nb,np);newsletter.addEventListener('submit',async e=>{e.preventDefault();await call('publish_newsletter',{title:nt.value,body:nb.value});nt.value='';nb.value='';say('Newsletter published.');await refresh()});
  const poll=el('form',undefined,'admin-form');const pq=el('input'),po=el('textarea');pq.placeholder='Official poll question';pq.required=true;po.placeholder='One option per line (2–5 options)';po.required=true;const pp=el('button','Publish official poll','btn');pp.type='submit';poll.append(pq,po,pp);poll.addEventListener('submit',async e=>{e.preventDefault();await call('create_official_poll',{question:pq.value,options:po.value.split('\n').map(x=>x.trim()).filter(Boolean)});pq.value='';po.value='';say('Official poll published.');await refresh()});
@@ -93,7 +169,7 @@ function render(){
  const audit=el('div');for(const a of state.audit||[]){const item=el('p',a.action+' · '+a.entity_type+' · '+date(a.created_at),'admin-meta');audit.append(item)}if(!(state.audit||[]).length)audit.append(el('p','No administrative actions recorded yet.','admin-empty'));host.append(section('Administrative history',audit));
 }
 $('refresh').addEventListener('click',()=>refresh().catch(e=>say(e.message||'Could not refresh.',true)));
-$('publish-next').addEventListener('click',async()=>{if(!confirm('Publish the next scheduled fixture and start its 12-hour preparation countdown?'))return;try{await call('publish_next_fixture');say('Next fixture published and both players notified.');await refresh()}catch(e){say(e.message||'Could not publish the next fixture.',true)}});
+$('publish-next').addEventListener('click',async()=>{if(!confirm('Publish the next scheduled fixture and start its 12-hour preparation countdown?'))return;try{await call('publish_next_fixture');say('Next fixture published. Player notifications and email delivery have been queued.');await refresh()}catch(e){say(e.message||'Could not publish the next fixture.',true)}});
 try{
  const {data:{user},error:authError}=await db.auth.getUser();
  if(authError)throw authError;

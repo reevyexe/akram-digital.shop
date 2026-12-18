@@ -34,6 +34,11 @@ try{
  ]);
  for(const r of [pr,gr,cr,rr,ar])if(r.error)throw r.error;
  const players=Object.fromEntries((pr.data||[]).map(p=>[p.id,p])),groups=Object.fromEntries((gr.data||[]).map(g=>[g.id,g.name])),clubs=Object.fromEntries((cr.data||[]).map(c=>[c.id,c.name])),reports=rr.data||[];
+ const stageRank={group:0,quarter_final:1,semi_final:2,final:3};
+ matches.sort((a,b)=>(stageRank[a.stage]??9)-(stageRank[b.stage]??9)
+  ||String(groups[a.group_id]||'').localeCompare(String(groups[b.group_id]||''))
+  ||(a.match_number??9999)-(b.match_number??9999)
+  ||String(a.created_at||'').localeCompare(String(b.created_at||'')));
  const attendance=ar.data||[];const playerName=id=>players[id]?.display_name||'Former player';const host=$('fixtures');host.replaceChildren();
  for(const match of matches){
   const player1Id=match.player_1||match.player_1_archived_id,player2Id=match.player_2||match.player_2_archived_id;const p1=players[player1Id],p2=players[player2Id],report=reports.find(r=>r.match_id===match.id&&r.status==='pending');
