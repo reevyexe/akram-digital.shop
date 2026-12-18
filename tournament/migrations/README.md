@@ -4,7 +4,7 @@ Last reconciled: 2026-12-18.
 
 ## Production ledger reconciliation
 
-The live Supabase migration ledger contains 85 applied entries. The repository contains exact version/name-matched SQL source for all 85 applied entries.
+The live Supabase migration ledger contains 87 applied entries. The repository contains exact version/name-matched SQL source for all 87 applied entries.
 
 The 16-player draw now refuses to close registration if any registered or active player lacks a verified email, base club, Instagram URL, or acceptance of the current rules. Existing players can complete those details through the authenticated profile flow before the draw; the completion RPC locks the tournament before the player row, derives email verification from the confirmed Auth record, repairs the player verification flag, and refuses changes after groups or fixtures exist.
 
@@ -30,3 +30,5 @@ The tactical-profile visibility migration adds `is_public` with a default of `tr
 The 2026-12-18 production additions schedule the 16-player group draw for 22:00 Africa/Algiers (next day when quota is reached at or after 22:00), retain the 48-hour tournament-start delay, and replace immediate group generation with a locked scheduled worker. Draw, fixture-publication and six-hour reminder notifications enqueue private email jobs with retry tracking. Fixture publication uses deterministic stage/match ordering. Tied top-two group qualification can be resolved only by the owner, with the decision reason recorded in the audit log.
 
 The final unused player-card profile columns were removed on 2026-12-18 after their existing values were preserved in the private, non-client-exposed `private.retired_player_profile_card_fields` archive. No public player-card table or profile card fields remain.
+
+Community moderation now uses pending/visible/hidden states. New posts, replies and community polls remain hidden from other players until automated moderation clears them or an administrator reviews them. If the AI service is unavailable, content is retained in a pending state and a moderation inbox item is created; it is no longer deleted solely because moderation failed. Owner decisions restore visibility or hide/remove content as appropriate. Existing published content remains visible, and official owner-created polls are published as visible.
