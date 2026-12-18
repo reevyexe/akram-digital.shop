@@ -74,7 +74,7 @@ Deno.serve(async (req: Request) => {
         admin.from("official_announcements").select("*").order("created_at",{ascending:false}).limit(50),
         admin.from("arena_newsletters").select("*").order("created_at",{ascending:false}).limit(50),
         admin.from("community_polls").select("*").eq("is_official",true).order("created_at",{ascending:false}).limit(50),
-        admin.from("community_posts").select("id,author_id,body,is_pinned,created_at").order("created_at",{ascending:false}).limit(100),
+        admin.from("community_posts").select("id,author_id,body,is_pinned,moderation_state,created_at").order("created_at",{ascending:false}).limit(100),
         admin.from("admin_audit_log").select("*").order("created_at",{ascending:false}).limit(100),
         admin.from("match_attendance").select("*").order("checked_in_at",{ascending:false}).limit(200),
         admin.from("arena_automation_log").select("id,tournament_id,task,status,attempt,details,created_at").order("created_at",{ascending:false}).limit(100),
