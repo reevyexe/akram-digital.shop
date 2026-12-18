@@ -52,14 +52,18 @@ const moderateCommunityContent=async(type,id,table)=>{
  if(result.error){try{result=await invoke()}catch(error){result={error}}}
  const allowed=['administrator_review','automatic_first_warning','already_reviewed','safe_or_uncertain','empty'];
  if(result.error||!result.data?.success||!allowed.includes(result.data.status)){
-  const {data:removed,error:cleanupError}=await db.from(table).delete().eq('id',id).select('id').maybeSingle();
-  if(cleanupError||!removed){
-   console.error('Community moderation failed and content withdrawal could not be confirmed.',{type,id,error:cleanupError?.message||result.error?.message});
-   throw new Error('Moderation could not be queued and content withdrawal failed. Contact an Arena administrator immediately.');
+  const {error:queueError}=await db.from('moderation_reports').insert({
+   content_type:type,content_id:id,reported_by:user.id,
+   reason:'Automated moderation was unavailable; administrator review is required.'
+  });
+  if(queueError&&queueError.code!=='23505'){
+   console.error('Community content remains pending but a manual moderation report could not be created.',{
+    type,id,code:queueError.code||'unknown'
+   });
   }
-  throw new Error('Moderation could not be queued. Your content was withdrawn; please try again later.');
+  return 'Automated moderation is unavailable. Your content is saved as pending and hidden from other players until an administrator reviews it.';
  }
- if(result.data.status==='administrator_review')return 'It is queued for administrator review.';
+ if(result.data.status==='administrator_review')return 'It is saved as pending and hidden from other players until administrator review.';
  if(result.data.status==='automatic_first_warning')return 'An automatic first warning was issued. Contact an Arena administrator if you believe this is a mistake.';
  if(result.data.status==='already_reviewed')return 'It already has a moderation decision.';
  if(result.data.status==='safe_or_uncertain')return 'Automated moderation cleared it.';
@@ -70,14 +74,14 @@ const btn=(label,fn)=>{const b=el('button',label,'btn secondary');b.type='button
 const escDate=value=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
 const load=async()=>{
  const [postsRes,pollsRes]=await Promise.all([
-  db.from('community_posts').select('id,author_id,body,is_pinned,created_at').order('created_at',{ascending:false}).limit(40),
-  db.from('community_polls').select('id,created_by,question,is_closed,closes_at,created_at').eq('is_official',false).order('created_at',{ascending:false}).limit(20)
+  db.from('community_posts').select('id,author_id,body,is_pinned,moderation_state,created_at').order('created_at',{ascending:false}).limit(40),
+  db.from('community_polls').select('id,created_by,question,is_closed,closes_at,moderation_state,created_at').eq('is_official',false).order('created_at',{ascending:false}).limit(20)
  ]);
  if(postsRes.error)throw postsRes.error;if(pollsRes.error)throw pollsRes.error;
  const posts=postsRes.data||[],polls=pollsRes.data||[],postIds=posts.map(x=>x.id),pollIds=polls.map(x=>x.id);
  const authorIds=[...new Set([...posts.map(x=>x.author_id),...polls.map(x=>x.created_by)])];
  const [replyRes,optionRes,voteRes,resultRes,peopleRes]=await Promise.all([
-  postIds.length?db.from('community_replies').select('id,post_id,author_id,body,created_at').in('post_id',postIds).order('created_at'):Promise.resolve({data:[],error:null}),
+  postIds.length?db.from('community_replies').select('id,post_id,author_id,body,moderation_state,created_at').in('post_id',postIds).order('created_at'):Promise.resolve({data:[],error:null}),
   pollIds.length?db.from('community_poll_options').select('id,poll_id,option_text,sort_order').in('poll_id',pollIds).order('sort_order'):Promise.resolve({data:[],error:null}),
   user&&pollIds.length?db.from('community_poll_votes').select('poll_id,option_id').eq('voter_id',user.id).in('poll_id',pollIds):Promise.resolve({data:[],error:null}),
   pollIds.length?db.from('community_poll_results').select('poll_id,option_id,vote_count').in('poll_id',pollIds):Promise.resolve({data:[],error:null}),
@@ -94,6 +98,8 @@ const load=async()=>{
   card.append(title);
   const meta=el('div',undefined,'hub-meta');meta.append(el('span',escDate(item.created_at)));
   if(item.is_pinned)meta.append(el('span','PINNED','pinned'));
+  const ownPending=user&&(item.type==='post'?item.author_id===user.id:item.created_by===user.id)&&item.moderation_state!=='visible';
+  if(ownPending)meta.append(el('span','PENDING REVIEW','pending-review'));
   card.append(meta);
   if(item.type==='post'){
    card.append(el('p',item.body,'hub-body'));
@@ -101,9 +107,9 @@ const load=async()=>{
    const actions=el('div',undefined,'hub-actions');
    if(own)actions.append(btn('Delete post',async()=>{if(!confirm('Delete this post and its replies?'))return;const {error}=await db.from('community_posts').delete().eq('id',item.id);if(error)throw error;await load();say('Post deleted.')}));
    if(user&& !own)actions.append(btn('Report post',async()=>{const reason=prompt('Why are you reporting this post?');if(!reason)return;const {error}=await db.from('moderation_reports').insert({content_type:'post',content_id:item.id,reported_by:user.id,reason:reason.slice(0,500)});if(error)throw error;say('Report sent to the Arena administrators.')}));
-   const replyForm=el('form',undefined,'hub-form');const replyInput=el('textarea');replyInput.rows=2;replyInput.maxLength=1200;replyInput.placeholder='Write a reply…';replyInput.required=true;const replyBtn=el('button','Reply','btn secondary');replyBtn.type='submit';replyForm.append(replyInput,replyBtn);replyForm.addEventListener('submit',async e=>{e.preventDefault();if(!user){say('Sign in to reply.',true);return}replyBtn.disabled=true;try{const {data:created,error}=await db.from('community_replies').insert({post_id:item.id,author_id:user.id,body:replyInput.value.trim()}).select('id').single();if(error)throw error;const moderationMessage=await moderateCommunityContent('reply',created.id,'community_replies');await load();say('Reply published. '+moderationMessage)}catch(error){say(error.message||'Could not publish reply.',true)}finally{replyBtn.disabled=false}});
+   const replyForm=el('form',undefined,'hub-form');const replyInput=el('textarea');replyInput.rows=2;replyInput.maxLength=1200;replyInput.placeholder='Write a reply…';replyInput.required=true;const replyBtn=el('button','Reply','btn secondary');replyBtn.type='submit';replyForm.append(replyInput,replyBtn);replyForm.addEventListener('submit',async e=>{e.preventDefault();if(!user){say('Sign in to reply.',true);return}replyBtn.disabled=true;try{const {data:created,error}=await db.from('community_replies').insert({post_id:item.id,author_id:user.id,body:replyInput.value.trim()}).select('id').single();if(error)throw error;const moderationMessage=await moderateCommunityContent('reply',created.id,'community_replies');await load();say('Reply saved. '+moderationMessage)}catch(error){say(error.message||'Could not publish reply.',true)}finally{replyBtn.disabled=false}});
    const replies=(replyRes.data||[]).filter(r=>r.post_id===item.id);const replyWrap=el('div',undefined,'hub-replies');
-   if(replies.length){for(const r of replies){const line=el('div',undefined,'hub-reply');line.append(el('strong',(people[r.author_id]||'Arena player')+': '),el('span',r.body));replyWrap.append(line)}}else replyWrap.append(el('p','No replies yet.','hub-empty'));
+   if(replies.length){for(const r of replies){const line=el('div',undefined,'hub-reply');line.append(el('strong',(people[r.author_id]||'Arena player')+': '),el('span',r.body));if(user&&r.author_id===user.id&&r.moderation_state!=='visible')line.append(el('span','PENDING REVIEW','pending-review'));replyWrap.append(line)}}else replyWrap.append(el('p','No replies yet.','hub-empty'));
    card.append(actions,replyForm,replyWrap);
   }else{
    card.append(el('p',item.question,'hub-body'));
@@ -122,9 +128,9 @@ const load=async()=>{
 try{
  const auth=await db.auth.getUser();user=auth.data.user||null;
  if(user){const {data,error}=await db.from('players').select('id,display_name').eq('id',user.id).maybeSingle();if(error)throw error;player=data}
- $('post-form').addEventListener('submit',async e=>{e.preventDefault();if(!user||!player){say('Sign in with a registered Arena player account to post.',true);return}const body=$('post-body').value.trim();if(!body)return;const b=$('post-form').querySelector('button');b.disabled=true;try{const {data:created,error}=await db.from('community_posts').insert({author_id:user.id,body}).select('id').single();if(error)throw error;const moderationMessage=await moderateCommunityContent('post',created.id,'community_posts');$('post-body').value='';await load();say('Your post is live. '+moderationMessage)}catch(e){say(e.message||'Could not publish post.',true)}finally{b.disabled=false}});
+ $('post-form').addEventListener('submit',async e=>{e.preventDefault();if(!user||!player){say('Sign in with a registered Arena player account to post.',true);return}const body=$('post-body').value.trim();if(!body)return;const b=$('post-form').querySelector('button');b.disabled=true;try{const {data:created,error}=await db.from('community_posts').insert({author_id:user.id,body}).select('id').single();if(error)throw error;const moderationMessage=await moderateCommunityContent('post',created.id,'community_posts');$('post-body').value='';await load();say('Your post was saved. '+moderationMessage)}catch(e){say(e.message||'Could not publish post.',true)}finally{b.disabled=false}});
  $('add-option').addEventListener('click',()=>{const choices=$('poll-options');if(choices.querySelectorAll('.poll-choice').length>=5)return;const input=el('input');input.className='poll-choice';input.maxLength=120;input.placeholder='Option '+(choices.querySelectorAll('.poll-choice').length+1);input.required=true;choices.append(input)});
- $('poll-form').addEventListener('submit',async e=>{e.preventDefault();if(!user||!player){say('Sign in with a registered Arena player account to create polls.',true);return}const question=$('poll-question').value.trim(),options=[...document.querySelectorAll('.poll-choice')].map(x=>x.value.trim()).filter(Boolean);if(options.length<2||options.length>5){say('A poll needs between 2 and 5 options.',true);return}const b=$('poll-form').querySelector('button[type=submit]');b.disabled=true;try{const {data:poll,error}=await db.from('community_polls').insert({created_by:user.id,question}).select('id').single();if(error)throw error;const {error:oe}=await db.from('community_poll_options').insert(options.map((option_text,sort_order)=>({poll_id:poll.id,option_text,sort_order})));if(oe){const {data:removed,error:cleanupError}=await db.from('community_polls').delete().eq('id',poll.id).select('id').maybeSingle();if(cleanupError||!removed){console.error('Community poll rollback failed',{pollId:poll.id,cleanupError});throw new Error('Poll options could not be saved and automatic cleanup could not be confirmed. Contact an Arena admin with poll ID '+poll.id+'.')}throw oe}const moderationMessage=await moderateCommunityContent('poll',poll.id,'community_polls');$('poll-question').value='';$('poll-options').innerHTML='<input class="poll-choice" maxlength="120" placeholder="Option 1" required><input class="poll-choice" maxlength="120" placeholder="Option 2" required>';await load();say('Your poll is live. '+moderationMessage)}catch(e){say(e.message||'Could not publish poll.',true)}finally{b.disabled=false}});
+ $('poll-form').addEventListener('submit',async e=>{e.preventDefault();if(!user||!player){say('Sign in with a registered Arena player account to create polls.',true);return}const question=$('poll-question').value.trim(),options=[...document.querySelectorAll('.poll-choice')].map(x=>x.value.trim()).filter(Boolean);if(options.length<2||options.length>5){say('A poll needs between 2 and 5 options.',true);return}const b=$('poll-form').querySelector('button[type=submit]');b.disabled=true;try{const {data:poll,error}=await db.from('community_polls').insert({created_by:user.id,question}).select('id').single();if(error)throw error;const {error:oe}=await db.from('community_poll_options').insert(options.map((option_text,sort_order)=>({poll_id:poll.id,option_text,sort_order})));if(oe){const {data:removed,error:cleanupError}=await db.from('community_polls').delete().eq('id',poll.id).select('id').maybeSingle();if(cleanupError||!removed){console.error('Community poll rollback failed',{pollId:poll.id,cleanupError});throw new Error('Poll options could not be saved and automatic cleanup could not be confirmed. Contact an Arena admin with poll ID '+poll.id+'.')}throw oe}const moderationMessage=await moderateCommunityContent('poll',poll.id,'community_polls');$('poll-question').value='';$('poll-options').innerHTML='<input class="poll-choice" maxlength="120" placeholder="Option 1" required><input class="poll-choice" maxlength="120" placeholder="Option 2" required>';await load();say('Your poll was saved. '+moderationMessage)}catch(e){say(e.message||'Could not publish poll.',true)}finally{b.disabled=false}});
  if(!user){$('create-help').textContent='Sign in to post, reply and vote. You can still read the public feed.';$('post-form').querySelector('button').disabled=true;$('poll-form').querySelector('button[type=submit]').disabled=true}
  if(user&&!player){$('create-help').textContent='Only registered Arena players can publish posts, replies or votes.';$('post-form').querySelector('button').disabled=true;$('poll-form').querySelector('button[type=submit]').disabled=true}
  await load();
