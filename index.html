@@ -542,7 +542,8 @@ return categoryMatch && (!q || haystack.indexOf(q) !== -1);
 });
 document.getElementById("grid").innerHTML = list.length ? list.map(function (p) {
 var info = p[S.lang].info;
-return '<article class="card partner" data-product="' + esc(p.id) + '"><div class="tile"><span class="badge">' + esc(p.id === "redotpay-referral" ? t("badgeReferral") : t("badgePartner")) + '</span>' + '<span class="product-wordmark product-wordmark-' + esc(p.id) + '" aria-label="' + esc(p[S.lang].n) + '">' + esc(p.id === "vpn" ? "Surfshark" : p.id === "redotpay-referral" ? "RedotPay" : "AdGuard") + '</span>' + '</div>' +
+var brandName = p.id === "vpn" || p.id.indexOf("surfshark-") === 0 ? "Surfshark" : p.id === "redotpay-referral" ? "RedotPay" : "AdGuard";
+return '<article class="card partner" data-product="' + esc(p.id) + '"><div class="tile"><span class="badge">' + esc(p.id === "redotpay-referral" ? t("badgeReferral") : t("badgePartner")) + '</span>' + '<span class="product-wordmark product-wordmark-' + esc(p.id) + '" aria-label="' + esc(p[S.lang].n) + '">' + esc(brandName) + '</span>' + '</div>' +
 '<div class="body"><h3>' + esc(p[S.lang].n) + '</h3><p>' + esc(p[S.lang].d) + '</p>' +
 '<section class="product-guide" aria-label="' + esc(t("detailTitle")) + '"><h4>' + esc(t("detailTitle")) + '</h4>' +
 '<p><strong>' + esc(t("purposeLabel")) + ':</strong> ' + esc(info.purpose) + '</p>' +
