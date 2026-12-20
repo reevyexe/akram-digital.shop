@@ -21,24 +21,27 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Reevyexe","url":"https://reevyexe.store/","inLanguage":["ar","en"]}</script>
+<!-- Google AdSense site connection tag; ads are not placed by this tag alone. -->
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6328575031433592"
+     crossorigin="anonymous"></script>
 <style>
 /* Sticky header, hero, filter tabs, product grid, about/contact, footer, slide-in cart drawer. Arabic-first with English toggle (logical properties keep RTL working). */
 :root {
 --bg: #0B1020; --surface: #121A2D; --surface-2: #1A2740; --ink: #F4F7FF; --muted: #A8B4CC; --line: #283650;
---accent: #8B7CFF; --accent-ink: #FFFFFF; --warm: #F4B860; --warm-bg: #382D20; --ok: #56D6A0; --err: #FF8A80;
+--accent: #8B7CFF; --accent-ink: #07111F; --warm: #F4B860; --warm-bg: #382D20; --ok: #56D6A0; --err: #FF8A80;
 --f-display: "Space Grotesk", "IBM Plex Sans Arabic", system-ui, sans-serif;
 --f-body: "Inter", "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
 :root:not([data-theme="light"]) {
 --bg: #0B1020; --surface: #121A2D; --surface-2: #1A2740; --ink: #F4F7FF; --muted: #A8B4CC;
---line: #283650; --accent: #8B7CFF; --accent-ink: #FFFFFF; --warm: #F4B860; --warm-bg: #382D20;
+--line: #283650; --accent: #8B7CFF; --accent-ink: #07111F; --warm: #F4B860; --warm-bg: #382D20;
 --ok: #5FD39A; --err: #FF8A80; color-scheme: dark;
 }
 }
 :root[data-theme="dark"] {
 --bg: #0B1020; --surface: #121A2D; --surface-2: #1A2740; --ink: #F4F7FF; --muted: #A8B4CC;
---line: #283650; --accent: #8B7CFF; --accent-ink: #FFFFFF; --warm: #F4B860; --warm-bg: #382D20;
+--line: #283650; --accent: #8B7CFF; --accent-ink: #07111F; --warm: #F4B860; --warm-bg: #382D20;
 --ok: #5FD39A; --err: #FF8A80; color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -178,6 +181,7 @@ html[lang="ar"] .rp-en{display:none}html[lang="ar"] .rp-ar{display:block}
 .partner-row small { color: var(--muted); display: block; }
 .empty { color: var(--muted); padding: 24px 0; text-align: center; }
 label.f { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.privacy-consent{grid-template-columns:auto 1fr;align-items:start;gap:9px}.privacy-consent input{width:18px;min-height:18px;margin-top:3px}.privacy-consent a{color:var(--ink);text-decoration:underline}
 input[type=text], input[type=email], textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; color: var(--ink); min-height: 42px; }
 textarea { min-height: 64px; resize: vertical; }
 .local-note { font-size: 12px; color: var(--muted); margin: 0; }
@@ -585,6 +589,8 @@ f += '</div>' +
 '<label class="f" for="contact-name">' + esc(t("contactName")) + '<input id="contact-name" type="text" maxlength="100" autocomplete="name" value="' + esc(S.contactName) + '"></label>' +
 '<label class="f" for="contact-email">' + esc(t("contactEmail")) + '<input id="contact-email" type="email" maxlength="254" autocomplete="email" value="' + esc(S.contactEmail) + '"></label>' +
 '<label class="f" for="note">' + esc(t("note")) + '<textarea id="note" maxlength="2000">' + esc(S.note) + '</textarea></label>';
+var privacyConsentLabel = S.lang === "ar" ? "أوافق على مشاركة تفاصيل الطلب التي أدخلتها مع Reevyexe عبر قناة التواصل التي أختارها، واطلعت على إشعار الخصوصية." : "I agree to share the order details I entered with Reevyexe through the contact channel I choose, and have read the Privacy Notice.";
+f += '<label class="f privacy-consent"><input id="order-privacy-consent" type="checkbox" required><span>' + esc(privacyConsentLabel) + ' <a href="/legal.html#privacy" target="_blank" rel="noopener">' + esc(S.lang === "ar" ? "إشعار الخصوصية" : "Privacy Notice") + '</a></span></label>';
 if (validWhatsApp()) f += '<a class="btn" id="wa-send" data-act="wa-send" href="#" target="_blank" rel="noopener noreferrer">' + esc(t("send")) + '</a>';
 else f += '<p class="local-note">' + esc(t("noWa")) + '</p><button class="btn" type="button" data-act="copyorder">' + esc(t("copy")) + '</button>';
 if (S.copyFallback) f += '<label class="f" for="copy-fallback">' + esc(t("copyFailed")) + '<textarea id="copy-fallback" readonly>' + esc(S.copyFallback) + '</textarea></label>';
@@ -659,10 +665,14 @@ readFields(); S.cart[id] = Math.max(0, (S.cart[id] || 0) - 1); if (!S.cart[id]) 
 else if (action === "cart") openCart();
 else if (action === "close") closeAll();
 else if (action === "wa-send") {
+var privacyConsent = document.getElementById("order-privacy-consent");
+if (!privacyConsent || !privacyConsent.checked) { event.preventDefault(); if (privacyConsent) privacyConsent.focus(); toast(S.lang === "ar" ? "يرجى الموافقة على إشعار الخصوصية قبل المتابعة." : "Please acknowledge the Privacy Notice before continuing."); return; }
 var emailField = document.getElementById("contact-email");
 if (emailField && emailField.value.trim() && !emailField.checkValidity()) { event.preventDefault(); emailField.focus(); emailField.reportValidity(); return; }
 readFields(); updateWaHref();
 } else if (action === "copyorder") {
+var privacyConsent = document.getElementById("order-privacy-consent");
+if (!privacyConsent || !privacyConsent.checked) { if (privacyConsent) privacyConsent.focus(); toast(S.lang === "ar" ? "يرجى الموافقة على إشعار الخصوصية قبل نسخ الطلب." : "Please acknowledge the Privacy Notice before copying the request."); return; }
 readFields();
 var text = orderText();
 var fail = function () {
@@ -777,7 +787,14 @@ renderAll();
   bubble(tr("Please review the request below. No payment is requested here.","راجع طلبك أدناه. لن يُطلب منك الدفع هنا."));
   bubble(requestText());
   clear();
-  btn(tr("Send request","إرسال الاستفسار"),send,true);
+  var consentLabel = document.createElement("label"); consentLabel.className = "order-field";
+  var consentBox = document.createElement("input"); consentBox.type = "checkbox"; consentBox.required = true;
+  consentLabel.appendChild(consentBox);
+  var consentText = document.createElement("span"); consentText.textContent = tr("I agree to share these details with Reevyexe through the contact channel I choose and have read the Privacy Notice.","أوافق على مشاركة هذه التفاصيل مع Reevyexe عبر قناة التواصل التي أختارها واطلعت على إشعار الخصوصية.");
+  consentLabel.appendChild(consentText);
+  var privacyLink = document.createElement("a"); privacyLink.href = "/legal.html#privacy"; privacyLink.target = "_blank"; privacyLink.rel = "noopener"; privacyLink.textContent = tr("Privacy Notice","إشعار الخصوصية"); consentLabel.appendChild(privacyLink);
+  controls.appendChild(consentLabel);
+  btn(tr("Send request","إرسال الاستفسار"),function(){ if(!consentBox.checked){consentBox.focus();bubble(tr("Please acknowledge the Privacy Notice before continuing.","يرجى الموافقة على إشعار الخصوصية قبل المتابعة."));return;} send(); },true);
   btn(tr("Start again","بدء من جديد"),start,false);
  }
  function send(){
