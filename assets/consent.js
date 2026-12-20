@@ -19,7 +19,7 @@ function build(){
 var saved=read();activate(saved);
 var panel=el("section","rx-consent-panel");panel.hidden=!!saved;panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","false");panel.setAttribute("aria-labelledby","rx-consent-title");
 var heading=el("h2","",copy.title);heading.id="rx-consent-title";panel.append(heading,el("p","",copy.intro));
-var options=el("div","rx-consent-options");
+var options=el("div","rx-consent-options");options.hidden=true;
 function option(key,label,desc,checked,disabled){var wrap=el("label","rx-consent-option"),input=el("input");input.type="checkbox";input.checked=checked;input.disabled=!!disabled;input.dataset.choice=key;var body=el("span");body.append(el("strong","",label),el("small","",desc));wrap.append(input,body);options.append(wrap);return input;}
 option("necessary",copy.necessary,copy.necessaryDesc,true,true);
 var analytics=option("analytics",copy.analytics,copy.analyticsDesc,!!(saved&&saved.analytics),false);
@@ -31,11 +31,11 @@ if(old&&((old.analytics&&!a)||(old.affiliate&&!i))){if(window.gtag&&old.analytic
 activate({analytics:a,affiliate:i});}
 button(copy.accept,"primary",function(){save(true,true);});
 button(copy.reject,"",function(){save(false,false);});
-button(copy.manage,"",function(){analytics.focus();});
-var customActions=el("div","rx-consent-actions");var saveBtn=el("button","primary",copy.save);saveBtn.type="button";saveBtn.addEventListener("click",function(){save(analytics.checked,affiliate.checked);});customActions.append(saveBtn);
+button(copy.manage,"",function(){options.hidden=false;customActions.hidden=false;actions.hidden=true;analytics.focus();});
+var customActions=el("div","rx-consent-actions");customActions.hidden=true;var cancelBtn=el("button","",copy.close);cancelBtn.type="button";cancelBtn.addEventListener("click",function(){if(read()){panel.hidden=true;launcher.hidden=false;}else{options.hidden=true;customActions.hidden=true;actions.hidden=false;}});customActions.append(cancelBtn);var saveBtn=el("button","primary",copy.save);saveBtn.type="button";saveBtn.addEventListener("click",function(){save(analytics.checked,affiliate.checked);});customActions.append(saveBtn);
 var privacy=el("a","",copy.privacy);privacy.href="/legal.html#privacy";privacy.style.marginInlineStart="auto";customActions.append(privacy);
 panel.append(options,actions,customActions);
-var launcher=el("button","rx-consent-launcher",copy.settings);launcher.type="button";launcher.hidden=!saved;launcher.addEventListener("click",function(){var c=read();analytics.checked=!!(c&&c.analytics);affiliate.checked=!!(c&&c.affiliate);panel.hidden=false;launcher.hidden=true;});
+var launcher=el("button","rx-consent-launcher",copy.settings);launcher.type="button";launcher.hidden=!saved;launcher.addEventListener("click",function(){var c=read();analytics.checked=!!(c&&c.analytics);affiliate.checked=!!(c&&c.affiliate);options.hidden=false;customActions.hidden=false;actions.hidden=true;panel.hidden=false;launcher.hidden=true;});
 document.body.append(panel,launcher);
 if(!saved){panel.hidden=false;launcher.hidden=true;}
 }
