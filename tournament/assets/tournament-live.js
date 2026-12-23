@@ -57,11 +57,15 @@
       .in('status', ['registered', 'active']);
     if (countError) throw countError;
 
-    const joined = Number.isInteger(count) && count >= 0 ? count : 0;
-    const configuredCapacity = Number(event.max_players);
-    const capacity = Number.isInteger(configuredCapacity) && configuredCapacity > 0
-      ? configuredCapacity
-      : 16;
+    if (!Number.isInteger(count) || count < 0) {
+      throw new Error('The live Arena registration count is invalid.');
+    }
+    const joined = count;
+    const configuredCapacity = event.max_players == null ? 16 : Number(event.max_players);
+    if (!Number.isInteger(configuredCapacity) || configuredCapacity <= 0) {
+      throw new Error('The configured Arena player capacity is invalid.');
+    }
+    const capacity = configuredCapacity;
     const full = joined >= capacity;
 
     if (countdown) {
