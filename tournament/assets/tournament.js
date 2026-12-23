@@ -14,9 +14,10 @@
       const strong = document.createElement('strong');
       const registered = Number(out.dataset.registeredCount);
       const capacity = Number(out.dataset.playerCapacity) || 16;
-      strong.textContent = Number.isFinite(registered) ? `${registered} / ${capacity} REGISTERED` : 'LOADING LIVE COUNT';
+      const unavailable = out.dataset.registrationUnavailable === 'true';
+      strong.textContent = unavailable ? 'NO ACTIVE TOURNAMENT' : Number.isFinite(registered) ? `${registered} / ${capacity} REGISTERED` : 'LOADING LIVE COUNT';
       const label = document.createElement('span');
-      label.textContent = Number.isFinite(registered) ? `${Math.max(0, capacity - registered)} PLACES LEFT · Draw at 22:00 Algeria time after quota` : 'Live registration count is loading';
+      label.textContent = unavailable ? 'The next tournament has not opened yet' : Number.isFinite(registered) ? `${Math.max(0, capacity - registered)} PLACES LEFT · Draw follows the 22:00 Algeria-time schedule after quota` : 'Live registration count is loading';
       box.append(strong, label);
       out.replaceChildren(box);
       return;
