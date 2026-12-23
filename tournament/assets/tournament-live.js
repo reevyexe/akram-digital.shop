@@ -22,6 +22,11 @@
     if (!event) {
       if (format) format.textContent = 'Event details pending';
       setStatus('No open event');
+      const countdown = document.getElementById('countdown');
+      if (countdown) {
+        countdown.dataset.registrationUnavailable = 'true';
+        window.dispatchEvent(new Event('arena:registration-count-updated'));
+      }
       registerLinks.forEach((link) => { link.setAttribute('aria-disabled', 'true'); link.href = 'mailto:arena@reevyexe.store'; });
       return;
     }
