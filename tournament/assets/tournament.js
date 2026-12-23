@@ -12,9 +12,11 @@
       box.className = 'timebox';
       box.style.flex = '1';
       const strong = document.createElement('strong');
-      strong.textContent = '16 PLAYERS';
+      const registered = Number(out.dataset.registeredCount);
+      const capacity = Number(out.dataset.playerCapacity) || 16;
+      strong.textContent = Number.isFinite(registered) ? `${registered} / ${capacity} REGISTERED` : 'LOADING LIVE COUNT';
       const label = document.createElement('span');
-      label.textContent = 'Start date announced when the quota is reached';
+      label.textContent = Number.isFinite(registered) ? `${Math.max(0, capacity - registered)} PLACES LEFT · Draw at 22:00 Algeria time after quota` : 'Live registration count is loading';
       box.append(strong, label);
       out.replaceChildren(box);
       return;
@@ -44,5 +46,6 @@
   };
 
   window.addEventListener('arena:event-date-updated', render);
+  window.addEventListener('arena:registration-count-updated', render);
   render();
 })();
