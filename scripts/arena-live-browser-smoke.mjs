@@ -160,7 +160,7 @@ try {
               throw new Error("Registration is open but the page displays a scheduled start date before the player quota is reached.");
             }
             if (eventDate) throw new Error("Registration is open but a countdown target is exposed before the quota is reached.");
-            if (!/\\b\\d+\\s*\\/\\s*16\\s+REGISTERED\\b/.test(countdown) || !countdown.includes("PLACES LEFT")) {
+            if (!/\b\d+\s*\/\s*16\s+REGISTERED\b/.test(countdown) || !countdown.includes("PLACES LEFT")) {
               throw new Error("Registration is open but the live registered/capacity count or remaining-place label is missing.");
             }
             console.log(`PASS ${profile.name} open registration hides the start date until the 16-player quota.`);
