@@ -143,6 +143,16 @@ try {
             return /^(Open ·|Full ·|Registration closed|No open event|Status temporarily unavailable)/.test(value);
           }, { timeout: 15000 });
           const registrationStatus = await page.locator(".stats .stat").nth(2).locator("strong").innerText();
+          if (isolatedPreview) {
+            if (registrationStatus !== "Status temporarily unavailable") {
+              throw new Error(`Expected an explicit unavailable status with Supabase blocked; received: ${registrationStatus}`);
+            }
+            const unavailableCountdown = await page.locator("#countdown").innerText();
+            if (!unavailableCountdown.includes("REGISTRATION STATUS UNAVAILABLE")) {
+              throw new Error("Supabase failure did not produce an explicit countdown error state.");
+            }
+            console.log(`PASS ${profile.name} isolated preview renders an explicit Supabase-unavailable state.`);
+          }
           if (registrationStatus.startsWith("Open ·")) {
             await page.waitForFunction(() => {
               const notice = document.querySelector(".register .notice")?.textContent || "";
