@@ -21,6 +21,7 @@
 
   const db = window.arenaSupabase;
   if (!db) {
+    document.documentElement.dataset.eventDate = '';
     setStatus('Status temporarily unavailable');
     setCountdownState('error');
     return;
