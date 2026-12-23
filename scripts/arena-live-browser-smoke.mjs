@@ -143,6 +143,16 @@ try {
             return /^(Open ·|Full ·|Registration closed|No open event|Status temporarily unavailable)/.test(value);
           }, { timeout: 15000 });
           const registrationStatus = await page.locator(".stats .stat").nth(2).locator("strong").innerText();
+          if (isolatedPreview) {
+            if (registrationStatus !== "Status temporarily unavailable") {
+              throw new Error(`Expected an explicit unavailable status with Supabase blocked; received: ${registrationStatus}`);
+            }
+            const unavailableCountdown = await page.locator("#countdown").innerText();
+            if (!unavailableCountdown.includes("REGISTRATION STATUS UNAVAILABLE")) {
+              throw new Error("Supabase failure did not produce an explicit countdown error state.");
+            }
+            console.log(`PASS ${profile.name} isolated preview renders an explicit Supabase-unavailable state.`);
+          }
           if (registrationStatus.startsWith("Open ·")) {
             await page.waitForFunction(() => {
               const notice = document.querySelector(".register .notice")?.textContent || "";
@@ -150,8 +160,8 @@ try {
                 && document.documentElement.dataset.eventDate === "";
             }, { timeout: 15000 });
             const liveScript = await page.locator('script[src*="tournament-live.js"]').getAttribute("src");
-            if (!liveScript || !liveScript.includes("v=20261214-48h")) {
-              throw new Error("The versioned live tournament status script was not loaded.");
+            if (!liveScript || !liveScript.includes("v=20261223-statefix")) {
+              throw new Error("The updated versioned live tournament status script was not loaded.");
             }
             const startNotice = await page.locator(".register .notice").innerText();
             const eventDate = await page.locator("html").getAttribute("data-event-date");
@@ -160,7 +170,9 @@ try {
               throw new Error("Registration is open but the page displays a scheduled start date before the player quota is reached.");
             }
             if (eventDate) throw new Error("Registration is open but a countdown target is exposed before the quota is reached.");
-            if (!countdown.includes("16 PLAYERS")) throw new Error("Registration is open but the quota-based countdown placeholder is missing.");
+            if (!/\b\d+\s*\/\s*16\s+REGISTERED\b/.test(countdown) || !countdown.includes("PLACES LEFT")) {
+              throw new Error("Registration is open but the live registered/capacity count or remaining-place label is missing.");
+            }
             console.log(`PASS ${profile.name} open registration hides the start date until the 16-player quota.`);
           }
         }
