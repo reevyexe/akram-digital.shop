@@ -34,6 +34,12 @@
     const joined = count ?? 0;
     const capacity = event.max_players ?? 16;
     const full = joined >= capacity;
+    const countdown = document.getElementById('countdown');
+    if (countdown) {
+      countdown.dataset.registeredCount = String(joined);
+      countdown.dataset.playerCapacity = String(capacity);
+      window.dispatchEvent(new Event('arena:registration-count-updated'));
+    }
     const open = event.status === 'registration_open' && !full;
     // A registration-open tournament has not reached its quota. Never expose a
     // stale/manual scheduled_start_at value before the 16-player trigger closes registration.
