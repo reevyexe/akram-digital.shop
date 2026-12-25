@@ -38,7 +38,7 @@ This ledger separates repository checks, live-site checks and account-side check
 | Leaked-password protection | User declined activation; no auth setting changed | Explicitly deferred |
 | AdSense consent message published for reevyexe.store | AdSense preview query returned HTTP 200 but no CMP markers/message were observed in the browser-rendered response; account and eligible-region state are not exposed | Not verified; account-side check required |
 | AdSense privacy-policy URL set to legal.html | Requires inspection in the AdSense account | Not verified |
-| CSP reporting receiver source and tests | PR [#185](https://github.com/reevyexe/akram-digital.shop/pull/185); 11 tests and dedicated CI workflow pass | Code prepared |
+| CSP reporting receiver source and tests | PR [#185](https://github.com/reevyexe/akram-digital.shop/pull/185); 12 tests and dedicated CI workflow pass | Code prepared |
 | CSP dependency inventory | 25 HTML documents reviewed; inline scripts/styles and third-party dependencies documented in `security/csp-inventory.md` | Pass; report-only rollout still pending |
 | CSP Worker preview deployment and endpoint test | No Worker deployed; account workers.dev subdomain is configured as `akram-badi2002`; planned preview hostname is `https://reevyexe-csp-report-preview.akram-badi2002.workers.dev` | Pending explicit deployment approval |
 | CSP report-only header integration | Not attached to production; policy still requires full dependency validation | Not enabled |
