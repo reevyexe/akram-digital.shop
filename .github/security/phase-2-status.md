@@ -50,7 +50,7 @@ Cloudflare GraphQL firewall events show the managed rule `Block AI training craw
 | CSP dependency inventory | 25 HTML documents reviewed; inline-script/style footprint and third-party dependencies documented in `.github/security/csp-inventory.md` | Pass |
 | CSP Worker preview deployment | Deployed as `reevyexe-csp-report-preview` on the account's workers.dev subdomain: [preview endpoint](https://reevyexe-csp-report-preview.akram-badi2002.workers.dev/health). Cloudflare architecture scan confirms workers.dev enabled, previews disabled, no custom domain/route, no resource bindings, and logs/traces disabled | Pass; isolated preview only |
 | CSP Worker live endpoint checks | `GET /health` returned HTTP 200; valid legacy and Reporting API reports returned 204; malformed JSON and invalid report shape returned 400; unsupported media type returned 415 | Pass |
-| CSP oversized-body and unsupported-method checks | Covered by the dedicated 12-test CI suite; not separately re-run against preview endpoint | CI pass |
+| CSP oversized-body and unsupported-method checks | Live preview browser tests: streamed body above 32 KiB returned 413; GET to report endpoint returned 405 | Pass |
 | CSP report-only header integration | Not attached to production; policy still requires full dependency validation and a separate rollout decision | Not enabled |
 | Enforced production CSP | Not enabled; existing site behavior remains unchanged | Intentionally not enabled |
 
