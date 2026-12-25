@@ -152,6 +152,10 @@
       return;
     }
 
+    if (window.arenaRegistrationBusy) return;
+    window.arenaRegistrationBusy = true;
+    const submitButton = form.querySelector('button[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
     try {
       const { data: { session }, error: sessionError } = await client.auth.getSession();
       if (sessionError) throw sessionError;
@@ -188,6 +192,9 @@
       }
     } catch (error) {
       say(error.message || "Could not complete registration.", true);
+    } finally {
+      window.arenaRegistrationBusy = false;
+      if (submitButton) submitButton.disabled = false;
     }
   });
 
@@ -195,10 +202,27 @@
     document.getElementById("verification-notice").hidden = true;
   });
 
-  document.getElementById("resend-button").addEventListener("click", async () => {
+  const resendButton = document.getElementById("resend-button");
+  let resendBusy = false;
+  let resendCooldownUntil = 0;
+  resendButton.addEventListener("click", async () => {
     const email = document.getElementById("email").value.trim();
     if (!email) { say("Enter your email first.", true); return; }
-    say("Sending verification email…");
+    if (resendBusy || Date.now() < resendCooldownUntil) return;
+    resendBusy = true;
+    resendCooldownUntil = Date.now() + 60000;
+    resendButton.disabled = true;
+    const originalLabel = resendButton.textContent;
+    const cooldown = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((resendCooldownUntil - Date.now()) / 1000));
+      resendButton.textContent = remaining ? `Wait ${remaining}s to resend` : "Resend verification email";
+      if (!remaining) {
+        clearInterval(cooldown);
+        resendButton.disabled = false;
+        resendButton.textContent = originalLabel;
+      }
+    }, 1000);
+    say("Sending verification email… Please use only the newest link and avoid repeated requests.");
     try {
       const { error } = await client.auth.resend({
         type: "signup",
@@ -206,9 +230,11 @@
         options: { emailRedirectTo: "https://reevyexe.store/tournament/register.html" }
       });
       if (error) throw error;
-      say("A new verification email has been sent. Use the newest link.");
+      say("A new verification email has been requested. Use only this newest link; older links may no longer work.");
     } catch (error) {
-      say(error.message || "Could not resend email.", true);
+      say(error.message || "Could not resend email. Wait before trying again.", true);
+    } finally {
+      resendBusy = false;
     }
   });
 
