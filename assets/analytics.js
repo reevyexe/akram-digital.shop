@@ -39,12 +39,17 @@
       (host.indexOf("redotpay") !== -1 || productId === "redotpay-referral") ? "redotpay" :
       (host === "chain.ldshop.gg" || productId === "ldshop-efootball-gp") ? "ldshop" : "";
 
+    var choices = null;
+    try { choices = JSON.parse(localStorage.getItem("reevyexe_privacy_choices_v1") || "null"); } catch (_) {}
+    var affiliateConsent = Boolean(choices && choices.version === 1 && choices.affiliate === true);
+    if (partner && !affiliateConsent) return;
+
     var eventParams = {
       partner: partner || "other",
       link_domain: host,
       page_path: window.location.pathname
     };
-    if (productId) eventParams.product_id = productId;
+    if (productId && affiliateConsent) eventParams.product_id = productId;
     window.gtag("event", productId === "redotpay-referral" ? "referral_click" : (partner ? "affiliate_click" : "outbound_click"), eventParams);
   }, true);
 })();
