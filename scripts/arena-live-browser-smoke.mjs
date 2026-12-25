@@ -73,6 +73,11 @@ try {
           if (await page.locator('script[src*="analytics.js"],script[data-rx-tracker]').count()) {
             throw new Error("Optional analytics or affiliate tracking loaded before a privacy choice.");
           }
+          if (route === "/") {
+            const initialReject = page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").nth(1);
+            await initialReject.click();
+            await page.waitForFunction(() => document.querySelector("#rx-consent-panel")?.hidden === true, { timeout: 5000 });
+          }
         }
         if (route === "/legal.html") {
           let currentLanguage = await page.locator("html").getAttribute("lang");
@@ -137,8 +142,6 @@ try {
           if (await regionNote.count() !== 1 || await regionNote.locator("a").count() !== 0) {
             throw new Error("The regional availability card must remain informational, not a duplicate affiliate CTA.");
           }
-          const rejectChoice = page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").nth(1);
-          await rejectChoice.click();
           await page.waitForFunction(() => {
             const p = document.querySelector("#rx-consent-panel");
             return p?.hidden === true && !document.querySelector('script[data-rx-tracker="ga4"]') && !document.querySelector('script[data-rx-tracker="impact"]');
