@@ -47,6 +47,13 @@ try {
       // PR previews must never query the live Supabase project. Public pages can
       // still be smoke-tested with their static fallback states in this mode.
       if (isolatedPreview) {
+        await page.addInitScript(() => {
+          const originalSetItem = Storage.prototype.setItem;
+          Storage.prototype.setItem = function (key, value) {
+            if (key === "reevyexe_privacy_choices_v1") throw new DOMException("Simulated localStorage write failure", "QuotaExceededError");
+            return originalSetItem.call(this, key, value);
+          };
+        });
         await page.route("**://**.supabase.co/**", route => route.abort());
         await page.route("https://www.googletagmanager.com/**", route => route.abort());
         await page.route("https://utt.impactcdn.com/**", route => route.abort());
@@ -99,7 +106,7 @@ try {
           if (await redotpayOffer.count() !== 1 || await redotpayOffer.locator("a[href]").getAttribute("href") !== "/redotpay/" || await redotpayOffer.locator("a[href]").getAttribute("target") === "_blank" || (await redotpayOffer.locator("a[href]").getAttribute("rel") || "").includes("sponsored")) {
             throw new Error("The homepage RedotPay offer must route through its landing page.");
           }
-          if (!isolatedPreview) {
+          {
             const ldshopProductCard = page.locator('article.card.partner[data-product="ldshop-efootball-gp"]');
             await ldshopProductCard.waitFor({ state: "visible", timeout: 15000 });
             await page.waitForFunction(() => {
@@ -112,7 +119,7 @@ try {
           }
           const gamingTab = page.locator('.tab[data-v="gaming"]');
           if (await gamingTab.count() !== 1) throw new Error("The storefront Gaming category filter is missing.");
-          if (!isolatedPreview) {
+          {
             await gamingTab.click();
             const gamingProducts = page.locator('article.card.partner[data-product="ldshop-efootball-gp"]');
             await gamingProducts.waitFor({ state: "visible", timeout: 10000 });
@@ -136,7 +143,7 @@ try {
             const p = document.querySelector("#rx-consent-panel");
             return p?.hidden === true && !document.querySelector('script[data-rx-tracker="ga4"]') && !document.querySelector('script[data-rx-tracker="impact"]');
           }, { timeout: 5000 });
-          const savedChoice = await page.evaluate(() => JSON.parse(localStorage.getItem("reevyexe_privacy_choices_v1") || "null"));
+          const savedChoice = await page.evaluate(() => { const item = document.cookie.split(";").map(v => v.trim()).find(v => v.startsWith("reevyexe_privacy_choices_v1=")); return item ? JSON.parse(decodeURIComponent(item.slice("reevyexe_privacy_choices_v1=".length))) : null; });
           if (!savedChoice || savedChoice.analytics !== false || savedChoice.affiliate !== false) {
             throw new Error("Rejecting optional tracking did not persist both opt-outs.");
           }
