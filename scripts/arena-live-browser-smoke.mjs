@@ -136,19 +136,43 @@ try {
             await page.locator('[data-choice="analytics"]').check();
             await page.locator('[data-choice="affiliate"]').uncheck();
             await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
-            await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="ga4"]')), { timeout: 10000 });
+            await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="ga4"]')) && typeof window.gtag === "function", { timeout: 10000 });
             if (await page.locator('script[data-rx-tracker="impact"]').count()) throw new Error("Impact loaded without affiliate-attribution consent.");
+            const clickWithoutAffiliateConsent = await page.evaluate(() => {
+              const link = document.querySelector('a[data-brand="ldshop"][data-product="ldshop-efootball-gp"]');
+              if (!link) return { missing: true, events: [] };
+              const prevent = event => { if (event.target.closest && event.target.closest("a[href]") === link) event.preventDefault(); };
+              document.addEventListener("click", prevent, true);
+              link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+              document.removeEventListener("click", prevent, true);
+              return { missing: false, events: (window.dataLayer || []).filter(args => args && args[0] === "event" && args[1] === "affiliate_click") };
+            });
+            if (clickWithoutAffiliateConsent.missing || clickWithoutAffiliateConsent.events.length) {
+              throw new Error("GA4 recorded an affiliate click without affiliate-attribution consent.");
+            }
+            await page.locator(".rx-consent-launcher").click();
+            await page.locator('[data-choice="affiliate"]').check();
+            await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
+            await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="impact"]')), { timeout: 10000 });
+            const clickWithAffiliateConsent = await page.evaluate(() => {
+              const link = document.querySelector('a[data-brand="ldshop"][data-product="ldshop-efootball-gp"]');
+              if (!link) return { missing: true, events: [] };
+              const prevent = event => { if (event.target.closest && event.target.closest("a[href]") === link) event.preventDefault(); };
+              document.addEventListener("click", prevent, true);
+              link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+              document.removeEventListener("click", prevent, true);
+              return { missing: false, events: (window.dataLayer || []).filter(args => args && args[0] === "event" && args[1] === "affiliate_click").map(args => args[2]) };
+            });
+            if (clickWithAffiliateConsent.missing || !clickWithAffiliateConsent.events.some(params => params && params.product_id === "ldshop-efootball-gp")) {
+              throw new Error("GA4 did not record the product-level affiliate click after both consent choices were enabled.");
+            }
             await page.locator(".rx-consent-launcher").click();
             await page.locator('[data-choice="analytics"]').uncheck();
             const analyticsReload = page.waitForEvent("load", { timeout: 10000 });
             await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
             await analyticsReload;
             await page.locator(".rx-consent-launcher").waitFor({ state: "visible", timeout: 10000 });
-            await page.waitForFunction(() => !document.querySelector('script[data-rx-tracker="ga4"]'), { timeout: 10000 });
-            await page.locator(".rx-consent-launcher").click();
-            await page.locator('[data-choice="affiliate"]').check();
-            await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
-            await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="impact"]')), { timeout: 10000 });
+            await page.waitForFunction(() => !document.querySelector('script[data-rx-tracker="ga4"]') && Boolean(document.querySelector('script[data-rx-tracker="impact"]')), { timeout: 10000 });
             await page.locator(".rx-consent-launcher").click();
             await page.locator('[data-choice="affiliate"]').uncheck();
             const impactReload = page.waitForEvent("load", { timeout: 10000 });
@@ -156,7 +180,7 @@ try {
             await impactReload;
             await page.locator(".rx-consent-launcher").waitFor({ state: "visible", timeout: 10000 });
             await page.waitForFunction(() => !document.querySelector('script[data-rx-tracker="impact"]'), { timeout: 10000 });
-            console.log("PASS " + profile.name + " analytics and affiliate tracking require opt-in and stop after withdrawal.");
+            console.log("PASS " + profile.name + " independent analytics/affiliate consent, product attribution and withdrawal.");
           } else {
             console.log("PASS " + profile.name + " visitors can reject optional tracking without loading trackers.");
           }
