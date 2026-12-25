@@ -36,12 +36,20 @@
     var productId = productCard ? productCard.getAttribute("data-product") : "";
     var partner = host.indexOf("surfshark") !== -1 ? "surfshark" :
       host.indexOf("adguard") !== -1 ? "adguard" :
-      (host.indexOf("redotpay") !== -1 || productId === "redotpay-referral") ? "redotpay" : "";
+      (host.indexOf("redotpay") !== -1 || productId === "redotpay-referral") ? "redotpay" :
+      (host === "chain.ldshop.gg" || productId === "ldshop-efootball-gp") ? "ldshop" : "";
 
-    window.gtag("event", productId === "redotpay-referral" ? "referral_click" : (partner ? "affiliate_click" : "outbound_click"), {
+    var choices = null;
+    try { choices = JSON.parse(localStorage.getItem("reevyexe_privacy_choices_v1") || "null"); } catch (_) {}
+    var affiliateConsent = Boolean(choices && choices.version === 1 && choices.affiliate === true);
+    if (partner && !affiliateConsent) return;
+
+    var eventParams = {
       partner: partner || "other",
       link_domain: host,
       page_path: window.location.pathname
-    });
+    };
+    if (productId && affiliateConsent) eventParams.product_id = productId;
+    window.gtag("event", productId === "redotpay-referral" ? "referral_click" : (partner ? "affiliate_click" : "outbound_click"), eventParams);
   }, true);
 })();
