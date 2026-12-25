@@ -93,5 +93,5 @@ test("robots.txt allows crawling and points to the canonical sitemap", () => {
   const robots = read("robots.txt");
   assert.match(robots, /^User-agent:\s*\*\s*$/m);
   assert.match(robots, /^Allow:\s*\/\s*$/m);
-  assert.ok(robots.split(/\\r?\\n/).includes("Sitemap: https://reevyexe.store/sitemap.xml"));
+  assert.ok(robots.includes("Sitemap: https://reevyexe.store/sitemap.xml"));
 });
