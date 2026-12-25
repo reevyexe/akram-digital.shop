@@ -1,6 +1,8 @@
 # Reevyexe CSP report Worker (preview only)
 
-This Worker is an isolated receiver for browser CSP violation reports. It is **not deployed** and has no route attached to `reevyexe.store`.
+This Worker is deployed as an isolated preview on the account's `workers.dev` subdomain. It has **no route or custom domain attached to `reevyexe.store`**, and no production CSP header points to it.
+
+Preview health URL: https://reevyexe-csp-report-preview.akram-badi2002.workers.dev/health
 
 ## Privacy and behavior
 
@@ -22,27 +24,29 @@ cd .github/security/csp-report-worker
 npm test
 ```
 
-The test suite covers health and routing, both report formats, malformed input, declared and streamed size limits, and response headers.
+The 12-case CI suite covers health and routing, both report formats, malformed input, declared and streamed size limits, and response headers.
 
-## Preview deployment (not performed)
+## Preview deployment verification
 
-The included `wrangler.toml` enables a `workers.dev` preview endpoint. A future preview deployment should use the Cloudflare preview URL only. Do not create a zone route, custom-domain binding, DNS record, or production response-header rule as part of preview testing.
+Cloudflare preview deployment completed on 25 December 2026. The workers.dev subdomain is enabled; preview URLs are disabled; no custom domain, zone route, resource binding, log persistence, or trace persistence is configured.
 
-After an explicitly approved preview deployment, test:
+Live browser smoke tests against the preview endpoint:
+- `GET /health` returned HTTP `200` with `ok`.
+- Valid legacy `application/csp-report` returned `204`.
+- Valid Reporting API `application/reports+json` returned `204`.
+- Malformed JSON returned `400`.
+- Invalid report shape returned `400`.
+- Unsupported media type returned `415`.
 
-- `GET /health` returns `200` and `ok`.
-- Valid legacy and Reporting API reports return `204`.
-- Invalid JSON returns `400`.
-- Bodies above 32 KiB return `413`.
-- No report contents appear in Worker logs, storage, or outbound requests.
+Oversized-body and unsupported-method behavior are covered by the passing CI tests; they have not yet been separately re-run against the deployed preview endpoint. No report contents were logged or retained by the Worker; its Cloudflare logs and traces are disabled.
 
 ## Future report-only integration (not enabled)
 
-Only after preview validation and separate approval, a report-only header could reference a dedicated reporting endpoint, for example:
+Only after the full dependency inventory is validated and the owner separately approves a report-only rollout, a header could reference the preview endpoint, for example:
 
 ```http
-Reporting-Endpoints: csp-endpoint="https://<approved-preview-host>/__csp-reports"
-Content-Security-Policy-Report-Only: default-src 'self'; report-to csp-endpoint; report-uri https://<approved-preview-host>/__csp-reports
+Reporting-Endpoints: csp-endpoint="https://reevyexe-csp-report-preview.akram-badi2002.workers.dev/__csp-reports"
+Content-Security-Policy-Report-Only: default-src 'self'; report-to csp-endpoint; report-uri https://reevyexe-csp-report-preview.akram-badi2002.workers.dev/__csp-reports
 ```
 
-This is an illustrative placeholder, not a ready-to-apply policy. The actual CSP must be derived from a complete inventory of the shop's inline scripts/styles and third-party dependencies. Do not enforce it or copy it to production. Keep the existing production headers unchanged until the policy is tested against all public shop and Arena flows.
+This is an illustrative placeholder, not a ready-to-apply policy. The actual CSP must be derived from the complete inventory of inline scripts/styles and third-party dependencies. Do not enforce it or copy it to production. Keep existing production headers unchanged until the policy is validated against all public shop and Arena flows.
