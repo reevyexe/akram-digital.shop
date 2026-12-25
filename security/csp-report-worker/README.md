@@ -15,11 +15,14 @@ CSP reports can contain visited URLs and resource locations. The Worker delibera
 
 ## Local tests
 
-Requires Node.js with the built-in test runner:
+Requires Node.js 22 or later with the built-in test runner:
 
 ```sh
-node --test security/csp-report-worker/test/index.test.mjs
+cd security/csp-report-worker
+npm test
 ```
+
+The test suite covers health and routing, both report formats, malformed input, declared and streamed size limits, and response headers.
 
 ## Preview deployment (not performed)
 
