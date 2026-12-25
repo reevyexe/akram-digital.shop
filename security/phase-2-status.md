@@ -35,7 +35,7 @@ This ledger separates repository checks, live-site checks and account-side check
 | Private owner tables inaccessible to anon | Role-access tests | Pass |
 | Service-role secrets absent from public frontend source | Repository secret-pattern audit | Pass |
 | Leaked-password protection | User declined activation; no auth setting changed | Explicitly deferred |
-| AdSense consent message published for reevyexe.store | Requires inspection in the AdSense account | Not verified |
+| AdSense consent message published for reevyexe.store | AdSense preview query returned HTTP 200 but no CMP markers/message were observed in the browser-rendered response; account and eligible-region state are not exposed | Not verified; account-side check required |
 | AdSense privacy-policy URL set to legal.html | Requires inspection in the AdSense account | Not verified |
 | CSP reporting receiver source and tests | PR [#185](https://github.com/reevyexe/akram-digital.shop/pull/185); 11 tests and dedicated CI workflow pass | Code prepared |
 | CSP dependency inventory | 25 HTML documents reviewed; inline scripts/styles and third-party dependencies documented in `security/csp-inventory.md` | Pass; report-only rollout still pending |
