@@ -36,12 +36,15 @@
     var productId = productCard ? productCard.getAttribute("data-product") : "";
     var partner = host.indexOf("surfshark") !== -1 ? "surfshark" :
       host.indexOf("adguard") !== -1 ? "adguard" :
-      (host.indexOf("redotpay") !== -1 || productId === "redotpay-referral") ? "redotpay" : "";
+      (host.indexOf("redotpay") !== -1 || productId === "redotpay-referral") ? "redotpay" :
+      (host.indexOf("ldshop") !== -1 || productId === "ldshop-efootball-gp") ? "ldshop" : "";
 
-    window.gtag("event", productId === "redotpay-referral" ? "referral_click" : (partner ? "affiliate_click" : "outbound_click"), {
+    var eventParams = {
       partner: partner || "other",
       link_domain: host,
       page_path: window.location.pathname
-    });
+    };
+    if (productId) eventParams.product_id = productId;
+    window.gtag("event", productId === "redotpay-referral" ? "referral_click" : (partner ? "affiliate_click" : "outbound_click"), eventParams);
   }, true);
 })();
