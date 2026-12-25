@@ -17,7 +17,7 @@ Make Reevyexe's existing affiliate storefront measurable and commercially useful
 
 ### Code branch
 
-Merged implementation: PR #187 (`23b49ac0bc0d2e3b1449958defe216ecb7b7d5cb`); production deployment completed. Follow-up repair: PR #191 (`fix/phase-3-production-regressions-v2`).
+Merged implementation: PR #187 (`23b49ac0bc0d2e3b1449958defe216ecb7b7d5cb`). Production repairs: PR #191 (`624d96384fac0b5baaeca29b8c5c9486b4c6d35f`) and PR #192 (`e04fe75f37fa782b238e140ca5189bdb21e08d91`).
 
 - Added a privacy preference panel that gates optional GA4 and Impact scripts behind explicit visitor choices. Visitors can reject, customize, and later change their choices.
 - Updated the privacy notice to explain that the panel controls GA4 and Impact only. It is not an AdSense CMP.
