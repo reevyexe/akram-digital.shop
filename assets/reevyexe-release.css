@@ -85,7 +85,7 @@ html[lang="ar"] .topup-en{display:none}html[lang="ar"] .topup-ar{display:block}
 .topup-main-cta{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:13px 20px;border:1px solid rgba(174,207,255,.25);border-radius:999px;background:linear-gradient(110deg,#347fff,#69a8ff);color:#fff;text-decoration:none;font-size:13px;font-weight:800}
 .efootball-topup-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px}
 .topup-choice{min-height:185px;display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:18px;border:1px solid rgba(155,185,230,.15);border-radius:18px;background:linear-gradient(155deg,rgba(19,31,51,.96),rgba(9,15,27,.98));color:#f5f8ff;text-decoration:none;transition:transform .2s ease,border-color .2s ease}
-.topup-choice:hover{transform:translateY(-3px);border-color:rgba(86,151,255,.55)}
+.topup-choice:hover{transform:translateY(-3px);border-color:rgba(86,151,255,.55)}.topup-choice-static:hover{transform:none;border-color:rgba(155,185,230,.15);cursor:default}
 .topup-choice-featured{border-color:rgba(86,151,255,.38);background:radial-gradient(ellipse at 90% 0,rgba(52,127,255,.18),transparent 58%),linear-gradient(145deg,#142b4b,#0b1628)}
 .topup-choice-icon{display:grid;place-items:center;width:42px;height:42px;border:1px solid rgba(130,180,255,.2);border-radius:13px;background:rgba(52,127,255,.12);color:#8fc0ff;font-size:13px;font-weight:900}
 .topup-choice-label{color:#83b6ff;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
