@@ -49,7 +49,8 @@ The storefront remains a saved-items and manual-enquiry flow. It does not create
 
 RedotPay personal multi-currency accounts and RedotPay Connect merchant settlement are separate products. The earlier assessment that Connect only supports bank withdrawals was incomplete: RedotPay's current Connect digital-services page explicitly says merchants can withdraw to a wallet or bank.
 
-- Connect receives USDT/USDC. Its digital-services page explicitly describes choosing a withdrawal currency and withdrawing to a wallet or bank.
+- Connect receives USDT/USDC. Its current digital-services page is internally inconsistent about payout destination: one section describes withdrawing local currency to a bank, while its "How It Works" steps explicitly say merchants can withdraw to a wallet or bank after choosing a withdrawal currency. The main Connect landing page's illustrated flow describes bank payout in local currency. This is an official mention of wallet withdrawal, but the exact eligible destinations are not consistently documented.
+- Treat wallet withdrawal as unverified until RedotPay confirms in writing which wallet types/networks are supported for merchant settlement, whether a RedotPay personal account qualifies, and whether the route is available to an Algeria-based merchant.
 - Connect's API onboarding documentation says merchants must complete merchant verification; an account manager configures the settlement method and links the settlement account. Developer access follows verification.
 - Connect API FAQ describes standard T+1 settlement in USD for merchants. The main marketing page advertises T+0 crediting to the Connect balance; the exact merchant payout timing must be confirmed in the account offer.
 - The main Connect page advertises a 1% transaction fee and no setup/monthly fee. Confirm actual pricing, limits, reserves, refunds and withdrawal fees.
