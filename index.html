@@ -20,6 +20,211 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="assets/lusion-storefront.css?v=20261218">
+<link rel="stylesheet" href="assets/reevyexe-release.css?v=20261217-cleanmotion1">
+<link rel="stylesheet" href="assets/storefront-live-data.css?v=20261217">
+<link rel="stylesheet" href="assets/reevyexe-cinematic-finish.css?v=20261218">
+<link rel="stylesheet" href="assets/reevyexe-mobile-composition.css?v=20261218-1">
+<style>
+/* Sticky header, hero, filter tabs, product grid, about/contact, footer, slide-in cart drawer. Arabic-first with English toggle (logical properties keep RTL working). */
+:root {
+--bg: #0B1020; --surface: #121A2D; --surface-2: #1A2740; --ink: #F4F7FF; --muted: #A8B4CC; --line: #283650;
+--accent: #8B7CFF; --accent-ink: #FFFFFF; --warm: #F4B860; --warm-bg: #382D20; --ok: #56D6A0; --err: #FF8A80;
+--f-display: "Space Grotesk", "IBM Plex Sans Arabic", system-ui, sans-serif;
+--f-body: "Inter", "IBM Plex Sans Arabic", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) {
+--bg: #0B1020; --surface: #121A2D; --surface-2: #1A2740; --ink: #F4F7FF; --muted: #A8B4CC;
+--line: #283650; --accent: #8B7CFF; --accent-ink: #FFFFFF; --warm: #F4B860; --warm-bg: #382D20;
+--ok: #5FD39A; --err: #FF8A80; color-scheme: dark;
+}
+}
+:root[data-theme="dark"] {
+--bg: #0B1020; --surface: #121A2D; --surface-2: #1A2740; --ink: #F4F7FF; --muted: #A8B4CC;
+--line: #283650; --accent: #8B7CFF; --accent-ink: #FFFFFF; --warm: #F4B860; --warm-bg: #382D20;
+--ok: #5FD39A; --err: #FF8A80; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 72px; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; padding-block: 0 48px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+bdi { unicode-bidi: isolate; }
+.wrap { max-width: 1180px; margin-inline: auto; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+.skip { position: absolute; inset-inline-start: 8px; inset-block-start: -60px; background: var(--accent); color: var(--accent-ink); padding: 8px 14px; border-radius: 8px; z-index: 100; }
+.skip:focus { inset-block-start: 8px; }
+/* header */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 10px; min-height: 58px; }
+.brand { font-family: var(--f-display); font-weight: 700; font-size: 18px; margin-inline-end: auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand svg { flex: none; }
+.brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-ghost { background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; text-decoration: none; color: var(--ink); }
+.btn-ghost:hover { background: var(--surface-2); }
+.count { background: var(--accent); color: var(--accent-ink); border-radius: 999px; min-width: 20px; height: 20px; font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; padding-inline: 5px; }
+/* hero */
+.hero { padding: clamp(34px, 6vw, 72px) clamp(20px, 5vw, 56px); margin-block: 28px 24px; display: grid; gap: 16px; max-width: none; border: 1px solid var(--line); border-radius: 24px; background: radial-gradient(ellipse at 85% 10%, rgba(139,124,255,.24), transparent 45%), linear-gradient(135deg, #17213a, #10182b 65%, #1a2140); box-shadow: 0 24px 70px rgba(0,0,0,.22); }
+.hero h1 { font-size: clamp(34px, 6vw, 58px); font-weight: 700; max-width: 800px; letter-spacing: -.04em; }
+.hero p { margin: 0; color: #C0CBE0; font-size: clamp(15px, 2vw, 18px); max-width: 680px; }
+.steps { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0; margin: 6px 0 0; list-style: none; color: var(--muted); font-size: 13px; }
+.steps li::before { content: ""; display: inline-block; width: 7px; height: 7px; background: var(--accent); border-radius: 50%; margin-inline-end: 8px; }
+/* RedotPay core service */
+.redotpay-service{margin:26px 0;padding:clamp(18px,3vw,30px);border:1px solid rgba(139,124,255,.45);border-radius:20px;background:radial-gradient(ellipse at 90% 0,rgba(139,124,255,.18),transparent 48%),linear-gradient(145deg,var(--surface),#10182a)}
+.redotpay-service-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.redotpay-service-head h2{font-size:clamp(23px,3vw,31px)}
+.redotpay-service-head p{margin:7px 0 0;color:var(--muted);max-width:720px}
+.rp-kicker{color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:0 0 6px}
+.rp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rp-card{display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid var(--line);border-radius:14px;background:rgba(8,13,26,.48);min-width:0}
+.rp-card h3{font-size:18px}
+.rp-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.65}
+.rp-price{display:grid;gap:5px;padding:10px 0;border-block:1px solid var(--line)}
+.rp-price strong{font-size:20px;font-family:var(--f-display);color:var(--ink)}
+.rp-price small{font-size:12px;color:var(--muted)}
+.rp-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.rp-actions .btn{flex:1 1 130px}
+.rp-legal{margin:16px 0 0;padding-top:13px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;line-height:1.7}
+.rp-en{display:block}.rp-ar{display:none}
+html[lang="ar"] .rp-en{display:none}html[lang="ar"] .rp-ar{display:block}
+@media(max-width:760px){.rp-grid{grid-template-columns:1fr}.redotpay-service{padding:17px}.rp-card{padding:15px}}
+/* filters */
+.brand-showcase { margin: 28px 0 22px; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(135deg, rgba(139,124,255,.09), rgba(18,26,45,.55)); }
+.brand-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+.brand-heading h2 { font-size: clamp(20px,3vw,26px); }
+.eyebrow { color:var(--accent); font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; margin:0 0 5px; }
+.brand-status { border:1px solid var(--line); border-radius:999px; padding:6px 10px; color:var(--muted); font-size:11px; white-space:nowrap; }
+.brand-logos { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.brand-word { min-height:62px; display:flex; align-items:center; justify-content:center; gap:2px; padding:10px; border:1px solid var(--line); border-radius:12px; background:rgba(9,14,27,.5); color:#F4F7FF; font-size:clamp(12px,1.5vw,17px); font-weight:750; letter-spacing:-.04em; text-align:center; }
+.brand-word.netflix { color:#E50914; letter-spacing:.03em; font-family:Arial,sans-serif; }
+.brand-word.spotify { color:#1ED760; }
+.brand-word.disney { color:#B9C8FF; font-family:Georgia,serif; font-style:italic; }
+.brand-word.disney span { color:#B9C8FF; }
+.brand-word.youtube { color:#FF5555; }
+.brand-word.prime { color:#A8D9FF; }
+.brand-word.steam { color:#C8D6E5; letter-spacing:.08em; }
+.brand-word.playstation { color:#D7DFFF; }
+.brand-word.xbox { color:#8BCF75; letter-spacing:.08em; }
+.brand-word.apple { color:#F1F3F7; }
+.brand-word.google { color:#A9C7FF; }
+.brand-disclaimer { margin:14px 0 0; color:var(--muted); font-size:11px; }
+.provider-wordmark,.product-wordmark{display:inline-flex;align-items:center;justify-content:center;font-family:var(--f-display),system-ui,sans-serif;font-weight:700;letter-spacing:-.045em;line-height:1.05;text-align:center;color:var(--ink);text-wrap:balance}
+.provider-wordmark{font-size:clamp(19px,2.6vw,27px);min-height:48px;padding:4px 12px}
+.product-wordmark{font-size:clamp(24px,4vw,34px);max-width:90%;min-height:54px;padding:8px 14px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(8,13,26,.24)}
+.product-wordmark-adblock,.product-wordmark-advpn,.product-wordmark-dns{letter-spacing:-.055em}
+.product-wordmark-redotpay-referral{letter-spacing:-.035em}
+.partner-disclosure{margin:10px 0 0;color:var(--muted);font-size:12px;line-height:1.55}
+.provider-wordmark+ .brand-logo-copy{min-width:0}
+
+@media(max-width:760px){.brand-logos{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:420px){.brand-logos{grid-template-columns:repeat(2,minmax(0,1fr));}.brand-showcase{padding:15px;}}
+.catalog-tools { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr); align-items: end; gap: 14px; margin-top: 18px; }
+.searchbox { display: grid; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.searchbox input { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 10px 14px; }
+.catalog-note { margin: 0; color: var(--muted); font-size: 13px; }
+@media (max-width: 650px) { .catalog-tools { grid-template-columns: 1fr; } }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; padding-block: 12px 18px; }
+.tab { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 16px; min-height: 38px; }
+.tab[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+/* products */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 18px; }
+.card { background: linear-gradient(180deg, var(--surface), #10182a); border: 1px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.tile { height: 132px; background: var(--surface-2); display: grid; place-items: center; color: var(--accent); position: relative; }
+.card.partner .tile { background: var(--warm-bg); color: var(--warm); }
+.badge { position: absolute; inset-block-start: 10px; inset-inline-start: 10px; font-size: 11px; font-weight: 600; background: var(--surface); color: var(--muted); border-radius: 6px; padding: 2px 8px; }
+.body { padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.body h3 { font-size: 17px; }
+.body p { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
+.price { font-family: var(--f-display); font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; }
+.price small { font-family: var(--f-body); font-weight: 400; font-size: 12px; color: var(--muted); margin-inline-start: 4px; }
+.price.note { font-family: var(--f-body); font-size: 13px; font-weight: 500; color: var(--warm); }
+.btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 600; min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; text-align: center; }
+.btn:hover { filter: brightness(1.08); }
+.btn.alt { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.alt:hover { background: var(--surface-2); filter: none; }
+.disclose { margin-block-start: 28px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; max-width: 720px; }
+/* about + contact */
+.info { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-block-start: 36px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 10px; align-content: start; }
+.panel h2 { font-size: 20px; }
+.panel p { margin: 0; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.payment-info { margin-block-start: 8px; padding-block-start: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.payment-info h3 { font-size: 16px; margin: 0; }
+.payment-info p { font-size: 13px; line-height: 1.7; }
+.foot { margin-block-start: 32px; padding-block-start: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.foot a { color: var(--muted); }
+/* drawer */
+.scrim { position: fixed; inset: 0; background: rgba(5, 14, 18, .55); z-index: 40; }
+.drawer { position: fixed; inset-block: 0; inset-inline-end: 0; width: min(420px, 100%); background: var(--surface); z-index: 50; display: flex; flex-direction: column; border-inline-start: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.drawer[hidden], .scrim[hidden], .toast[hidden] { display: none; }
+.drawer header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.drawer header h2 { font-size: 18px; }
+.drawer .scroll { overflow-y: auto; padding: 16px 18px; display: grid; gap: 16px; align-content: start; flex: 1; }
+.drawer footer { padding: 14px 18px; border-top: 1px solid var(--line); display: grid; gap: 10px; max-height: 60%; overflow-y: auto; }
+.x { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: transparent; font-size: 20px; line-height: 1; }
+.line-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.line-item .nm { font-weight: 600; min-width: 0; }
+.line-item .sub { color: var(--muted); font-size: 13px; }
+.qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; }
+.qty button { width: 36px; height: 36px; background: transparent; border: 0; font-size: 18px; }
+.qty span { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
+.link-rm { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 4px 0; font-size: 13px; }
+.sum { display: grid; gap: 6px; }
+.sum div { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+.sum .dep { color: var(--ok); font-weight: 600; }
+.sec-title { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 8px; }
+.partner-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.partner-row small { color: var(--muted); display: block; }
+.empty { color: var(--muted); padding: 24px 0; text-align: center; }
+label.f { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+input[type=text], input[type=email], textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; color: var(--ink); min-height: 42px; }
+textarea { min-height: 64px; resize: vertical; }
+.local-note { font-size: 12px; color: var(--muted); margin: 0; }
+.toast { position: fixed; inset-inline: 0; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); margin-inline: auto; width: max-content; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 60; font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: border-color .15s; } .card:hover { border-color: var(--accent); } }
+
+/* customizable storefront assistant */
+.bot-launch{position:fixed;z-index:70;inset-inline-end:20px;bottom:20px;border:0;border-radius:999px;background:var(--accent);color:#fff;padding:13px 18px;font-weight:700;box-shadow:0 8px 28px #0006;display:flex;align-items:center;gap:9px}
+.bot-panel{position:fixed;z-index:71;inset-inline-end:20px;bottom:82px;width:min(370px,calc(100vw - 28px));height:min(520px,calc(100dvh - 115px));background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 60px #0008;display:flex;flex-direction:column;overflow:hidden}
+.bot-panel[hidden]{display:none}
+.bot-head{padding:14px 16px;background:var(--surface-2);display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.bot-head strong{flex:1}.bot-head small{display:block;color:var(--muted);font-weight:400}
+.bot-messages{padding:14px;overflow:auto;display:flex;flex-direction:column;gap:10px;flex:1}
+.bot-msg{max-width:88%;padding:10px 12px;border-radius:13px;background:var(--surface-2);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.bot-msg.user{align-self:flex-end;background:var(--accent);color:white}
+.bot-quick{display:flex;gap:7px;flex-wrap:wrap;padding:0 12px 10px}
+.bot-quick button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 10px;font-size:12px}
+.bot-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.bot-form input{min-width:0;flex:1}
+.bot-form button{border:0;border-radius:9px;background:var(--accent);color:#fff;padding:0 14px;font-weight:700}
+@media(max-width:480px){.bot-launch{inset-inline-end:14px;bottom:14px}.bot-panel{inset-inline:10px;bottom:72px;width:auto;height:min(520px,calc(100dvh - 90px))}}
+
+
+/* Guided product-request assistant — separate from the FAQ helper */
+.order-launch{position:fixed;z-index:70;inset-inline-start:20px;bottom:20px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--ink);padding:13px 17px;font-weight:700;box-shadow:0 8px 28px #0006;display:flex;align-items:center;gap:8px}
+.order-panel{position:fixed;z-index:71;inset-inline-start:20px;bottom:82px;width:min(390px,calc(100vw - 28px));max-height:min(590px,calc(100dvh - 115px));background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 60px #0008;display:flex;flex-direction:column;overflow:hidden}
+.order-panel[hidden]{display:none}
+.order-head{padding:14px 16px;background:var(--surface-2);display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.order-head strong{flex:1}.order-head small{display:block;color:var(--muted);font-weight:400}
+.order-log{padding:14px;overflow:auto;display:flex;flex-direction:column;gap:9px;min-height:130px}
+.order-bubble{max-width:92%;padding:10px 12px;border-radius:13px;background:var(--surface-2);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.order-bubble.user{align-self:flex-end;background:var(--accent);color:white}
+.order-controls{padding:12px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;max-height:48%;overflow:auto}
+.order-controls button,.order-controls a{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:9px 12px;text-decoration:none;font:inherit;text-align:start}
+.order-controls button.primary,.order-controls a.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.order-controls button:disabled{opacity:.5}
+.order-controls .order-field{width:100%;display:grid;gap:5px;color:var(--muted);font-size:13px}
+.order-controls input,.order-controls textarea{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--ink);font:inherit}
+.order-controls textarea{min-height:64px;resize:vertical}
+.order-launch{inset-inline-start:20px}
+@media(max-width:480px){.order-launch{inset-inline-start:14px;bottom:14px}.order-panel{inset-inline:10px;bottom:72px;width:auto;max-height:calc(100dvh - 90px)}}
+
+</style>
 
 
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Reevyexe","url":"https://reevyexe.store/","inLanguage":["ar","en"]}</script>
@@ -158,7 +363,10 @@ en: { n: "AdGuard DNS", d: "DNS filtering that can block selected unwanted domai
 ar: { n: "AdGuard DNS", d: "تصفية DNS تساعد على حجب نطاقات مختارة غير مرغوبة قبل تحميل المحتوى.", info: { purpose: "يستخدم التصفية على مستوى DNS للمساعدة في حجب طلبات نطاقات مختارة للإعلانات أو التتبع أو المحتوى غير المرغوب، وفق الإعداد المختار.", best: "لمن يريد تصفية النطاقات على الأجهزة أو الشبكات المدعومة دون تثبيت VPN كامل لهذا الغرض.", strength: "يعمل عند مستوى ترجمة أسماء النطاقات ويمكن أن يشمل أجهزة أو شبكات متوافقة؛ يعتمد الإعداد وخيارات التصفية على الخطة والتهيئة.", compare: "مقارنةً بحاجب الإعلانات داخل المتصفح، يمكن أن تعمل تصفية DNS خارج متصفح واحد على الأجهزة المُهيأة، لكنها لا تستطيع إزالة كل إعلان مضمّن داخل الصفحة. وهي ليست VPN ولا تشفّر وحدها حركة الإنترنت كاملة." } } },
 { id: "redotpay-referral", kind: "partner", category: "payments", url: "https://www.redotpay.com", icon: "globe",
 en: { n: "RedotPay", d: "Explore a crypto-linked payment-card service through our referral link; RedotPay controls approval and availability.", info: { purpose: "A provider-operated financial service that may let eligible users use supported digital assets through payment-card products and related features.", best: "Adults in supported regions who understand digital-asset price volatility, conversion costs and the provider's eligibility requirements.", strength: "Connects supported digital-asset balances with card-style spending where the provider makes the service available. Card types, supported assets, fees, limits and regions can change.", compare: "Compared with a conventional bank card, it is designed around supported digital assets and is not a substitute for a bank account or deposit protection. Compared with other crypto-card providers, compare local eligibility, total conversion and spending fees, supported assets, limits and customer support. Reevyexe is a referral source, not the card issuer." } },
-ar: { n: "RedotPay", d: "اكتشف خدمة بطاقات دفع مرتبطة بالأصول الرقمية عبر رابط الإحالة؛ الموافقة والتوفر من مسؤولية RedotPay.", info: { purpose: "خدمة مالية يديرها المزوّد وقد تتيح للمستخدمين المؤهلين استخدام أصول رقمية مدعومة عبر منتجات بطاقات الدفع وميزات مرتبطة بها.", best: "للبالغين في المناطق المدعومة ممن يفهمون تقلب أسعار الأصول الرقمية وتكاليف التحويل ومتطلبات أهلية المزوّد.", strength: "تربط أرصدة أصول رقمية مدعومة بإنفاق شبيه بالبطاقات حيث تتوفر الخدمة. وقد تتغير أنواع البطاقات والأصول والرسوم والحدود والمناطق.", compare: "مقارنةً ببطاقة مصرفية تقليدية، صُممت للتعامل مع أصول رقمية مدعومة وليست بديلًا عن حساب مصرفي أو ضمان الودائع. وعند مقارنتها ببطاقات العملات الرقمية الأخرى، قارن الأهلية المحلية ومجموع رسوم التحويل والإنفاق والأصول المدعومة والحدود والدعم. Reevyexe جهة إحالة وليست مُصدر البطاقة." } } }
+ar: { n: "RedotPay", d: "اكتشف خدمة بطاقات دفع مرتبطة بالأصول الرقمية عبر رابط الإحالة؛ الموافقة والتوفر من مسؤولية RedotPay.", info: { purpose: "خدمة مالية يديرها المزوّد وقد تتيح للمستخدمين المؤهلين استخدام أصول رقمية مدعومة عبر منتجات بطاقات الدفع وميزات مرتبطة بها.", best: "للبالغين في المناطق المدعومة ممن يفهمون تقلب أسعار الأصول الرقمية وتكاليف التحويل ومتطلبات أهلية المزوّد.", strength: "تربط أرصدة أصول رقمية مدعومة بإنفاق شبيه بالبطاقات حيث تتوفر الخدمة. وقد تتغير أنواع البطاقات والأصول والرسوم والحدود والمناطق.", compare: "مقارنةً ببطاقة مصرفية تقليدية، صُممت للتعامل مع أصول رقمية مدعومة وليست بديلًا عن حساب مصرفي أو ضمان الودائع. وعند مقارنتها ببطاقات العملات الرقمية الأخرى، قارن الأهلية المحلية ومجموع رسوم التحويل والإنفاق والأصول المدعومة والحدود والدعم. Reevyexe جهة إحالة وليست مُصدر البطاقة." } } },
+{ id: "ldshop-efootball-gp", kind: "partner", category: "gaming", url: "https://chain.ldshop.gg/T4WCkP3sx/efootball-gp?aff_short=reevyexe", icon: "globe",
+en: { n: "LDShop eFootball GP", d: "Explore eFootball GP top-up options through LDShop. Package amounts, prices, supported regions, payment methods and delivery terms are confirmed by LDShop before checkout.", info: { purpose: "A third-party eFootball GP top-up offer. LDShop controls product availability, account requirements, payment and fulfilment.", best: "Players who have confirmed that their game platform, account region and selected top-up method are supported by LDShop.", strength: "Provides a direct route to the provider's eFootball GP offer; current package options and terms are shown by LDShop.", compare: "Check the final price, supported platform and region, account requirements, payment method and delivery conditions on LDShop before ordering. Reevyexe does not process the order." } },
+ar: { n: "LDShop لشحن GP في eFootball", d: "اكتشف خيارات شحن GP للعبة eFootball عبر LDShop. تؤكد LDShop كميات الباقات والأسعار والمناطق المدعومة وطرق الدفع وشروط التسليم قبل إتمام الطلب.", info: { purpose: "عرض شحن GP للعبة eFootball من جهة خارجية. تتحكم LDShop في توفر المنتج ومتطلبات الحساب والدفع والتنفيذ.", best: "للاعبين الذين تأكدوا من دعم منصة اللعبة ومنطقة الحساب وطريقة الشحن المختارة لدى LDShop.", strength: "يوفر رابطاً مباشراً إلى عرض شحن eFootball لدى المزوّد؛ وتعرض LDShop الباقات والشروط الحالية.", compare: "تحقق من السعر النهائي والمنصة والمنطقة المدعومتين ومتطلبات الحساب وطريقة الدفع وشروط التسليم لدى LDShop قبل الطلب. لا تتولى Reevyexe معالجة الطلب." } } }
 ];
 var ICONS = {
 bundle: '<path d="M4 8l8-4 8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>',
