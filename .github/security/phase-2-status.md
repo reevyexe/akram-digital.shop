@@ -24,10 +24,10 @@ Cloudflare GraphQL firewall events show the managed rule `Block AI training craw
 | HTTP/www canonical redirects | `http://reevyexe.store/` and `https://www.reevyexe.store/` both resolve to `https://reevyexe.store/` | Pass |
 | Live HTTP fetch for every sitemap URL | Cloudflare Browser Rendering crawl; 17/17 completed with HTTP 200 | Pass |
 | Internal link crawl | 20 URLs processed: all 17 sitemap pages plus internal aliases; external/private routes excluded; one Cloudflare email-protection fragment endpoint is a crawler artifact | Pass with documented crawler artifact |
-| Arena home navigation aliases | PR #184 changes five public Arena links from relative `index.html` to `/tournament/` and adds regression coverage | Awaiting merge/deployment |
-| Homepage/legal Arabic-first metadata change | PR [#184](https://github.com/reevyexe/akram-digital.shop/pull/184), all five CI workflows passed | Awaiting merge approval |
-| Live homepage/legal metadata after change | Production still has the old English-first metadata because PR #184 is unmerged | Pending merge/deployment verification |
-| Live privacy-policy analytics loader | Production `legal.html` still loads GA4; PR #184 removes it and adds a regression test | Pending merge/deployment |
+| Arena home navigation aliases | PR #184 merged and deployed; five public Arena pages now use `/tournament/`, with source regression coverage and passing live browser smoke tests | Pass |
+| Homepage/legal Arabic-first metadata change | PR #184 merged at `c86d557`; raw live homepage and legal HTML verified through Cloudflare Browser Rendering after deployment | Pass |
+| Live homepage/legal metadata after change | Homepage and legal page raw HTML both return HTTP 200 with the merged Arabic-first titles, descriptions and canonical URLs | Pass |
+| Live privacy-policy analytics loader | Deployed `legal.html` no longer loads `assets/analytics.js` or AdSense tags; privacy page retains its local language switch | Pass |
 | Actual Googlebot fetch | Cloudflare GraphQL logs: 42 HTTP 200, zero HTTP 403 among 44 requests after the verified-bot exception; two Googlebot-Image 404s were for `/favicon.ico` | Pass; Search Console URL Inspection unavailable |
 | OpenAI crawler access | 11 GPTBot and 4 OAI-SearchBot requests returned HTTP 200 after the exception; three older GPTBot requests had been blocked | Pass for observed OpenAI crawlers; no ClaudeBot/DeepSeekBot requests observed in the audit window |
 
@@ -56,11 +56,10 @@ Cloudflare GraphQL firewall events show the managed rule `Block AI training craw
 
 ## Remaining actions to close Phase 2
 
-1. Merge PR #184 after owner approval; then confirm the live homepage/legal metadata and privacy-page script removal.
-2. Merge PR #185 after owner approval; the preview Worker is already deployed separately and is not attached to the production domain.
-3. Verify the European regulations message and privacy-policy URL inside AdSense Privacy & messaging, then test the consent experience for eligible regions.
-4. Obtain Search Console URL Inspection if the connected Search Console account becomes available; Cloudflare analytics already verify the historical Googlebot 403 is resolved.
-5. Keep leaked-password protection unchanged unless the owner later authorizes it.
-6. Do not enable report-only or enforced CSP on production until the full dependency inventory is validated and the rollout is separately approved.
+1. Merge PR #185 after owner approval; the preview Worker is deployed separately and is not attached to the production domain.
+2. Verify the European regulations message and privacy-policy URL inside AdSense Privacy & messaging, then test the consent experience for eligible regions.
+3. Search Console URL Inspection remains optional external corroboration; Cloudflare analytics already verify the historical Googlebot 403 is resolved.
+4. Keep leaked-password protection unchanged unless the owner later authorizes it.
+5. Do not enable report-only or enforced CSP on production until the full dependency inventory is validated and the rollout is separately approved.
 
 No production DNS, Cloudflare production routes, production response headers, Supabase auth settings, or production data were changed during this audit.
