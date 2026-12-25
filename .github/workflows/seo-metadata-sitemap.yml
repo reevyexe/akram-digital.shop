@@ -15,7 +15,7 @@ on:
       - "tournament/**"
       - "sitemap.xml"
       - "robots.txt"
-      - "scripts/seo-metadata-sitemap.test.mjs"
+      - ".github/tests/seo-metadata-sitemap.test.mjs"
       - ".github/workflows/seo-metadata-sitemap.yml"
 
 permissions:
@@ -32,4 +32,4 @@ jobs:
         with:
           node-version: 22
       - name: Verify SEO metadata and sitemap
-        run: node --test scripts/seo-metadata-sitemap.test.mjs
+        run: node --test .github/tests/seo-metadata-sitemap.test.mjs
