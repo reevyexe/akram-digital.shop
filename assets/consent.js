@@ -10,13 +10,13 @@ var lang=(document.documentElement.lang||"en").toLowerCase().indexOf("ar")===0?"
 return lang==="ar"?{
 title:"إعدادات الخصوصية",intro:"نستخدم تقنيات اختيارية لقياس استخدام الموقع وإسناد الإحالات. يمكنك قبولها أو رفضها أو تخصيص اختيارك. لا يؤثر اختيارك في الوظائف الأساسية للموقع.",
 necessary:"ضرورية",necessaryDesc:"مطلوبة لتشغيل الموقع وحفظ اختيار الخصوصية.",
-analytics:"التحليلات",analyticsDesc:"تسمح بتحميل Google Analytics لقياس الزيارات والتفاعل العام.",
-affiliate:"إسناد الإحالات",affiliateDesc:"يسمح بتحميل Impact لتحويل الروابط وقياس الإحالات إلى الشركاء.",
+analytics:"التحليلات",analyticsDesc:"تسمح بتحميل Google Analytics لقياس الزيارات والتفاعل العام. تتطلب أحداث نقر الشركاء تفعيل إسناد الإحالات أيضاً.",
+affiliate:"إسناد الإحالات",affiliateDesc:"يسمح بتحميل Impact لتحويل الروابط وقياس الإحالات. لا ترسل GA4 تفاصيل نقرات الشركاء إلا عند تفعيل الخيارين معاً.",
 accept:"قبول الاختياري",reject:"رفض الاختياري",manage:"تخصيص",save:"حفظ الاختيارات",settings:"إعدادات الخصوصية",privacy:"سياسة الخصوصية",close:"إغلاق"
 }:{title:"Privacy settings",intro:"We use optional technologies to measure site usage and attribute partner referrals. You can accept, reject or customize them. Your choice does not affect the site's essential functions.",
 necessary:"Necessary",necessaryDesc:"Required to operate the site and remember your privacy choice.",
-analytics:"Analytics",analyticsDesc:"Allows Google Analytics to measure visits and general interactions.",
-affiliate:"Affiliate attribution",affiliateDesc:"Allows Impact to transform partner links and measure referrals.",
+analytics:"Analytics",analyticsDesc:"Allows Google Analytics to measure visits and general interactions. Partner-click events also require Affiliate attribution.",
+affiliate:"Affiliate attribution",affiliateDesc:"Allows Impact to transform partner links and measure referrals. GA4 records partner-click details only when both options are enabled.",
 accept:"Accept optional",reject:"Reject optional",manage:"Customize",save:"Save choices",settings:"Privacy settings",privacy:"Privacy policy",close:"Close"};
 }
 function read(){try{var x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&x.version===1&&typeof x.analytics==="boolean"&&typeof x.affiliate==="boolean")return x;}catch(_){}return null;}
