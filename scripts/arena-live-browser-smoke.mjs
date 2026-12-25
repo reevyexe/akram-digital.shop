@@ -116,8 +116,9 @@ try {
             if (await page.locator('script[data-rx-tracker="impact"]').count()) throw new Error("Impact loaded without affiliate-attribution consent.");
             await page.locator(".rx-consent-launcher").click();
             await page.locator('[data-choice="analytics"]').uncheck();
+            const analyticsReload = page.waitForEvent("load", { timeout: 10000 });
             await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
-            await page.waitForLoadState("domcontentloaded");
+            await analyticsReload;
             await page.waitForFunction(() => !document.querySelector('script[data-rx-tracker="ga4"]'), { timeout: 10000 });
             await page.locator(".rx-consent-launcher").click();
             await page.locator('[data-choice="affiliate"]').check();
@@ -125,8 +126,9 @@ try {
             await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="impact"]')), { timeout: 10000 });
             await page.locator(".rx-consent-launcher").click();
             await page.locator('[data-choice="affiliate"]').uncheck();
+            const impactReload = page.waitForEvent("load", { timeout: 10000 });
             await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
-            await page.waitForLoadState("domcontentloaded");
+            await impactReload;
             await page.waitForFunction(() => !document.querySelector('script[data-rx-tracker="impact"]'), { timeout: 10000 });
             console.log("PASS " + profile.name + " analytics and affiliate tracking require opt-in and stop after withdrawal.");
           } else {
