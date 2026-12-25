@@ -332,7 +332,7 @@ setText("cart-title", t("cart"));
 document.querySelectorAll(".x").forEach(function (b) { b.setAttribute("aria-label", t("close")); });
 }
 function renderTabs() {
-var filters = [["all", t("all")], ["security", S.lang === "ar" ? "الأمان والخصوصية" : "Security & privacy"], ["payments", S.lang === "ar" ? "الدفع" : "Payments"]];
+var filters = [["all", t("all")], ["security", S.lang === "ar" ? "الأمان والخصوصية" : "Security & privacy"], ["payments", S.lang === "ar" ? "الدفع" : "Payments"], ["gaming", S.lang === "ar" ? "الألعاب" : "Gaming"]];
 document.getElementById("tabs").innerHTML = filters.map(function (f) {
 return '<button class="tab" type="button" data-act="filter" data-v="' + f[0] + '" aria-pressed="' + (S.filter === f[0]) + '">' + esc(f[1]) + '</button>';
 }).join("");
