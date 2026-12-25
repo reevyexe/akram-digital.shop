@@ -117,9 +117,10 @@ test("private Arena routes are excluded from the public sitemap", () => {
   }
 });
 
-test("robots.txt allows crawling and points to the canonical sitemap", () => {
+test("robots.txt allows public crawling, excludes Cloudflare internals, and points to the sitemap", () => {
   const robots = read("robots.txt");
-  assert.match(robots, /^User-agent:\s*\*\s*$/m);
-  assert.match(robots, /^Allow:\s*\/\s*$/m);
+  assert.match(robots, /^User-agent:\\s*\\*\\s*$/m);
+  assert.match(robots, /^Allow:\\s*\\/\\s*$/m);
+  assert.ok(robots.includes("Disallow: /cdn-cgi/"));
   assert.ok(robots.includes("Sitemap: https://reevyexe.store/sitemap.xml"));
 });
