@@ -90,6 +90,10 @@ try {
           const arabicDisclosure = await page.locator("article.card.partner").first().locator(".partner-disclosure").innerText();
           if (!/رابط تسويق بالعمولة/.test(arabicDisclosure)) throw new Error("The Arabic affiliate disclosure is not visible beside the offer.");
           console.log("PASS " + profile.name + " every partner offer has a visible bilingual disclosure.");
+          const redotpayOffer = page.locator('article.card.partner[data-product="redotpay-referral"]');
+          if (await redotpayOffer.count() !== 1 || await redotpayOffer.locator("a[href]").getAttribute("href") !== "/redotpay/") {
+            throw new Error("The homepage RedotPay offer must route through its landing page.");
+          }
           const ldshopCard = page.locator('a[data-brand="ldshop"][data-product="ldshop-efootball-gp"]');
           if (await ldshopCard.count() !== 1 || !(await ldshopCard.getAttribute("href"))?.includes("aff_short=reevyexe")) {
             throw new Error("The LDShop eFootball affiliate card or its tracked destination is missing.");
