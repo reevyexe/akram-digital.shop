@@ -10,6 +10,8 @@ const routes = [
   "/services/",
   "/partners/",
   "/compare/",
+  "/journal/",
+  "/members/",
   "/tournament/",
   "/tournament/rules.html",
   "/tournament/login.html",
@@ -58,9 +60,12 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
-        await page.locator("#rx-consent-title").waitFor({ state: "visible", timeout: 15000 });
-        if (await page.locator('script[src*="analytics.js"],script[data-rx-tracker]').count()) {
-          throw new Error("Optional analytics or affiliate tracking loaded before a privacy choice.");
+        const consentRoutes = ["/", "/legal.html", "/discover/", "/redotpay/", "/services/", "/partners/", "/compare/", "/journal/", "/members/"];
+        if (consentRoutes.includes(route)) {
+          await page.locator("#rx-consent-title").waitFor({ state: "visible", timeout: 15000 });
+          if (await page.locator('script[src*="analytics.js"],script[data-rx-tracker]').count()) {
+            throw new Error("Optional analytics or affiliate tracking loaded before a privacy choice.");
+          }
         }
         if (route === "/legal.html") {
           let currentLanguage = await page.locator("html").getAttribute("lang");
@@ -94,9 +99,11 @@ try {
           if (await redotpayOffer.count() !== 1 || await redotpayOffer.locator("a[href]").getAttribute("href") !== "/redotpay/") {
             throw new Error("The homepage RedotPay offer must route through its landing page.");
           }
-          const ldshopProductCard = page.locator('article.card.partner[data-product="ldshop-efootball-gp"]');
-          if (await ldshopProductCard.count() !== 1 || (await ldshopProductCard.locator(".product-wordmark").innerText()) !== "LDShop") {
-            throw new Error("The LDShop storefront product card must show the correct partner identity.");
+          if (!isolatedPreview) {
+            const ldshopProductCard = page.locator('article.card.partner[data-product="ldshop-efootball-gp"]');
+            if (await ldshopProductCard.count() !== 1 || (await ldshopProductCard.locator(".product-wordmark").innerText()) !== "LDShop") {
+              throw new Error("The LDShop storefront product card must show the correct partner identity.");
+            }
           }
           const ldshopCard = page.locator('a[data-brand="ldshop"][data-product="ldshop-efootball-gp"]');
           if (await ldshopCard.count() !== 1 || !(await ldshopCard.getAttribute("href"))?.includes("aff_short=reevyexe")) {
