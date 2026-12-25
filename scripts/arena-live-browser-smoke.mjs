@@ -105,6 +105,15 @@ try {
               throw new Error("The LDShop storefront product card must show the correct partner identity.");
             }
           }
+          const gamingTab = page.locator('.tab[data-v="gaming"]');
+          if (await gamingTab.count() !== 1) throw new Error("The storefront Gaming category filter is missing.");
+          if (!isolatedPreview) {
+            await gamingTab.click();
+            const gamingProducts = page.locator('article.card.partner[data-product="ldshop-efootball-gp"]');
+            await gamingProducts.waitFor({ state: "visible", timeout: 10000 });
+            if (await page.locator("article.card.partner").count() !== 1) throw new Error("Gaming filter does not isolate the eFootball offer.");
+            await page.locator('.tab[data-v="all"]').click();
+          }
           const ldshopCard = page.locator('a[data-brand="ldshop"][data-product="ldshop-efootball-gp"]');
           if (await ldshopCard.count() !== 1 || !(await ldshopCard.getAttribute("href"))?.includes("aff_short=reevyexe")) {
             throw new Error("The LDShop eFootball affiliate card or its tracked destination is missing.");
