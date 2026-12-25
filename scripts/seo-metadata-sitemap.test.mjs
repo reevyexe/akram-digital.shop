@@ -63,6 +63,13 @@ test("privacy-policy URL does not load analytics or advertising tags", () => {
 });
 
 
+test("privacy-page navigation links to the canonical homepage", () => {
+  const privacyPage = read("legal.html");
+  assert.doesNotMatch(privacyPage, /href=["']index\\.html["']/i);
+  assert.ok((privacyPage.match(/href=["']\\/["']/g) || []).length >= 2);
+});
+
+
 test("sitemap is valid, same-origin, and contains no duplicate URLs", () => {
   const xml = read("sitemap.xml");
   assert.match(xml, /<urlset\b[^>]*xmlns=["']http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9["']/i);
