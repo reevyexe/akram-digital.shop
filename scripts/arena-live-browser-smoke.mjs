@@ -96,7 +96,7 @@ try {
           if (!/رابط تسويق بالعمولة/.test(arabicDisclosure)) throw new Error("The Arabic affiliate disclosure is not visible beside the offer.");
           console.log("PASS " + profile.name + " every partner offer has a visible bilingual disclosure.");
           const redotpayOffer = page.locator('article.card.partner[data-product="redotpay-referral"]');
-          if (await redotpayOffer.count() !== 1 || await redotpayOffer.locator("a[href]").getAttribute("href") !== "/redotpay/") {
+          if (await redotpayOffer.count() !== 1 || await redotpayOffer.locator("a[href]").getAttribute("href") !== "/redotpay/" || await redotpayOffer.locator("a[href]").getAttribute("target") === "_blank" || (await redotpayOffer.locator("a[href]").getAttribute("rel") || "").includes("sponsored")) {
             throw new Error("The homepage RedotPay offer must route through its landing page.");
           }
           if (!isolatedPreview) {
