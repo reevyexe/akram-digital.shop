@@ -1,4 +1,5 @@
 /* Reevyexe GA4 tracking. Do not send query strings, account identifiers, or form data. */
+/* The consent manager can suspend this handler and reinitialize GA4 after a later opt-in. */
 (function () {
   "use strict";
   var measurementId = "G-M27L5GF8SM";
