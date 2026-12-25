@@ -153,8 +153,8 @@ try {
           if (!href?.includes("aff_short=reevyexe")) throw new Error("LDShop Discover offer is missing its affiliate destination.");
           const redotpay = page.locator('[data-cards] [data-product="redotpay-referral"]');
           await redotpay.waitFor({ state: "visible", timeout: 15000 });
-          if (!(await redotpay.locator("a[href]").getAttribute("href"))?.includes("url.hk/a/ywy6fk")) {
-            throw new Error("RedotPay Discover offer is not using the confirmed referral destination.");
+          if (await redotpay.locator("a[href]").getAttribute("href") !== "/redotpay/") {
+            throw new Error("RedotPay Discover offer must route through the Reevyexe landing page.");
           }
         }
         if (route === "/redotpay/" && !isolatedPreview) {
