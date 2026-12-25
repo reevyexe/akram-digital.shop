@@ -45,7 +45,7 @@ A separate internal assessment is recorded in `.github/security/phase-3-payment-
 ## Remaining work
 
 1. Run the PR checks and fix every failure. Verify the new consent flow and offer links in desktop and mobile browsers.
-2. After the code is approved and deployed, verify GA4 and Impact event receipt in their respective account dashboards. The connected tools do not currently provide account-side conversion reporting.
+2. After the code is approved and deployed, verify GA4 and Impact event receipt in their respective account dashboards. In GA4, register `product_id` and `partner` as event-scoped custom dimensions and consider marking `affiliate_click` / `referral_click` as key events. The connected tools do not currently provide account-side conversion reporting.
 3. Build an actual checkout and fulfilment workflow only after the sellable products/services, prices, payment provider/API credentials, settlement route, and fulfilment steps are defined. The current shop is a saved-items and manual enquiry flow; it does not collect online payments or manage orders. Do not represent it as a functioning checkout.
 4. Use the new partnership inquiry path to pursue sponsors. No sponsor agreement or revenue is claimed until one is confirmed.
 5. Revisit AdSense account review and its separate Google-certified CMP requirements under the Phase 2 ledger. The new analytics preference panel does not satisfy those requirements.
