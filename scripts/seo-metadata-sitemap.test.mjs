@@ -22,6 +22,13 @@ const EXPECTED_PUBLIC_URLS = [
   "/tournament/archive.html", "/tournament/stats.html",
   "/tournament/official.html",
 ];
+const ARENA_HOME_LINK_PAGES = [
+  "tournament/fixtures.html",
+  "tournament/hub.html",
+  "tournament/archive.html",
+  "tournament/stats.html",
+  "tournament/official.html",
+];
 const PRIVATE_ARENA_PATH = /\/tournament\/(?:admin|friends|login|notifications|profile|register|reset-password)(?:\/|\.html|$)/i;
 
 function read(path) {
@@ -68,6 +75,14 @@ test("privacy-page navigation links to the canonical homepage", () => {
   assert.equal(privacyPage.includes('href="index.html"'), false);
   assert.equal(privacyPage.includes("href='index.html'"), false);
   assert.ok(privacyPage.split('href="/"').length - 1 >= 2);
+});
+
+test("public Arena navigation uses the canonical tournament home URL", () => {
+  for (const path of ARENA_HOME_LINK_PAGES) {
+    const html = read(path);
+    assert.equal(html.includes('href="index.html"'), false, `${path}: stale relative Arena index link`);
+    assert.ok(html.includes('href="/tournament/"'), `${path}: canonical Arena home link missing`);
+  }
 });
 
 test("sitemap is valid, same-origin, and contains no duplicate URLs", () => {
