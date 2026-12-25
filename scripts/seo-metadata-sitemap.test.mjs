@@ -59,7 +59,7 @@ test("all nine public shop pages have accurate, complete metadata and canonical 
 
 test("privacy-policy URL does not load analytics or advertising tags", () => {
   const privacyPage = read("legal.html");
-  assert.doesNotMatch(privacyPage, /analytics\\.js|gtag\\/js|adsbygoogle\\.js|fundingchoices/i);
+  for (const tag of ["assets/analytics.js", "gtag/js", "adsbygoogle.js", "fundingchoices"]) assert.equal(privacyPage.includes(tag), false, `privacy page includes ${tag}`);
 });
 
 
