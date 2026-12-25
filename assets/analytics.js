@@ -37,7 +37,7 @@
     var partner = host.indexOf("surfshark") !== -1 ? "surfshark" :
       host.indexOf("adguard") !== -1 ? "adguard" :
       (host.indexOf("redotpay") !== -1 || productId === "redotpay-referral") ? "redotpay" :
-      (host.indexOf("ldshop") !== -1 || productId === "ldshop-efootball-gp") ? "ldshop" : "";
+      (host === "chain.ldshop.gg" || productId === "ldshop-efootball-gp") ? "ldshop" : "";
 
     var eventParams = {
       partner: partner || "other",
