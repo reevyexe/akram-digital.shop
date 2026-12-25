@@ -17,7 +17,7 @@ Make Reevyexe's existing affiliate storefront measurable and commercially useful
 
 ### Code branch
 
-Merged implementation: PR #187 (`23b49ac0bc0d2e3b1449958defe216ecb7b7d5cb`); production deployment completed. Follow-up repair: PR #190 (`fix/phase-3-production-regressions`).
+Merged implementation: PR #187 (`23b49ac0bc0d2e3b1449958defe216ecb7b7d5cb`); production deployment completed. Follow-up repair: PR #191 (`fix/phase-3-production-regressions-v2`).
 
 - Added a privacy preference panel that gates optional GA4 and Impact scripts behind explicit visitor choices. Visitors can reject, customize, and later change their choices.
 - Updated the privacy notice to explain that the panel controls GA4 and Impact only. It is not an AdSense CMP.
@@ -27,7 +27,7 @@ Merged implementation: PR #187 (`23b49ac0bc0d2e3b1449958defe216ecb7b7d5cb`); pro
 - Added a bilingual partnership/sponsorship inquiry path to the partner directory.
 - Expanded desktop/mobile browser smoke tests for consent, affiliate destinations and partner discovery.
 
-PR #187 was merged and deployed. Its first production browser run exposed a homepage styling regression and an LDShop catalogue-card timing/fallback issue. PR #190 restores the original homepage style bundle, adds a static LDShop fallback, corrects published affiliate URL precedence, and strengthens consent persistence and withdrawal. Do not mark the release fully verified until PR #190 passes CI and its deployment is checked on desktop and mobile.
+PR #187 was merged and deployed. Its first production browser run exposed a homepage styling regression and an LDShop catalogue-card timing/fallback issue. PR #191 restores the original homepage style bundle, adds a static LDShop fallback, corrects published affiliate URL precedence, and strengthens consent persistence and withdrawal. Do not mark the release fully verified until PR #190 passes CI and its deployment is checked on desktop and mobile.
 
 ## Current data baseline
 
