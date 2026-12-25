@@ -44,7 +44,7 @@ Cloudflare GraphQL firewall events show the managed rule `Block AI training craw
 | Cloudflare Bot Fight Mode | Zone Bot Management API reports `fight_mode: false` | Pass |
 | Browser Integrity Check | Enabled. Firewall records attribute historical Googlebot 403s to the Managed WAF rule `Block AI training crawlers`; later Googlebot requests returned 200 | No change required |
 | Leaked-password protection | User declined activation; no auth setting changed | Explicitly deferred |
-| AdSense consent message published for reevyexe.store | Public debug probe returned HTTP 200 but did not establish message visibility; account and eligible-region state are not exposed | Not verified; account-side check required |
+| AdSense application / consent configuration | Gmail contains a Google AdSense action-required email dated Dec 22, 2026: it says the application needs changes before approval but does not identify the exact issue. The public debug probe returned HTTP 200 but did not establish consent-message visibility | Blocked on AdSense account dashboard; published EEA message and legal.html privacy URL remain unverified |
 | AdSense privacy-policy URL set to legal.html | Requires inspection in AdSense Privacy & messaging | Not verified |
 | CSP reporting receiver source and tests | PR [#185](https://github.com/reevyexe/akram-digital.shop); 13 Node tests passed in dedicated GitHub Actions workflow | Pass |
 | CSP dependency inventory | 25 HTML documents reviewed; inline-script/style footprint and third-party dependencies documented in `.github/security/csp-inventory.md` | Pass |
@@ -57,7 +57,7 @@ Cloudflare GraphQL firewall events show the managed rule `Block AI training craw
 ## Remaining actions to close Phase 2
 
 1. Merge PR #185 after owner approval; the preview Worker is deployed separately and is not attached to the production domain.
-2. Verify the European regulations message and privacy-policy URL inside AdSense Privacy & messaging, then test the consent experience for eligible regions.
+2. Open the AdSense application dashboard and identify the exact changes required by Google's Dec 22 action-required email. After the application review issue is resolved, verify the published European-regulations message and privacy-policy URL inside AdSense Privacy & messaging, then test the consent experience for eligible regions.
 3. Search Console URL Inspection remains optional external corroboration; Cloudflare analytics already verify the historical Googlebot 403 is resolved.
 4. Keep leaked-password protection unchanged unless the owner later authorizes it.
 5. Do not enable report-only or enforced CSP on production until the full dependency inventory is validated and the rollout is separately approved.
