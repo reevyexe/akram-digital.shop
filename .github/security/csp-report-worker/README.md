@@ -24,7 +24,7 @@ cd .github/security/csp-report-worker
 npm test
 ```
 
-The 12-case CI suite covers health and routing, both report formats, malformed input, declared and streamed size limits, and response headers.
+The 13-case CI suite covers health and routing, both report formats, malformed input, declared and streamed size limits, and response headers.
 
 ## Preview deployment verification
 
