@@ -45,23 +45,39 @@ Make Reevyexe's existing affiliate storefront measurable and commercially useful
 
 The storefront remains a saved-items and manual-enquiry flow. It does not create payable orders, collect payments or manage fulfilment. Do not add a checkout button until merchant approval, exact offer/pricing, delivery, support, refund terms and a working settlement route are established.
 
-### Provider findings
+### RedotPay correction
 
-- **RedotPay Connect:** its current public flow says merchant receipts are credited as USDT/USDC and withdrawn to a bank account in local currency. Public information does not confirm withdrawal to a personal external wallet or Algeria merchant approval. The user has no bank account, so this is not yet a viable selected route.
-- **Chargily Pay:** its current terms allow an Algerian national or a person legally residing in Algeria to apply as an individual or legal entity. If the merchant site is not registered in the commercial/trades register, Chargily says it must be able to verify the merchant's identity, customer support and location. It supports CIB and EDAHABIA and denominates transactions in DZD.
-- Chargily's current public pricing lists a free Starter allowance of 300 transactions or 300,000 DZD; published paid plans are Comfort 1.5%, Supreme 3%, and Elite 4.5%, with plan-specific limits. Additional withdrawals and refunds may incur fees.
-- **Still unresolved:** the currently accepted Chargily payout destination for this merchant profile (especially CCP/postal account or cash), individual-account approval and actual verification requirements. Do not integrate until Chargily confirms these points.
-- No payment provider has been approved, connected or integrated. No online payment collection is enabled.
+RedotPay's personal multi-currency account and RedotPay Connect are separate products and must not be conflated.
+
+- Personal RedotPay funding accounts can provide USD, EUR and GBP receiving details, subject to account/country availability. The personal account supports fiat balances, swaps, international transfers and withdrawals.
+- RedotPay's current public Help Center explicitly confirms EUR/GBP withdrawals to linked same-currency bank accounts. Its USD fiat account must be distinguished from the in-app USDs token, which is not withdrawable. Check the actual USD account withdrawal route in the user's app.
+- Personal funding account deposits must come from a personal bank account; corporate/business deposits may fail identity matching. Do not assume a personal account can receive Reevyexe business proceeds.
+- RedotPay Connect is a separate merchant product. Its public materials show merchant receipts in USDT/USDC and a bank-account withdrawal flow. Whether it can settle to the user's personal RedotPay account or an external wallet, and whether Algeria onboarding is available, remains unconfirmed.
+- **Required before selection:** obtain written confirmation from RedotPay Connect on Algeria onboarding, permitted merchant type, settlement destination, currency and account-name requirements. Do not label RedotPay as unsuitable merely because the user has no conventional bank account; the actual merchant settlement route is the open question.
+
+Official references:
+- https://helpcenter.redotpay.com/en/articles/11990957-which-currencies-can-i-open-an-account-in
+- https://helpcenter.redotpay.com/en/articles/11990965-what-details-will-i-receive-after-opening-an-account
+- https://helpcenter.redotpay.com/en/articles/11991671-can-i-withdraw-eur-or-gbp-to-a-bank-account
+- https://helpcenter.redotpay.com/en/articles/10693389-can-i-withdraw-usds
+- https://www.redotpay.com/redotpay-connect
+
+### Other providers
+
+- **Chargily Pay:** current public terms allow qualifying Algerian individuals to apply, and it supports CIB/EDAHABIA in DZD. Individual approval and exact payout destination (including whether CCP/postal or cash is supported) remain to be confirmed in writing.
+- **Binance Pay:** merchant onboarding is separate from a personal Binance account and is not approved or connected.
+- **ALPAY:** do not select until its bank/RIB settlement requirement can be met.
 
 ## Remaining work
 
 1. Verify GA4 event receipt and register the event-scoped custom dimensions in the GA4 property.
 2. Verify Impact link transformation, click receipt and referral attribution in the Impact partner dashboard.
-3. Confirm Chargily's current individual-merchant eligibility and payout destination, or obtain written confirmation from RedotPay Connect that an Algeria merchant can settle without a bank account.
-4. Select one Reevyexe-owned sellable product/service and define exact price, currency, availability, delivery, support and refund/cancellation terms.
-5. Only after the previous gates are met, design server-side order records, payment creation, signed/idempotent webhooks and sandbox tests before production checkout.
-6. Use the partnership inquiry path to pursue sponsors. No sponsor agreement or revenue is claimed until one is confirmed.
-7. Continue the separate AdSense account review and Google-certified CMP requirements under the Phase 2 ledger. The analytics preference panel is not an AdSense CMP.
+3. Obtain RedotPay Connect's written confirmation on Algeria merchant onboarding and settlement to an eligible destination; separately confirm personal-account fiat withdrawal availability in-app.
+4. Confirm Chargily's current individual-merchant eligibility and payout destination as a fallback.
+5. Select one Reevyexe-owned sellable product/service and define exact price, currency, availability, delivery, support and refund/cancellation terms.
+6. Only after the previous gates are met, design server-side order records, payment creation, signed/idempotent webhooks and sandbox tests before production checkout.
+7. Use the partnership inquiry path to pursue sponsors. No sponsor agreement or revenue is claimed until one is confirmed.
+8. Continue the separate AdSense account review and Google-certified CMP requirements under the Phase 2 ledger. The analytics preference panel is not an AdSense CMP.
 
 ## Separate backlog
 
