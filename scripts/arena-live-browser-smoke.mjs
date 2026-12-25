@@ -157,6 +157,13 @@ try {
             throw new Error("RedotPay Discover offer must route through the Reevyexe landing page.");
           }
         }
+        if (route === "/compare/" && !isolatedPreview) {
+          const redotpayRow = page.locator('tr[data-product="redotpay-referral"]');
+          await redotpayRow.waitFor({ state: "visible", timeout: 15000 });
+          if (await redotpayRow.locator("a[href]").getAttribute("href") !== "/redotpay/") {
+            throw new Error("RedotPay comparison link must route through the Reevyexe landing page.");
+          }
+        }
         if (route === "/redotpay/" && !isolatedPreview) {
           const referral = page.locator('a[data-product="redotpay-referral"]');
           if (await referral.count() !== 1 || !(await referral.getAttribute("href"))?.includes("url.hk/a/ywy6fk")) {
