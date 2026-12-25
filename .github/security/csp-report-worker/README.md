@@ -37,8 +37,10 @@ Live browser smoke tests against the preview endpoint:
 - Malformed JSON returned `400`.
 - Invalid report shape returned `400`.
 - Unsupported media type returned `415`.
+- A streamed request larger than 32 KiB returned `413`.
+- A non-POST request to the report endpoint returned `405`.
 
-Oversized-body and unsupported-method behavior are covered by the passing CI tests; they have not yet been separately re-run against the deployed preview endpoint. No report contents were logged or retained by the Worker; its Cloudflare logs and traces are disabled.
+No report contents were logged or retained by the Worker; Cloudflare logs and traces are disabled.
 
 ## Future report-only integration (not enabled)
 
