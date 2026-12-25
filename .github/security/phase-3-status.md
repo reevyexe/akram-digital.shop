@@ -47,20 +47,25 @@ The storefront remains a saved-items and manual-enquiry flow. It does not create
 
 ### RedotPay correction
 
-RedotPay's personal multi-currency account and RedotPay Connect are separate products and must not be conflated.
+RedotPay personal multi-currency accounts and RedotPay Connect merchant settlement are separate products. The earlier assessment that Connect only supports bank withdrawals was incomplete: RedotPay's current Connect digital-services page explicitly says merchants can withdraw to a wallet or bank.
 
-- Personal RedotPay funding accounts can provide USD, EUR and GBP receiving details, subject to account/country availability. The personal account supports fiat balances, swaps, international transfers and withdrawals.
-- RedotPay's current public Help Center explicitly confirms EUR/GBP withdrawals to linked same-currency bank accounts. Its USD fiat account must be distinguished from the in-app USDs token, which is not withdrawable. Check the actual USD account withdrawal route in the user's app.
-- Personal funding account deposits must come from a personal bank account; corporate/business deposits may fail identity matching. Do not assume a personal account can receive Reevyexe business proceeds.
-- RedotPay Connect is a separate merchant product. Its public materials show merchant receipts in USDT/USDC and a bank-account withdrawal flow. Whether it can settle to the user's personal RedotPay account or an external wallet, and whether Algeria onboarding is available, remains unconfirmed.
-- **Required before selection:** obtain written confirmation from RedotPay Connect on Algeria onboarding, permitted merchant type, settlement destination, currency and account-name requirements. Do not label RedotPay as unsuitable merely because the user has no conventional bank account; the actual merchant settlement route is the open question.
+- Connect receives USDT/USDC. Its digital-services page explicitly describes choosing a withdrawal currency and withdrawing to a wallet or bank.
+- Connect's API onboarding documentation says merchants must complete merchant verification; an account manager configures the settlement method and links the settlement account. Developer access follows verification.
+- Connect API FAQ describes standard T+1 settlement in USD for merchants. The main marketing page advertises T+0 crediting to the Connect balance; the exact merchant payout timing must be confirmed in the account offer.
+- The main Connect page advertises a 1% transaction fee and no setup/monthly fee. Confirm actual pricing, limits, reserves, refunds and withdrawal fees.
+- The merchant application offers a sole-proprietor/individual application route, but does not guarantee acceptance. The current RedotPay unsupported-country list does not list Algeria; this personal-service registration list is not proof of Connect merchant availability.
+- **Still unverified:** Algeria-based merchant approval, accepted wallet type/network, currencies, limits, holds, fees, payout schedule, and whether the user's personal RedotPay account can lawfully receive merchant proceeds. Do not route business proceeds into a personal account unless RedotPay confirms it is permitted.
+- Personal RedotPay funding accounts separately offer USD/EUR/GBP receiving details subject to country/account eligibility. EUR/GBP bank withdrawals are documented. USDs token is not withdrawable; do not confuse it with a fiat USD balance. Personal-account capabilities do not establish merchant payout permission.
 
 Official references:
-- https://helpcenter.redotpay.com/en/articles/11990957-which-currencies-can-i-open-an-account-in
+- https://www.redotpay.com/redotpay-connect
+- https://www.redotpay.com/redotpay-connect/digital-services
+- https://redotpay.readme.io/docs/welcome-to-redotpay-connect
+- https://www.redotpay.com/redotpay-connect/contact-us
 - https://helpcenter.redotpay.com/en/articles/11990965-what-details-will-i-receive-after-opening-an-account
 - https://helpcenter.redotpay.com/en/articles/11991671-can-i-withdraw-eur-or-gbp-to-a-bank-account
 - https://helpcenter.redotpay.com/en/articles/10693389-can-i-withdraw-usds
-- https://www.redotpay.com/redotpay-connect
+- https://helpcenter.redotpay.com/en/articles/10339263-unsupported-countries-regions
 
 ### Other providers
 
@@ -70,14 +75,15 @@ Official references:
 
 ## Remaining work
 
-1. Verify GA4 event receipt and register the event-scoped custom dimensions in the GA4 property.
-2. Verify Impact link transformation, click receipt and referral attribution in the Impact partner dashboard.
-3. Obtain RedotPay Connect's written confirmation on Algeria merchant onboarding and settlement to an eligible destination; separately confirm personal-account fiat withdrawal availability in-app.
-4. Confirm Chargily's current individual-merchant eligibility and payout destination as a fallback.
-5. Select one Reevyexe-owned sellable product/service and define exact price, currency, availability, delivery, support and refund/cancellation terms.
-6. Only after the previous gates are met, design server-side order records, payment creation, signed/idempotent webhooks and sandbox tests before production checkout.
-7. Use the partnership inquiry path to pursue sponsors. No sponsor agreement or revenue is claimed until one is confirmed.
-8. Continue the separate AdSense account review and Google-certified CMP requirements under the Phase 2 ledger. The analytics preference panel is not an AdSense CMP.
+1. Get written RedotPay Connect confirmation for Algeria sole-proprietor/individual onboarding, wallet settlement, accepted wallet type/network, currencies, fees, holds and payout schedule.
+2. Confirm whether the approved merchant settlement account can be the user's own RedotPay personal multi-currency account or must be a distinct business/external wallet.
+3. Verify GA4 event receipt and register the event-scoped custom dimensions in the GA4 property.
+4. Verify Impact link transformation, click receipt and referral attribution in the Impact partner dashboard.
+5. Confirm Chargily's current individual-merchant eligibility and payout destination as a fallback.
+6. Select one Reevyexe-owned sellable product/service and define exact price, currency, availability, delivery, support and refund/cancellation terms.
+7. Only after the previous gates are met, design server-side order records, payment creation, signed/idempotent webhooks and sandbox tests before production checkout.
+8. Use the partnership inquiry path to pursue sponsors. No sponsor agreement or revenue is claimed until one is confirmed.
+9. Continue the separate AdSense account review and Google-certified CMP requirements under the Phase 2 ledger. The analytics preference panel is not an AdSense CMP.
 
 ## Separate backlog
 
