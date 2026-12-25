@@ -19,7 +19,8 @@ This ledger separates repository checks, live-site checks and account-side check
 | Live title uniqueness | 17/17 crawled sitemap pages returned unique page titles | Pass |
 | HTTP/www canonical redirects | `http://reevyexe.store/` and `https://www.reevyexe.store/` both resolve to `https://reevyexe.store/` | Pass |
 | Live HTTP fetch for every sitemap URL | Cloudflare Browser Rendering crawl; 17/17 completed with HTTP 200 | Pass |
-| Internal link crawl | 9 internal URLs completed; one Cloudflare email-protection fragment endpoint is a crawler artifact; external/private routes excluded | Pass with documented crawler artifact |
+| Internal link crawl | 20 URLs processed: all 17 sitemap pages plus internal aliases; external/private routes excluded; one Cloudflare email-protection fragment endpoint is a crawler artifact | Pass with documented crawler artifact |
+| Arena home navigation aliases | PR #184 changes five public Arena links from relative `index.html` to `/tournament/` and adds regression coverage | Awaiting merge/deployment |
 | Homepage/legal Arabic-first metadata change | PR [#184](https://github.com/reevyexe/akram-digital.shop/pull/184), all five CI workflows passed | Awaiting merge approval |
 | Live homepage/legal metadata after change | Current production still shows old English-first metadata because PR #184 is unmerged | Pending deployment verification |
 | Live privacy-policy analytics loader | Production `legal.html` still loads GA4; PR #184 removes it and adds a regression test | Pending merge/deployment |
