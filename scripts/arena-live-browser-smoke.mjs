@@ -118,8 +118,12 @@ try {
           if (await ldshopCard.count() !== 1 || !(await ldshopCard.getAttribute("href"))?.includes("aff_short=reevyexe")) {
             throw new Error("The LDShop eFootball affiliate card or its tracked destination is missing.");
           }
-          if (await page.locator('#efootball-topup a[data-product="ldshop-efootball-gp"]').count() < 2) {
-            throw new Error("The eFootball top-up offer section is missing its attributed purchase links.");
+          if (await page.locator('#efootball-topup a[data-product="ldshop-efootball-gp"]').count() !== 2) {
+            throw new Error("The eFootball top-up section must contain exactly two attributed purchase links.");
+          }
+          const regionNote = page.locator("#efootball-topup .topup-choice-static");
+          if (await regionNote.count() !== 1 || await regionNote.locator("a").count() !== 0) {
+            throw new Error("The regional availability card must remain informational, not a duplicate affiliate CTA.");
           }
           const rejectChoice = page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").nth(1);
           await rejectChoice.click();
