@@ -1,4 +1,0 @@
-name = "reevyexe-csp-report-preview"
-main = "src/index.js"
-compatibility_date = "2026-12-25"
-workers_dev = true
