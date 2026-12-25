@@ -19,6 +19,7 @@ This ledger separates repository checks, live-site checks and account-side check
 | Live HTTP fetch for every sitemap URL | Cloudflare Browser Rendering crawl; 17/17 completed with HTTP 200 | Pass |
 | Homepage/legal Arabic-first metadata change | PR [#184](https://github.com/reevyexe/akram-digital.shop/pull/184), all five CI workflows passed | Awaiting merge approval |
 | Live homepage/legal metadata after change | Current production still shows old English-first metadata because PR #184 is unmerged | Pending deployment verification |
+| Live privacy-policy analytics loader | Production `legal.html` still loads GA4; PR #184 removes it and adds a regression test | Pending merge/deployment |
 | Google Search Console live URL inspection / actual Googlebot fetch | Not available through the current connected account tools | Not verified |
 
 ## Phase 2B — consent, database access and CSP
