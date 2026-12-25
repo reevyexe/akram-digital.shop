@@ -64,7 +64,7 @@ The following origins are directly referenced by repository HTML, JavaScript or 
 
 Same-origin JavaScript and CSS are used across the shop, owner console and Arena. External links to Analytics and Supabase dashboards are navigation links, not themselves CSP fetch dependencies. No remote image or CSS asset URLs were found in the nine reviewed first-party stylesheets; Google Fonts is the external CSS import.
 
-The source inventory does not yet establish the complete runtime allowlist for AdSense, GA4, Supabase Realtime or browser-created frames. A browser network capture across the actual flows is still required before authoring a final report-only policy.
+The source inventory does not yet establish the complete runtime allowlist for AdSense, GA4, Supabase Realtime or browser-created frames. A browser network capture across the actual flows is still required before authoring a final report-only policy. PR #184 removes the GA4 loader from `legal.html`; this inventory is based on the current `main` baseline, where that change is not yet merged.
 
 ## Why no CSP is enforced yet
 
@@ -83,6 +83,7 @@ The safe sequence is:
 ## Current boundary
 
 - The Worker source and 12-test suite are in PR #185.
+- The Pages deployment workflow uses `actions/upload-pages-artifact@v5` with the repository root as input; that action explicitly excludes `.github`, so these internal security files are not included in the published Pages artifact.
 - An isolated preview Worker is deployed on the account's workers.dev subdomain and has passed live endpoint tests for valid reports, invalid reports, oversized bodies and unsupported methods.
 - The preview has no custom domain, production route, DNS record, resource binding, log persistence or trace persistence.
 - No production CSP header or response-header rule has been changed.
