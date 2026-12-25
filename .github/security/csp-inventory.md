@@ -13,6 +13,59 @@ Audit scope: all 25 repository HTML documents, including the public shop, owner 
 - Cloudflare currently has baseline response headers but no enforced Content-Security-Policy header.
 - No Cloudflare Worker scripts or zone Worker routes existed at the time of the read-only inventory.
 
+
+## Per-document inline-code inventory
+
+Counts are from a source scan of all 25 tracked HTML documents on this branch. Inline scripts exclude external `src` scripts; style blocks count `<style>` elements; style attributes count `style=` attributes; handlers count inline `on*` attributes.
+
+| HTML document | Inline scripts | Style blocks | Style attributes | Inline event handlers |
+|---|---:|---:|---:|---:|
+| `compare/index.html` | 2 | 0 | 0 | 0 |
+| `discover/index.html` | 1 | 0 | 0 | 0 |
+| `index.html` | 4 | 1 | 0 | 1 |
+| `journal/index.html` | 1 | 0 | 0 | 0 |
+| `legal.html` | 1 | 1 | 0 | 0 |
+| `members/index.html` | 1 | 0 | 0 | 0 |
+| `owner/index.html` | 0 | 0 | 1 | 1 |
+| `partners/index.html` | 1 | 0 | 0 | 0 |
+| `redotpay/index.html` | 1 | 1 | 0 | 0 |
+| `services/index.html` | 1 | 1 | 0 | 0 |
+| `tournament/admin.html` | 1 | 1 | 1 | 0 |
+| `tournament/archive.html` | 1 | 1 | 1 | 0 |
+| `tournament/community.html` | 1 | 1 | 3 | 0 |
+| `tournament/fixtures.html` | 1 | 1 | 1 | 0 |
+| `tournament/friends.html` | 1 | 1 | 1 | 0 |
+| `tournament/hub.html` | 1 | 1 | 1 | 0 |
+| `tournament/index.html` | 0 | 0 | 2 | 0 |
+| `tournament/login.html` | 1 | 0 | 3 | 0 |
+| `tournament/notifications.html` | 1 | 1 | 1 | 0 |
+| `tournament/official.html` | 1 | 1 | 1 | 0 |
+| `tournament/profile.html` | 1 | 1 | 1 | 0 |
+| `tournament/register.html` | 1 | 1 | 8 | 0 |
+| `tournament/reset-password.html` | 1 | 0 | 2 | 0 |
+| `tournament/rules.html` | 0 | 1 | 2 | 0 |
+| `tournament/stats.html` | 1 | 1 | 1 | 0 |
+| **Total** | **26** | **16** | **30** | **2** |
+
+The 30 style attributes are separate from the 16 style blocks. A policy that accounts only for `<style>` blocks would still miss the inline-style footprint. The two event handlers are on the homepage and owner console; moving them into external scripts is preferable to allowing inline handlers.
+
+## Observed external dependencies
+
+The following origins are directly referenced by repository HTML, JavaScript or CSS. This is a source inventory, not a complete network capture of every third-party request initiated by Google or Supabase scripts.
+
+| Origin | Observed use | CSP directive to evaluate |
+|---|---|---|
+| `https://www.googletagmanager.com` | GA4 script dynamically loaded by `assets/analytics.js` | `script-src` |
+| `https://pagead2.googlesyndication.com` | AdSense loader on the homepage | `script-src`; inspect any ad frames/resources if ad units are later added |
+| `https://cdn.jsdelivr.net` | Supabase JavaScript UMD library on owner and Arena pages | `script-src` |
+| `https://pwghpvhuyxjfwvudvbwp.supabase.co` | Supabase REST, Functions and client API | `connect-src`; evaluate `wss:` for Realtime |
+| `https://fonts.googleapis.com` | Google Fonts stylesheet linked by the homepage and imported by Arena CSS | `style-src` |
+| `https://fonts.gstatic.com` | Google Fonts font files | `font-src` |
+
+Same-origin JavaScript and CSS are used across the shop, owner console and Arena. External links to Analytics and Supabase dashboards are navigation links, not themselves CSP fetch dependencies. No remote image or CSS asset URLs were found in the nine reviewed first-party stylesheets; Google Fonts is the external CSS import.
+
+The source inventory does not yet establish the complete runtime allowlist for AdSense, GA4, Supabase Realtime or browser-created frames. A browser network capture across the actual flows is still required before authoring a final report-only policy.
+
 ## Why no CSP is enforced yet
 
 A strict policy such as `default-src 'self'` would block current inline scripts/styles and required third-party resources. Enabling it without first removing/refactoring inline code or authorizing reviewed hashes/nonces would break real site behavior.
