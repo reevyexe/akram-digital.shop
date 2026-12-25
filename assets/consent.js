@@ -1,4 +1,5 @@
 /* Reevyexe consent gate for optional GA4 and Impact tracking.
+   Preferences use localStorage and a first-party cookie fallback; newest valid choice wins.
    This does not control the AdSense tag or replace a Google-certified CMP. */
 (function(){
 "use strict";
