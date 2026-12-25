@@ -147,3 +147,10 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Discover is server-rendered: keep both languages in the HTML and let CSS select the active copy. */
+html[lang="en"] [data-lang="ar"], html[lang="ar"] [data-lang="en"] { display:none !important; }
+.discover-tools { display:grid; gap:8px; max-width:620px; margin:8px 0 10px; }
+.discover-tools label { color:#b9c9e1; font-size:14px; font-weight:600; }
+.discover-tools input { width:100%; min-height:48px; border:1px solid rgba(155,185,230,.25); border-radius:12px; padding:10px 14px; background:#0c1423; color:#f4f7ff; font:inherit; }
+.card[hidden], #discover-empty[hidden] { display:none !important; }
