@@ -35,6 +35,7 @@ This ledger separates repository checks, live-site checks and account-side check
 | Anonymous/authenticated roles cannot write owner data | Grants and policy audit | Pass |
 | Private owner tables inaccessible to anon | Role-access tests | Pass |
 | Service-role secrets absent from public frontend source | Repository secret-pattern audit | Pass |
+| Cloudflare verified-bot WAF exception | Enabled rule matches `cf.client.bot` and verified Search/AI bot categories; skips only managed WAF rules; no other custom request-firewall ruleset is configured | Configuration verified; actual Googlebot fetch still unverified |
 | Leaked-password protection | User declined activation; no auth setting changed | Explicitly deferred |
 | AdSense consent message published for reevyexe.store | AdSense preview query returned HTTP 200 but no CMP markers/message were observed in the browser-rendered response; account and eligible-region state are not exposed | Not verified; account-side check required |
 | AdSense privacy-policy URL set to legal.html | Requires inspection in the AdSense account | Not verified |
