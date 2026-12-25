@@ -24,6 +24,7 @@
   });
 
   document.addEventListener("click", function (event) {
+    if (typeof window.gtag !== "function") return;
     var link = event.target && event.target.closest ? event.target.closest("a[href]") : null;
     if (!link) return;
 
