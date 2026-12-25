@@ -5,6 +5,11 @@ const isolatedPreview = ["127.0.0.1", "localhost"].includes(new URL(base).hostna
 const routes = [
   "/",
   "/legal.html",
+  "/discover/",
+  "/redotpay/",
+  "/services/",
+  "/partners/",
+  "/compare/",
   "/tournament/",
   "/tournament/rules.html",
   "/tournament/login.html",
@@ -41,6 +46,8 @@ try {
       // still be smoke-tested with their static fallback states in this mode.
       if (isolatedPreview) {
         await page.route("**://**.supabase.co/**", route => route.abort());
+        await page.route("https://www.googletagmanager.com/**", route => route.abort());
+        await page.route("https://utt.impactcdn.com/**", route => route.abort());
       }
       const pageErrors = [];
       page.on("pageerror", error => pageErrors.push(error.message));
@@ -51,6 +58,10 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        await page.locator("#rx-consent-title").waitFor({ state: "visible", timeout: 15000 });
+        if (await page.locator('script[src*="analytics.js"],script[data-rx-tracker]').count()) {
+          throw new Error("Optional analytics or affiliate tracking loaded before a privacy choice.");
+        }
         if (route === "/legal.html") {
           let currentLanguage = await page.locator("html").getAttribute("lang");
           if (currentLanguage !== "ar") await page.locator("#lang").click();
@@ -63,7 +74,8 @@ try {
           if (await page.locator("html").getAttribute("lang") !== "en" || await page.locator("html").getAttribute("dir") !== "ltr") {
             throw new Error("English legal content did not switch to LTR correctly.");
           }
-          console.log(`PASS ${profile.name} legal page switches between Arabic RTL and English LTR.`);
+          await page.waitForFunction(() => document.querySelector("#rx-consent-title")?.textContent === "Privacy settings", { timeout: 5000 });
+          console.log("PASS " + profile.name + " legal page switches language and updates privacy controls.");
         }
         if (route === "/") {
           await page.locator("article.card.partner").first().waitFor({ state: "visible", timeout: 15000 });
@@ -77,7 +89,75 @@ try {
           await page.locator("#lang-btn").click();
           const arabicDisclosure = await page.locator("article.card.partner").first().locator(".partner-disclosure").innerText();
           if (!/رابط تسويق بالعمولة/.test(arabicDisclosure)) throw new Error("The Arabic affiliate disclosure is not visible beside the offer.");
-          console.log(`PASS ${profile.name} every partner offer has a visible bilingual disclosure.`);
+          console.log("PASS " + profile.name + " every partner offer has a visible bilingual disclosure.");
+          const ldshopCard = page.locator('a[data-brand="ldshop"][data-product="ldshop-efootball-gp"]');
+          if (await ldshopCard.count() !== 1 || !(await ldshopCard.getAttribute("href"))?.includes("aff_short=reevyexe")) {
+            throw new Error("The LDShop eFootball affiliate card or its tracked destination is missing.");
+          }
+          if (await page.locator('#efootball-topup a[data-product="ldshop-efootball-gp"]').count() < 2) {
+            throw new Error("The eFootball top-up offer section is missing its attributed purchase links.");
+          }
+          const rejectChoice = page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").nth(1);
+          await rejectChoice.click();
+          await page.waitForFunction(() => {
+            const p = document.querySelector("#rx-consent-panel");
+            return p?.hidden === true && !document.querySelector('script[data-rx-tracker="ga4"]') && !document.querySelector('script[data-rx-tracker="impact"]');
+          }, { timeout: 5000 });
+          const savedChoice = await page.evaluate(() => JSON.parse(localStorage.getItem("reevyexe_privacy_choices_v1") || "null"));
+          if (!savedChoice || savedChoice.analytics !== false || savedChoice.affiliate !== false) {
+            throw new Error("Rejecting optional tracking did not persist both opt-outs.");
+          }
+          if (isolatedPreview) {
+            await page.locator(".rx-consent-launcher").click();
+            await page.locator('[data-choice="analytics"]').check();
+            await page.locator('[data-choice="affiliate"]').uncheck();
+            await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
+            await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="ga4"]')), { timeout: 10000 });
+            if (await page.locator('script[data-rx-tracker="impact"]').count()) throw new Error("Impact loaded without affiliate-attribution consent.");
+            await page.locator(".rx-consent-launcher").click();
+            await page.locator('[data-choice="analytics"]').uncheck();
+            await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
+            await page.waitForLoadState("domcontentloaded");
+            await page.waitForFunction(() => !document.querySelector('script[data-rx-tracker="ga4"]'), { timeout: 10000 });
+            await page.locator(".rx-consent-launcher").click();
+            await page.locator('[data-choice="affiliate"]').check();
+            await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
+            await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="impact"]')), { timeout: 10000 });
+            await page.locator(".rx-consent-launcher").click();
+            await page.locator('[data-choice="affiliate"]').uncheck();
+            await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
+            await page.waitForLoadState("domcontentloaded");
+            await page.waitForFunction(() => !document.querySelector('script[data-rx-tracker="impact"]'), { timeout: 10000 });
+            console.log("PASS " + profile.name + " analytics and affiliate tracking require opt-in and stop after withdrawal.");
+          } else {
+            console.log("PASS " + profile.name + " visitors can reject optional tracking without loading trackers.");
+          }
+        }
+        if (route === "/partners/") {
+          const inquiry = page.locator('a[href^="mailto:reevy2024@gmail.com"]');
+          if (await inquiry.count() !== 1) throw new Error("The partner/sponsorship inquiry path is missing.");
+          if (!isolatedPreview) {
+            await page.locator("[data-cards] .card").first().waitFor({ state: "visible", timeout: 15000 });
+            const partnerNames = await page.locator("[data-cards]").innerText();
+            if (!partnerNames.includes("LDShop")) throw new Error("LDShop is not visible in the published partner directory.");
+          }
+        }
+        if (route === "/discover/" && !isolatedPreview) {
+          const ldshop = page.locator('[data-cards] [data-product="ldshop-efootball-gp"]');
+          await ldshop.waitFor({ state: "visible", timeout: 15000 });
+          const href = await ldshop.locator("a[href]").getAttribute("href");
+          if (!href?.includes("aff_short=reevyexe")) throw new Error("LDShop Discover offer is missing its affiliate destination.");
+          const redotpay = page.locator('[data-cards] [data-product="redotpay-referral"]');
+          await redotpay.waitFor({ state: "visible", timeout: 15000 });
+          if (!(await redotpay.locator("a[href]").getAttribute("href"))?.includes("url.hk/a/ywy6fk")) {
+            throw new Error("RedotPay Discover offer is not using the confirmed referral destination.");
+          }
+        }
+        if (route === "/redotpay/" && !isolatedPreview) {
+          const referral = page.locator('a[data-product="redotpay-referral"]');
+          if (await referral.count() !== 1 || !(await referral.getAttribute("href"))?.includes("url.hk/a/ywy6fk")) {
+            throw new Error("The RedotPay landing page is missing the confirmed customer referral link.");
+          }
         }
         if (route === "/tournament/rules.html") {
           const ageRule = await page.locator("#eligibility").innerText();
