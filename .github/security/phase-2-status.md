@@ -51,15 +51,22 @@ Cloudflare GraphQL firewall events show the managed rule `Block AI training craw
 | CSP Worker preview deployment | Deployed as `reevyexe-csp-report-preview` on the account's workers.dev subdomain: [preview endpoint](https://reevyexe-csp-report-preview.akram-badi2002.workers.dev/health). Cloudflare architecture scan confirms workers.dev enabled, previews disabled, no custom domain/route, no resource bindings, and logs/traces disabled | Pass; isolated preview only |
 | CSP Worker live endpoint checks | `GET /health` returned HTTP 200; valid legacy and Reporting API reports returned 204; malformed JSON and invalid report shape returned 400; unsupported media type returned 415 | Pass |
 | CSP oversized-body and unsupported-method checks | Live preview browser tests: streamed body above 32 KiB returned 413; GET to report endpoint returned 405 | Pass |
-| CSP report-only header integration | Not attached to production; policy still requires full dependency validation and a separate rollout decision | Not enabled |
+| CSP report-only header integration | Not attached to production. The source inventory does not yet establish the full runtime allowlist, and the preview receiver intentionally discards reports rather than retaining violation details. A useful production report-only phase needs a privacy-reviewed way to inspect sanitized/aggregated violations and a separate rollout approval | Deferred; not safe to enable yet |
 | Enforced production CSP | Not enabled; existing site behavior remains unchanged | Intentionally not enabled |
 
-## Remaining actions to close Phase 2
+## Phase 2 completion status
 
-1. Merge PR #185 after owner approval; the preview Worker is deployed separately and is not attached to the production domain.
-2. Open the AdSense application dashboard and identify the exact changes required by Google's Dec 22 action-required email. After the application review issue is resolved, verify the published European-regulations message and privacy-policy URL inside AdSense Privacy & messaging, then test the consent experience for eligible regions.
-3. Search Console URL Inspection remains optional external corroboration; Cloudflare analytics already verify the historical Googlebot 403 is resolved.
-4. Keep leaked-password protection unchanged unless the owner later authorizes it.
-5. Do not enable report-only or enforced CSP on production until the full dependency inventory is validated and the rollout is separately approved.
+- **Code and infrastructure work:** PR #184 and PR #185 are merged. Their required CI checks passed, and both GitHub Pages deployments completed successfully. The live homepage/legal metadata and privacy-page script removal were verified after PR #184 deployment.
+- **Database security:** all 42 tables have RLS, public/anonymous boundaries passed, and no service-role key is exposed in frontend source.
+- **Live crawlability:** all 17 sitemap URLs returned HTTP 200; Cloudflare analytics confirm the historical Googlebot 403 issue is resolved.
+- **Consent:** not complete. The AdSense application has an action-required email dated Dec 22, 2026, and the exact account-side correction plus published EEA consent message remain unverified.
+- **CSP:** preview receiver and source inventory are complete, but production report-only testing is deferred until runtime dependencies are fully captured and a privacy-safe way to inspect sanitized/aggregated reports is selected. No production CSP is enabled.
+
+## Remaining actions
+
+1. Open the AdSense application dashboard and identify the exact changes required by Google's Dec 22 action-required email. After the application review issue is resolved, verify the published European-regulations message and privacy-policy URL inside AdSense Privacy & messaging, then test the consent experience for eligible regions.
+2. Search Console URL Inspection remains optional external corroboration; Cloudflare analytics already verify the historical Googlebot 403 is resolved.
+3. Keep leaked-password protection unchanged unless the owner later authorizes it.
+4. Do not enable report-only or enforced CSP on production until the full runtime dependency inventory is validated, sanitized-report inspection is designed, and the rollout is separately approved.
 
 No production DNS, Cloudflare production routes, production response headers, Supabase auth settings, or production data were changed during this audit.
