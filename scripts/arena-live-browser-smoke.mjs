@@ -47,6 +47,13 @@ try {
       // PR previews must never query the live Supabase project. Public pages can
       // still be smoke-tested with their static fallback states in this mode.
       if (isolatedPreview) {
+        await page.addInitScript(() => {
+          const originalSetItem = Storage.prototype.setItem;
+          Storage.prototype.setItem = function (key, value) {
+            if (key === "reevyexe_privacy_choices_v1") throw new DOMException("Simulated localStorage write failure", "QuotaExceededError");
+            return originalSetItem.call(this, key, value);
+          };
+        });
         await page.route("**://**.supabase.co/**", route => route.abort());
         await page.route("https://www.googletagmanager.com/**", route => route.abort());
         await page.route("https://utt.impactcdn.com/**", route => route.abort());
@@ -136,7 +143,7 @@ try {
             const p = document.querySelector("#rx-consent-panel");
             return p?.hidden === true && !document.querySelector('script[data-rx-tracker="ga4"]') && !document.querySelector('script[data-rx-tracker="impact"]');
           }, { timeout: 5000 });
-          const savedChoice = await page.evaluate(() => JSON.parse(localStorage.getItem("reevyexe_privacy_choices_v1") || "null"));
+          const savedChoice = await page.evaluate(() => { const item = document.cookie.split(";").map(v => v.trim()).find(v => v.startsWith("reevyexe_privacy_choices_v1=")); return item ? JSON.parse(decodeURIComponent(item.slice("reevyexe_privacy_choices_v1=".length))) : null; });
           if (!savedChoice || savedChoice.analytics !== false || savedChoice.affiliate !== false) {
             throw new Error("Rejecting optional tracking did not persist both opt-outs.");
           }
