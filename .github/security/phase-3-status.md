@@ -1,6 +1,6 @@
 # Phase 3 — Revenue foundation
 
-Updated: 2026-12-25 — post-deployment verification
+Updated: 2026-12-25
 
 ## Scope
 
@@ -15,18 +15,19 @@ Make Reevyexe's existing affiliate storefront measurable and commercially useful
 - The LDShop product has no displayed price. Current package prices, regional eligibility, payment methods and fulfilment remain provider-controlled.
 - The live Discover page was rendered through Cloudflare Browser Rendering after the content changes. It displayed the RedotPay and LDShop products and no longer contained the old RedotPay URL.
 
-### Merged implementation and deployment
+### Code branch
 
-- PR #187 — [Phase 3A affiliate funnel, consent gating and gaming offer](https://github.com/reevyexe/akram-digital.shop/pull/187) merged to `main` on 2026-12-25.
-- Merge commit: `23b49ac0bc0d2e3b1449958defe216ecb7b7d5cb`.
-- PR #188 — [homepage smoke-test timing correction](https://github.com/reevyexe/akram-digital.shop/pull/188) merged to `main` on 2026-12-25.
-- Current `main` commit: `cf84a7390ea837df7c1a184340f20cbf6110ddbb`.
-- GitHub Pages deployment for the current commit succeeded (Deploy GitHub Pages run `51853913460`; Pages build/deploy run `51853912314`).
-- The post-merge live desktop/mobile browser suite passed 48 checks across the shop and Arena public routes (run `51853913417`).
-- The first post-merge browser run found that the test asserted the LDShop card before the homepage's asynchronous Supabase product request had completed. Supabase logs confirmed the request returned HTTP 200 with all 9 published offers. PR #188 changed the test to wait for the live card; the rerun passed. No production product code or database change was needed for this correction.
-- The two optional owner-only Arena tests were skipped because disposable test credentials were not configured. No claim is made that those authenticated owner actions were tested.
+Merged implementation: PR #187 (`23b49ac0bc0d2e3b1449958defe216ecb7b7d5cb`); production deployment completed. Follow-up repair: PR #191 (`fix/phase-3-production-regressions-v2`).
 
-The implementation is now deployed. Only account-side measurement verification and the commercial decisions below remain.
+- Added a privacy preference panel that gates optional GA4 and Impact scripts behind explicit visitor choices. Visitors can reject, customize, and later change their choices.
+- Updated the privacy notice to explain that the panel controls GA4 and Impact only. It is not an AdSense CMP.
+- Added product slugs to Discover and Compare cards and included `product_id` in affiliate/outbound analytics events.
+- Added LDShop partner presentation and an eFootball GP offer section to the homepage.
+- Updated the RedotPay landing-page CTA to the confirmed customer referral URL.
+- Added a bilingual partnership/sponsorship inquiry path to the partner directory.
+- Expanded desktop/mobile browser smoke tests for consent, affiliate destinations and partner discovery.
+
+PR #187 was merged and deployed. Its first production browser run exposed a homepage styling regression and an LDShop catalogue-card timing/fallback issue. PR #191 restores the original homepage style bundle, adds a static LDShop fallback, corrects published affiliate URL precedence, and strengthens consent persistence and withdrawal. Do not mark the release fully verified until PR #190 passes CI and its deployment is checked on desktop and mobile.
 
 ## Current data baseline
 
@@ -43,14 +44,15 @@ A separate internal assessment is recorded in `.github/security/phase-3-payment-
 
 ## Remaining work
 
-1. Verify GA4 and Impact event receipt in their respective account dashboards. The browser suite verified consent behavior and the `dataLayer` event logic, but not receipt in the external provider accounts. In GA4, register `product_id` and `partner` as event-scoped custom dimensions and consider marking `affiliate_click` / `referral_click` as key events. The connected tools do not currently provide account-side conversion reporting.
-2. Build an actual checkout and fulfilment workflow only after the sellable products/services, prices, payment provider/API credentials, settlement route, and fulfilment steps are defined. The current shop is a saved-items and manual enquiry flow; it does not collect online payments or manage orders. Do not represent it as a functioning checkout.
-3. Use the new partnership inquiry path to pursue sponsors. No sponsor agreement or revenue is claimed until one is confirmed.
-4. Revisit AdSense account review and its separate Google-certified CMP requirements under the Phase 2 ledger. The new analytics preference panel does not satisfy those requirements.
+1. Complete PR #190, pass all required checks, deploy, and verify homepage styling, LDShop product identity, Gaming filter, affiliate destinations and consent withdrawal in desktop and mobile browsers.
+2. After the repaired release is deployed, verify GA4 and Impact event receipt in their respective account dashboards. In GA4, register `product_id` and `partner` as event-scoped custom dimensions and consider marking `affiliate_click` / `referral_click` as key events. The connected tools do not currently provide account-side conversion reporting.
+3. Build an actual checkout and fulfilment workflow only after the sellable products/services, prices, payment provider/API credentials, settlement route, and fulfilment steps are defined. The current shop is a saved-items and manual enquiry flow; it does not collect online payments or manage orders. Do not represent it as a functioning checkout.
+4. Use the new partnership inquiry path to pursue sponsors. No sponsor agreement or revenue is claimed until one is confirmed.
+5. Revisit AdSense account review and its separate Google-certified CMP requirements under the Phase 2 ledger. The new analytics preference panel does not satisfy those requirements.
 
 ## Safety boundaries
 
 - No Arena code or production tournament data changed.
 - No online payment collection enabled.
 - No AdSense CMP or personalized advertising claimed.
-- PR #187 changed production storefront presentation and consent-gated tracking; PR #188 changed only the browser smoke test. Neither changed Arena application code or tournament data.
+- PR #187 is merged and deployed; PR #190 is a corrective follow-up. No Arena application code or production tournament data changed.
