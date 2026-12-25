@@ -1,0 +1,49 @@
+# Reevyexe — Phase 2 completion ledger
+
+Last checked: 25 December 2026.
+
+This ledger separates repository checks, live-site checks and account-side checks. A passing source test is not treated as proof of a live deployment or third-party account setting.
+
+## Phase 2A — SEO, metadata and sitemap
+
+| Check | Evidence | Status |
+|---|---|---|
+| Nine public shop pages have title, description, canonical and expected document language | Repository source audit | Pass |
+| Shop titles are unique | Repository source audit and automated CI test | Pass |
+| Sitemap is valid, same-origin and duplicate-free | Repository source audit and automated CI test | Pass |
+| All 17 sitemap URLs map to tracked HTML files | Repository source audit and automated CI test | Pass |
+| Private Arena routes excluded from sitemap | Repository source audit and automated CI test | Pass |
+| robots.txt allows crawling and points to sitemap | Repository source audit and automated CI test | Pass |
+| Live robots.txt fetch | Cloudflare Browser Rendering, HTTP 200 | Pass |
+| Live sitemap fetch | Cloudflare Browser Rendering, HTTP 200; 17 URLs returned | Pass |
+| Live HTTP fetch for every sitemap URL | Cloudflare Browser Rendering crawl; 17/17 completed with HTTP 200 | Pass |
+| Homepage/legal Arabic-first metadata change | PR [#184](https://github.com/reevyexe/akram-digital.shop/pull/184), all five CI workflows passed | Awaiting merge approval |
+| Live homepage/legal metadata after change | Current production still shows old English-first metadata because PR #184 is unmerged | Pending deployment verification |
+| Google Search Console live URL inspection / actual Googlebot fetch | Not available through the current connected account tools | Not verified |
+
+## Phase 2B — consent, database access and CSP
+
+| Check | Evidence | Status |
+|---|---|---|
+| RLS enabled across all 42 Supabase tables | Read-only Supabase audit | Pass |
+| Anonymous reads limited to intended published/public data | Anonymous-role policy tests | Pass |
+| Anonymous/authenticated roles cannot write owner data | Grants and policy audit | Pass |
+| Private owner tables inaccessible to anon | Role-access tests | Pass |
+| Service-role secrets absent from public frontend source | Repository secret-pattern audit | Pass |
+| Leaked-password protection | User declined activation; no auth setting changed | Explicitly deferred |
+| AdSense consent message published for reevyexe.store | Requires inspection in the AdSense account | Not verified |
+| AdSense privacy-policy URL set to legal.html | Requires inspection in the AdSense account | Not verified |
+| CSP reporting receiver source and tests | PR [#185](https://github.com/reevyexe/akram-digital.shop/pull/185); 11 tests and dedicated CI workflow pass | Code prepared |
+| CSP Worker preview deployment and endpoint test | No Worker deployed; workers.dev preview requires separate approval | Pending approval |
+| CSP report-only header integration | Not attached to production; policy still requires full dependency validation | Not enabled |
+| Enforced production CSP | Not enabled; existing site behavior remains unchanged | Intentionally not enabled |
+
+## Remaining actions to close Phase 2
+
+1. Approve and merge PR #184; then confirm the live homepage and legal metadata match the updated branch.
+2. Approve and merge PR #185; then separately authorize a preview-only Worker deployment on the account's workers.dev subdomain (no custom domain or production route).
+3. Verify the European regulations message and privacy-policy URL inside AdSense Privacy & messaging, then test the consent experience for eligible regions.
+4. Obtain a Search Console live URL inspection / Googlebot fetch result if the connected Search Console account becomes available.
+5. Keep leaked-password protection unchanged unless the owner later authorizes it.
+
+No production DNS, Cloudflare routes, production response headers, Supabase auth settings, or production data were changed during this audit.
