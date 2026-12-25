@@ -17,7 +17,7 @@ Make Reevyexe's existing affiliate storefront measurable and commercially useful
 
 ### Code branch
 
-Branch: `phase-3/affiliate-funnel-foundation`
+Merged implementation: PR #187 (`23b49ac0bc0d2e3b1449958defe216ecb7b7d5cb`); production deployment completed. Follow-up repair: PR #190 (`fix/phase-3-production-regressions`).
 
 - Added a privacy preference panel that gates optional GA4 and Impact scripts behind explicit visitor choices. Visitors can reject, customize, and later change their choices.
 - Updated the privacy notice to explain that the panel controls GA4 and Impact only. It is not an AdSense CMP.
@@ -27,7 +27,7 @@ Branch: `phase-3/affiliate-funnel-foundation`
 - Added a bilingual partnership/sponsorship inquiry path to the partner directory.
 - Expanded desktop/mobile browser smoke tests for consent, affiliate destinations and partner discovery.
 
-The code branch is not deployed. Only the Supabase content changes above are live.
+PR #187 was merged and deployed. Its first production browser run exposed a homepage styling regression and an LDShop catalogue-card timing/fallback issue. PR #190 restores the original homepage style bundle, adds a static LDShop fallback, corrects published affiliate URL precedence, and strengthens consent persistence and withdrawal. Do not mark the release fully verified until PR #190 passes CI and its deployment is checked on desktop and mobile.
 
 ## Current data baseline
 
@@ -44,8 +44,8 @@ A separate internal assessment is recorded in `.github/security/phase-3-payment-
 
 ## Remaining work
 
-1. Run the PR checks and fix every failure. Verify the new consent flow and offer links in desktop and mobile browsers.
-2. After the code is approved and deployed, verify GA4 and Impact event receipt in their respective account dashboards. In GA4, register `product_id` and `partner` as event-scoped custom dimensions and consider marking `affiliate_click` / `referral_click` as key events. The connected tools do not currently provide account-side conversion reporting.
+1. Complete PR #190, pass all required checks, deploy, and verify homepage styling, LDShop product identity, Gaming filter, affiliate destinations and consent withdrawal in desktop and mobile browsers.
+2. After the repaired release is deployed, verify GA4 and Impact event receipt in their respective account dashboards. In GA4, register `product_id` and `partner` as event-scoped custom dimensions and consider marking `affiliate_click` / `referral_click` as key events. The connected tools do not currently provide account-side conversion reporting.
 3. Build an actual checkout and fulfilment workflow only after the sellable products/services, prices, payment provider/API credentials, settlement route, and fulfilment steps are defined. The current shop is a saved-items and manual enquiry flow; it does not collect online payments or manage orders. Do not represent it as a functioning checkout.
 4. Use the new partnership inquiry path to pursue sponsors. No sponsor agreement or revenue is claimed until one is confirmed.
 5. Revisit AdSense account review and its separate Google-certified CMP requirements under the Phase 2 ledger. The new analytics preference panel does not satisfy those requirements.
@@ -55,4 +55,4 @@ A separate internal assessment is recorded in `.github/security/phase-3-payment-
 - No Arena code or production tournament data changed.
 - No online payment collection enabled.
 - No AdSense CMP or personalized advertising claimed.
-- No production code merged or deployed by this branch.
+- PR #187 is merged and deployed; PR #190 is a corrective follow-up. No Arena application code or production tournament data changed.
