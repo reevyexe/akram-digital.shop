@@ -106,7 +106,7 @@ try {
           if (await redotpayOffer.count() !== 1 || await redotpayOffer.locator("a[href]").getAttribute("href") !== "/redotpay/" || await redotpayOffer.locator("a[href]").getAttribute("target") === "_blank" || (await redotpayOffer.locator("a[href]").getAttribute("rel") || "").includes("sponsored")) {
             throw new Error("The homepage RedotPay offer must route through its landing page.");
           }
-          if (!isolatedPreview) {
+          {
             const ldshopProductCard = page.locator('article.card.partner[data-product="ldshop-efootball-gp"]');
             await ldshopProductCard.waitFor({ state: "visible", timeout: 15000 });
             await page.waitForFunction(() => {
@@ -119,7 +119,7 @@ try {
           }
           const gamingTab = page.locator('.tab[data-v="gaming"]');
           if (await gamingTab.count() !== 1) throw new Error("The storefront Gaming category filter is missing.");
-          if (!isolatedPreview) {
+          {
             await gamingTab.click();
             const gamingProducts = page.locator('article.card.partner[data-product="ldshop-efootball-gp"]');
             await gamingProducts.waitFor({ state: "visible", timeout: 10000 });
