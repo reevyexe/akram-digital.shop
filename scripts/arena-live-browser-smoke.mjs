@@ -94,6 +94,10 @@ try {
           if (await redotpayOffer.count() !== 1 || await redotpayOffer.locator("a[href]").getAttribute("href") !== "/redotpay/") {
             throw new Error("The homepage RedotPay offer must route through its landing page.");
           }
+          const ldshopProductCard = page.locator('article.card.partner[data-product="ldshop-efootball-gp"]');
+          if (await ldshopProductCard.count() !== 1 || (await ldshopProductCard.locator(".product-wordmark").innerText()) !== "LDShop") {
+            throw new Error("The LDShop storefront product card must show the correct partner identity.");
+          }
           const ldshopCard = page.locator('a[data-brand="ldshop"][data-product="ldshop-efootball-gp"]');
           if (await ldshopCard.count() !== 1 || !(await ldshopCard.getAttribute("href"))?.includes("aff_short=reevyexe")) {
             throw new Error("The LDShop eFootball affiliate card or its tracked destination is missing.");
