@@ -41,9 +41,16 @@
       (host.indexOf("redotpay") !== -1 || productId === "redotpay-referral") ? "redotpay" :
       (host === "chain.ldshop.gg" || productId === "ldshop-efootball-gp") ? "ldshop" : "";
 
-    var choices = null;
+    var choices = null, cookieChoice = null;
     try { choices = JSON.parse(localStorage.getItem("reevyexe_privacy_choices_v1") || "null"); } catch (_) {}
-    var affiliateConsent = Boolean(choices && choices.version === 1 && choices.affiliate === true);
+    try {
+      var savedCookie = document.cookie.split(";").map(function (value) { return value.trim(); }).filter(function (value) { return value.indexOf("reevyexe_privacy_choices_v1=") === 0; })[0];
+      if (savedCookie) cookieChoice = JSON.parse(decodeURIComponent(savedCookie.slice("reevyexe_privacy_choices_v1=".length)));
+    } catch (_) {}
+    function validChoice(value) { return value && value.version === 1 && typeof value.analytics === "boolean" && typeof value.affiliate === "boolean"; }
+    if (!validChoice(choices)) choices = null;
+    if (validChoice(cookieChoice) && (!choices || String(cookieChoice.updatedAt || "") > String(choices.updatedAt || ""))) choices = cookieChoice;
+    var affiliateConsent = Boolean(choices && choices.affiliate === true);
     if (partner && !affiliateConsent) return;
 
     var eventParams = {
