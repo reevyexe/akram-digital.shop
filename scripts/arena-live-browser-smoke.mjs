@@ -119,6 +119,7 @@ try {
             const analyticsReload = page.waitForEvent("load", { timeout: 10000 });
             await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
             await analyticsReload;
+            await page.locator(".rx-consent-launcher").waitFor({ state: "visible", timeout: 10000 });
             await page.waitForFunction(() => !document.querySelector('script[data-rx-tracker="ga4"]'), { timeout: 10000 });
             await page.locator(".rx-consent-launcher").click();
             await page.locator('[data-choice="affiliate"]').check();
@@ -129,6 +130,7 @@ try {
             const impactReload = page.waitForEvent("load", { timeout: 10000 });
             await page.locator(".rx-consent-panel .rx-consent-actions").nth(1).locator("button").last().click();
             await impactReload;
+            await page.locator(".rx-consent-launcher").waitFor({ state: "visible", timeout: 10000 });
             await page.waitForFunction(() => !document.querySelector('script[data-rx-tracker="impact"]'), { timeout: 10000 });
             console.log("PASS " + profile.name + " analytics and affiliate tracking require opt-in and stop after withdrawal.");
           } else {
