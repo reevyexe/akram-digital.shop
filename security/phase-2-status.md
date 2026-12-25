@@ -34,6 +34,7 @@ This ledger separates repository checks, live-site checks and account-side check
 | AdSense consent message published for reevyexe.store | Requires inspection in the AdSense account | Not verified |
 | AdSense privacy-policy URL set to legal.html | Requires inspection in the AdSense account | Not verified |
 | CSP reporting receiver source and tests | PR [#185](https://github.com/reevyexe/akram-digital.shop/pull/185); 11 tests and dedicated CI workflow pass | Code prepared |
+| CSP dependency inventory | 25 HTML documents reviewed; inline scripts/styles and third-party dependencies documented in `security/csp-inventory.md` | Pass; report-only rollout still pending |
 | CSP Worker preview deployment and endpoint test | No Worker deployed; workers.dev preview requires separate approval | Pending approval |
 | CSP report-only header integration | Not attached to production; policy still requires full dependency validation | Not enabled |
 | Enforced production CSP | Not enabled; existing site behavior remains unchanged | Intentionally not enabled |
