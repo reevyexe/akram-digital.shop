@@ -29,6 +29,7 @@ Cloudflare GraphQL firewall events show the managed rule `Block AI training craw
 | Live homepage/legal metadata after change | Current production still shows old English-first metadata because PR #184 is unmerged | Pending deployment verification |
 | Live privacy-policy analytics loader | Production `legal.html` still loads GA4; PR #184 removes it and adds a regression test | Pending merge/deployment |
 | Actual Googlebot fetch | Cloudflare GraphQL logs show 44 verified Googlebot requests after the skip rule: 42 HTTP 200, zero HTTP 403; the two HTTP 404s were Googlebot-Image requests for `/favicon.ico` | Pass; Search Console URL Inspection remains unavailable |
+| OpenAI crawler access | After the exception, 11 GPTBot and 4 OAI-SearchBot requests returned HTTP 200; three older GPTBot requests had been blocked by the same managed rule | Pass for observed OpenAI crawlers; no ClaudeBot/DeepSeekBot requests observed in the audit window |
 
 ## Phase 2B — consent, database access and CSP
 
