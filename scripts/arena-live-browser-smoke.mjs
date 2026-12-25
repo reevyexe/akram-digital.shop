@@ -101,8 +101,13 @@ try {
           }
           if (!isolatedPreview) {
             const ldshopProductCard = page.locator('article.card.partner[data-product="ldshop-efootball-gp"]');
+            await ldshopProductCard.waitFor({ state: "visible", timeout: 15000 });
+            await page.waitForFunction(() => {
+              const card = document.querySelector('article.card.partner[data-product="ldshop-efootball-gp"] .product-wordmark');
+              return card && card.textContent.trim() === "LDShop";
+            }, { timeout: 15000 });
             if (await ldshopProductCard.count() !== 1 || (await ldshopProductCard.locator(".product-wordmark").innerText()) !== "LDShop") {
-              throw new Error("The LDShop storefront product card must show the correct partner identity.");
+              throw new Error("The LDShop storefront product card must show the correct partner identity after live products load.");
             }
           }
           const gamingTab = page.locator('.tab[data-v="gaming"]');
