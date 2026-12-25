@@ -1,0 +1,24 @@
+name: CSP Report Worker Tests
+
+on:
+  pull_request:
+    paths:
+      - ".github/security/csp-report-worker/**"
+      - ".github/workflows/csp-report-worker-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run CSP Worker tests
+        working-directory: .github/security/csp-report-worker
+        run: npm test
