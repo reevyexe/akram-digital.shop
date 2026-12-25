@@ -4,6 +4,10 @@ Last checked: 25 December 2026.
 
 This ledger separates repository checks, live-site checks and account-side checks. A passing source test is not treated as proof of a live deployment or third-party account setting.
 
+## Googlebot 403 root cause — verified
+
+Cloudflare GraphQL firewall events show the managed rule `Block AI training crawlers` (rule ID `8fcb869e55804a6d94f482a0a25aa53a`) blocked real Googlebot requests on Dec 22–24, 2026, including the homepage, sitemap and public Arena pages. The existing verified-bot custom rule subsequently recorded `skip` actions for Googlebot. HTTP request analytics after Dec 24 04:50 UTC show 44 Googlebot requests: 42 HTTP 200, zero HTTP 403, and two HTTP 404 requests for `/favicon.ico` from Googlebot-Image. The latest sitemap and robots requests from Googlebot on Dec 25 returned HTTP 200.
+
 ## Phase 2A — SEO, metadata and sitemap
 
 | Check | Evidence | Status |
@@ -24,7 +28,7 @@ This ledger separates repository checks, live-site checks and account-side check
 | Homepage/legal Arabic-first metadata change | PR [#184](https://github.com/reevyexe/akram-digital.shop/pull/184), all five CI workflows passed | Awaiting merge approval |
 | Live homepage/legal metadata after change | Current production still shows old English-first metadata because PR #184 is unmerged | Pending deployment verification |
 | Live privacy-policy analytics loader | Production `legal.html` still loads GA4; PR #184 removes it and adds a regression test | Pending merge/deployment |
-| Google Search Console live URL inspection / actual Googlebot fetch | Not available through the current connected account tools | Not verified |
+| Actual Googlebot fetch | Cloudflare GraphQL logs show 44 verified Googlebot requests after the skip rule: 42 HTTP 200, zero HTTP 403; the two HTTP 404s were Googlebot-Image requests for `/favicon.ico` | Pass; Search Console URL Inspection remains unavailable |
 
 ## Phase 2B — consent, database access and CSP
 
@@ -37,7 +41,7 @@ This ledger separates repository checks, live-site checks and account-side check
 | Service-role secrets absent from public frontend source | Repository secret-pattern audit | Pass |
 | Cloudflare verified-bot WAF exception | Enabled rule matches `cf.client.bot` and verified Search/AI bot categories; skips only managed WAF rules; no other custom request-firewall ruleset is configured | Configuration verified; actual Googlebot fetch still unverified |
 | Cloudflare Bot Fight Mode | Zone Bot Management API reports `fight_mode: false` | Pass |
-| Browser Integrity Check | Enabled. Current verified-bot rule does not skip BIC; Cloudflare documents BIC as a separate product requiring `products: [\"bic\"]` in a Skip rule. This may be relevant to the historical 403 but is not confirmed as its cause. | Requires owner approval before changing the live rule |
+| Browser Integrity Check | Enabled. Cloudflare firewall records attribute historical Googlebot 403s to the Managed WAF rule `Block AI training crawlers`; after the verified-bot skip rule was active, Googlebot requests returned 200. No BIC change is indicated by current evidence. | No change required based on current evidence |
 | Leaked-password protection | User declined activation; no auth setting changed | Explicitly deferred |
 | AdSense consent message published for reevyexe.store | AdSense preview query returned HTTP 200 but no CMP markers/message were observed in the browser-rendered response; account and eligible-region state are not exposed | Not verified; account-side check required |
 | AdSense privacy-policy URL set to legal.html | Requires inspection in the AdSense account | Not verified |
