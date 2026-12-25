@@ -6,59 +6,67 @@ Updated: 2026-12-26
 
 The storefront currently has a saved-items and manual-enquiry flow. It does not create payable orders, collect payments, or manage fulfilment. Do not expose a checkout button until a merchant account is approved and the site has a defined product/service offer with price, availability, delivery and refund terms.
 
-## RedotPay — distinguish personal multi-currency accounts from merchant settlement
+## RedotPay Connect — active primary candidate; merchant approval and Algeria settlement remain to verify
 
-The earlier assessment was too broad because it conflated RedotPay's personal multi-currency account and fiat-transfer features with RedotPay Connect merchant settlement.
+### Important distinction
 
-### Personal RedotPay account
+RedotPay personal multi-currency accounts and RedotPay Connect merchant settlement are separate products. Personal account capabilities must not be assumed to be merchant settlement capabilities. However, RedotPay's own current Connect materials explicitly describe both wallet and bank withdrawal routes; the previous assessment that Connect only supports bank withdrawal was incomplete.
 
-Official RedotPay Help Center documentation currently states:
+### What official Connect sources currently confirm
 
-- Personal funding accounts can be opened in USD, EUR and GBP, subject to country/region availability and account eligibility.
-- The app supplies currency-specific deposit details: USD account number and SWIFT/BIC; EUR IBAN; GBP account number and sort code.
-- The account can receive electronic bank transfers and the deposited fiat balance can be used in the app, swapped, sent internationally or withdrawn.
-- RedotPay explicitly confirms EUR and GBP withdrawals to a linked bank account in the same currency.
-- RedotPay's international transfer feature converts supported crypto balances into fiat and sends to supported bank accounts or e-wallets; availability, fees and limits depend on destination/currency.
-- **Important distinction:** the in-app "USDs" digital token is not withdrawable to an external wallet or bank. Do not confuse USDs with a fiat USD personal funding-account balance.
-- Personal funding account availability depends on the country/region and must be checked inside the app under Deposit > Fiat.
-- RedotPay says deposits to a personal funding account must come from a personal bank account; deposits from corporate/business accounts may fail identity matching.
-- The current public Help Center page explicitly confirms EUR/GBP bank withdrawal. Do not assume a USD bank-withdrawal rail is identical without checking the actual USD account's Withdraw screen and current supported route.
+- Customers pay with supported crypto; merchant receipts are credited as USDT or USDC.
+- The RedotPay Connect digital-services page explicitly says the merchant can choose a withdrawal currency and withdraw to a wallet or bank.
+- The general Connect page also shows a bank withdrawal example. The exact wallet networks, eligible wallet types, settlement currencies, and country-specific availability are not fully specified in the public page.
+- The current Connect API onboarding documentation says merchants must complete merchant verification; an account manager sets up the settlement method and links the settlement account. Developer access is enabled after merchant/developer verification.
+- The current Connect API FAQ describes standard T+1 settlement in USD for merchants, while the main product page advertises T+0 crediting to the Connect balance. These refer to different stages or pages; confirm actual merchant payout timing in the written offer.
+- The main Connect marketing page advertises a 1% transaction fee and no setup/monthly fee. Confirm actual pricing, reserves, limits, refunds and payout fees with the account manager.
+- The Connect application asks whether the business is a registered legal entity or operates as a sole proprietorship/individual. This confirms an individual/sole-proprietor application route exists, not guaranteed approval.
+- RedotPay's public unsupported-country list does not list Algeria as of its November 10, 2026 update. This list concerns RedotPay stablecoin payment-service registration/KYC; it is not proof that Connect merchant onboarding is available in Algeria.
+
+### What remains unconfirmed for Reevyexe
+
+1. Whether Connect currently accepts an Algeria-based sole proprietor/individual with Reevyexe's actual business status.
+2. Whether wallet withdrawal is available for this merchant profile and whether the destination can be the user's own RedotPay personal multi-currency account or an external self-custody wallet.
+3. Supported withdrawal networks, currencies, minimums, limits, fees, reserve/hold rules and payout timing for the approved Algeria profile.
+4. Required KYB/KYC documents, source-of-funds requirements, website/terms/refund requirements and permitted business categories.
+5. Whether the user's personal RedotPay account may lawfully receive business/merchant proceeds. Do not route business proceeds into a personal funding account unless RedotPay explicitly confirms this is permitted.
+
+### Official references
+
+- Connect overview and pricing: https://www.redotpay.com/redotpay-connect
+- Connect digital-services page (explicit wallet or bank withdrawal): https://www.redotpay.com/redotpay-connect/digital-services
+- Connect merchant onboarding/API FAQ (T+1 USD; account manager links settlement account): https://redotpay.readme.io/docs/welcome-to-redotpay-connect
+- Connect merchant application: https://www.redotpay.com/redotpay-connect/contact-us
+- Connect API setup: https://docs.redotpay.com/docs/en/api-reference/getting-started
+- RedotPay unsupported-country list (does not list Algeria in the Nov 10, 2026 list): https://helpcenter.redotpay.com/en/articles/10339263-unsupported-countries-regions
+
+## RedotPay personal multi-currency account — separate personal capability
+
+- Personal funding accounts can provide USD, EUR and GBP receiving details, subject to account/country availability.
+- RedotPay's current Help Center explicitly confirms EUR/GBP withdrawals to linked same-currency bank accounts.
+- The in-app USDs token must not be confused with a fiat USD account balance; RedotPay says USDs is not withdrawable to an external wallet or bank.
+- Personal account international transfer converts supported crypto to local fiat and sends to supported personal bank accounts or e-wallets. The Help Center says business accounts are not supported as recipients for this feature.
+- Personal funding account deposits must come from a personal bank account; corporate/business deposits may fail identity matching.
+- Check the actual USD funding account and withdrawal options in the user's app; do not assume USD bank withdrawal is identical to EUR/GBP.
+- Personal-account fiat features do not by themselves establish a compliant merchant payout route.
 
 Official references:
 - https://helpcenter.redotpay.com/en/articles/11990957-which-currencies-can-i-open-an-account-in
-- https://helpcenter.redotpay.com/en/articles/11990956-which-countries-and-regions-can-open-a-personal-funding-account
 - https://helpcenter.redotpay.com/en/articles/11990965-what-details-will-i-receive-after-opening-an-account
-- https://helpcenter.redotpay.com/en/articles/11990973-how-can-i-use-my-usd-gbp-or-eur-balance-after-depositing
 - https://helpcenter.redotpay.com/en/articles/11991671-can-i-withdraw-eur-or-gbp-to-a-bank-account
 - https://helpcenter.redotpay.com/en/articles/10693389-can-i-withdraw-usds
 - https://helpcenter.redotpay.com/en/articles/11325255-common-questions-about-international-transfer
 - https://helpcenter.redotpay.com/en/articles/11388117-how-to-send-crypto-and-receive-local-currency
 
-### RedotPay Connect merchant settlement
-
-- RedotPay Connect is a separate merchant product, not the same thing as a personal funding account.
-- Its public product page describes merchant receipts in USDT/USDC and displays a withdrawal flow to a bank account with local-currency payout.
-- The public information reviewed does not establish whether Connect can settle directly to a personal RedotPay multi-currency account, an external crypto wallet, or a non-bank RedotPay fiat account.
-- The Connect contact form allows applicants to identify as a registered legal entity or sole proprietor/individual; that does not guarantee approval or establish Algeria availability.
-- **Required before selection:** ask RedotPay Connect in writing whether an Algeria-based sole proprietor/individual can be onboarded, whether merchant proceeds can settle to the user's own RedotPay personal multi-currency account or external wallet, which currencies and account-name matching rules apply, and what documents are required.
-- Do not route business proceeds into a personal funding account unless RedotPay explicitly confirms this is permitted under its account and merchant terms.
-
-Official references:
-- https://www.redotpay.com/redotpay-connect
-- https://www.redotpay.com/redotpay-connect/contact-us
-- https://docs.redotpay.com/docs/en/api-reference/getting-started
-- https://docs.redotpay.com/docs/en/api-reference/webhook
-- https://docs.redotpay.com/docs/en/api-reference/signature
-
 ## Other provider candidates
 
-### Chargily Pay — strongest local Algeria candidate to verify
+### Chargily Pay — local Algeria fallback to verify
 
 - Current public terms allow a merchant over 18 who is an Algerian national or legally resident in Algeria to apply as an individual or legal entity.
 - The terms say the merchant site should be registered in the commercial register or register of trades and crafts. If it is not registered, the site must allow Chargily to verify the merchant's identity, customer support and location. This is not a guarantee of acceptance.
 - Current public payment methods include CIB and EDAHABIA. Transactions and receipts are denominated in DZD.
-- Current public pricing lists a free Starter plan covering 300 transactions or 300,000 DZD. Published paid tiers are Comfort at 1.5%, Supreme at 3%, and Elite at 4.5%. Additional withdrawals may incur 1.5% (minimum 150 DZD); refunds carry 2% (minimum 20 DZD, maximum 2,000 DZD). Confirm the applicable plan and fees with Chargily before integration.
-- **Required before selection:** obtain written confirmation of individual-account approval, required documentation, settlement/payout destination, payout timing, and whether the merchant can receive funds without a bank account.
+- Current public pricing lists a free Starter plan covering 300 transactions or 300,000 DZD. Published paid tiers are Comfort at 1.5%, Supreme at 3%, and Elite at 4.5%. Additional withdrawals and refunds may incur fees. Confirm the applicable plan and fees with Chargily before integration.
+- Required before selection: obtain written confirmation of individual-account approval, required documents, payout destination, payout timing, and whether a bank account is required.
 
 Official references:
 - https://chargily.com/business/pay/term
@@ -82,12 +90,12 @@ Official reference:
 
 ## Decision gates before checkout implementation
 
-1. Confirm RedotPay Connect's Algeria merchant onboarding and whether it can settle merchant proceeds to an account the user can lawfully use (personal RedotPay multi-currency account or external wallet); obtain the answer in writing.
-2. Separately confirm the user's exact personal USD/EUR/GBP funding and withdrawal rails in the app. Personal-account availability varies by region; EUR/GBP bank withdrawal is explicitly documented, while USD fiat withdrawal must not be confused with non-withdrawable USDs tokens.
-3. Confirm Chargily's individual-merchant approval requirements and exact payout destination as a fallback.
-4. Choose one Reevyexe-owned product or service, with exact price, currency, availability, delivery time, refund/cancellation terms and support process.
-5. Confirm the merchant account and credentials.
+1. Get written RedotPay Connect confirmation for Algeria sole-proprietor/individual onboarding, wallet settlement, accepted wallet type/network, currencies, fees, holds and payout schedule.
+2. Confirm whether the approved merchant settlement account can be the user's own RedotPay personal multi-currency account or must be a distinct business/external wallet.
+3. Confirm Chargily's individual-merchant approval and exact payout destination as a local fallback.
+4. Choose one Reevyexe-owned product/service with exact price, currency, availability, delivery, support and refund/cancellation terms.
+5. Confirm merchant approval and obtain production credentials.
 6. Add server-side order records and a secure order-status lifecycle before creating payment orders.
-7. Test the complete sandbox flow, including failed/expired payments, duplicate webhooks, refunds and delivery, before production activation.
+7. Test sandbox flows including failed/expired payments, duplicate webhooks, refunds and delivery before production activation.
 
 No payment provider has been connected, no merchant account approval has been verified, and no checkout has been built.
