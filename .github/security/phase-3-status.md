@@ -38,6 +38,10 @@ The code branch is not deployed. Only the Supabase content changes above are liv
 - 0 published member benefits.
 - 0 published journal articles.
 
+## Payment-provider research
+
+A separate internal assessment is recorded in `.github/security/phase-3-payment-readiness.md`. RedotPay Connect and Chargily Pay are the leading candidates to verify; neither has been approved or connected.
+
 ## Remaining work
 
 1. Run the PR checks and fix every failure. Verify the new consent flow and offer links in desktop and mobile browsers.
