@@ -57,6 +57,12 @@ test("all nine public shop pages have accurate, complete metadata and canonical 
   assert.equal(new Set(titles).size, titles.length, "shop page titles must be unique");
 });
 
+test("privacy-policy URL does not load analytics or advertising tags", () => {
+  const privacyPage = read("legal.html");
+  assert.doesNotMatch(privacyPage, /analytics\\.js|gtag\\/js|adsbygoogle\\.js|fundingchoices/i);
+});
+
+
 test("sitemap is valid, same-origin, and contains no duplicate URLs", () => {
   const xml = read("sitemap.xml");
   assert.match(xml, /<urlset\b[^>]*xmlns=["']http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9["']/i);
