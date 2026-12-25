@@ -33,7 +33,7 @@ try{document.cookie=KEY+"="+encodeURIComponent(value)+"; Max-Age=31536000; Path=
 return saved;
 }
 function clearAnalyticsCookies(){try{var names=document.cookie.split(";").map(function(x){return x.trim().split("=")[0];}).filter(function(n){return n==="_ga"||n.indexOf("_ga_")===0;});var domains=[null,location.hostname];if(location.hostname==="reevyexe.store"||location.hostname.endsWith(".reevyexe.store"))domains.push(".reevyexe.store");names.forEach(function(n){domains.forEach(function(d){document.cookie=n+"=; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax"+(d?"; domain="+d:"");});});}catch(_){}}
-function loadAnalytics(){if(document.querySelector('script[data-rx-tracker="ga4"]'))return;var s=document.createElement("script");s.src="/assets/analytics.js?v=20261220";s.defer=true;s.dataset.rxTracker="ga4";document.head.appendChild(s);}
+function loadAnalytics(){window["ga-disable-G-M27L5GF8SM"]=false;if(document.querySelector('script[data-rx-tracker="ga4"]'))return;var s=document.createElement("script");s.src="/assets/analytics.js?v=20261220";s.defer=true;s.dataset.rxTracker="ga4";document.head.appendChild(s);}
 function loadImpact(){if(window.__rxImpactRequested)return;window.__rxImpactRequested=true;window.ire_o="impactStat";window.impactStat=window.impactStat||function(){(window.impactStat.a=window.impactStat.a||[]).push(arguments);};var s=document.createElement("script");s.async=true;s.src=IMPACT_SRC;s.dataset.rxTracker="impact";s.onload=function(){try{window.impactStat("transformLinks");window.impactStat("trackImpression");}catch(_){}};document.head.appendChild(s);}
 function activate(c){if(c&&c.analytics)loadAnalytics();if(c&&c.affiliate)loadImpact();}
 function el(tag,cls,txt){var n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;}
@@ -53,8 +53,8 @@ function disableOptionalTracking(){
 window["ga-disable-G-M27L5GF8SM"]=true;
 try{if(window.gtag)window.gtag("consent","update",{analytics_storage:"denied",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});}catch(_){}
 document.querySelectorAll('script[data-rx-tracker]').forEach(function(script){script.remove();});
-window.gtag=function(){};
-window.impactStat=function(){};
+window.gtag=undefined;
+window.impactStat=undefined;
 window.__rxImpactRequested=false;
 clearAnalyticsCookies();
 }
