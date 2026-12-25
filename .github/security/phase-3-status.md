@@ -1,58 +1,77 @@
 # Phase 3 — Revenue foundation
 
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 ## Scope
 
 Make Reevyexe's existing affiliate storefront measurable and commercially useful without replacing the shop, changing Arena, or introducing paid infrastructure.
 
-## Completed during Phase 3 preparation
+## Completed
 
 ### Live Supabase content
 
-- Corrected the published RedotPay referral product from the stale destination `https://url.hk/i/en/sm045` to the user's confirmed referral destination `https://url.hk/a/ywy6fk`.
-- Published an LDShop partner record and an `ldshop-efootball-gp` product record using the existing affiliate URL `https://chain.ldshop.gg/T4WCkP3sx/efootball-gp?aff_short=reevyexe`.
+- Corrected the published RedotPay referral product to the user's confirmed destination: `https://url.hk/a/ywy6fk`.
+- Published the LDShop partner record and `ldshop-efootball-gp` product using the existing affiliate URL: `https://chain.ldshop.gg/T4WCkP3sx/efootball-gp?aff_short=reevyexe`.
 - The LDShop product has no displayed price. Current package prices, regional eligibility, payment methods and fulfilment remain provider-controlled.
-- The live Discover page was rendered through Cloudflare Browser Rendering after the content changes. It displayed the RedotPay and LDShop products and no longer contained the old RedotPay URL.
+- Current recorded catalogue baseline: 9 published offers; 3 published directory listings (Surfshark, AdGuard and LDShop); 0 published campaigns; 0 published member benefits; 0 published journal articles. RedotPay remains a published referral product while its directory partner record is draft.
 
-### Code branch
+### Code and production release
 
-Merged implementation: PR #187 (`23b49ac0bc0d2e3b1449958defe216ecb7b7d5cb`). Production repairs: PR #191 (`624d96384fac0b5baaeca29b8c5c9486b4c6d35f`) and PR #192 (`e04fe75f37fa782b238e140ca5189bdb21e08d91`).
+- PR #187 merged the Phase 3 affiliate funnel, consent gating, gaming offer, homepage LDShop presentation, RedotPay landing-page CTA and bilingual partnership inquiry path.
+- PR #191 repaired the homepage stylesheet regression, added a static LDShop fallback, corrected affiliate URL precedence and strengthened consent persistence/withdrawal.
+- PR #192 refreshed production asset cache versions and stabilized live offer/browser checks.
+- PR #193 recorded release verification.
+- Latest `main` commit at this update: `efc28a64f9c4bf3a28fbd4b0595d49c441d13541`. GitHub Pages deployment for that commit completed successfully.
 
-- Added a privacy preference panel that gates optional GA4 and Impact scripts behind explicit visitor choices. Visitors can reject, customize, and later change their choices.
-- Updated the privacy notice to explain that the panel controls GA4 and Impact only. It is not an AdSense CMP.
-- Added product slugs to Discover and Compare cards and included `product_id` in affiliate/outbound analytics events.
-- Added LDShop partner presentation and an eFootball GP offer section to the homepage.
-- Updated the RedotPay landing-page CTA to the confirmed customer referral URL.
-- Added a bilingual partnership/sponsorship inquiry path to the partner directory.
-- Expanded desktop/mobile browser smoke tests for consent, affiliate destinations and partner discovery.
+### Verification evidence
 
-PR #187 was merged and deployed. Its first production browser run exposed a homepage styling regression and an LDShop catalogue-card timing/fallback issue. PR #191 restores the original homepage style bundle, adds a static LDShop fallback, corrects published affiliate URL precedence, and strengthens consent persistence and withdrawal. Do not mark the release fully verified until PR #190 passes CI and its deployment is checked on desktop and mobile.
+- PR #191's first live browser run failed; it is not counted as a passing verification.
+- The subsequent PR #192 live browser run passed 48 read-only checks across desktop and mobile.
+- Checks covered the homepage and bilingual partner disclosures, optional-tracking rejection, legal/privacy language controls, Discover, RedotPay, Services, Partners, Compare, Journal, Members, and the checked public Arena routes.
+- The run confirmed the live LDShop card identity, Gaming filter, affiliate destination and the 9-offer catalogue state.
+- Two optional authenticated Arena-owner tests were skipped because disposable test credentials were not configured. No claim is made that those owner-only actions were tested.
+- No Arena application code or production tournament data was changed by Phase 3.
 
-## Current data baseline
+## Analytics and affiliate attribution
 
-- 9 published offers, including LDShop eFootball GP.
-- 3 published directory listings: Surfshark, AdGuard and LDShop.
-- RedotPay remains a published referral product; its directory partner record is still draft.
-- 0 published campaigns.
-- 0 published member benefits.
-- 0 published journal articles.
+- GA4 and Impact are separately gated by visitor choices. The privacy panel supports reject, customize and later withdrawal, with localStorage and first-party-cookie persistence.
+- GA4 uses measurement ID `G-M27L5GF8SM`. The implementation emits `page_view`, `affiliate_click`, `referral_click` and `outbound_click`; partner-click parameters include `partner`, `link_domain`, `page_path`, and, where available, `product_id`.
+- Impact is loaded only after affiliate-attribution consent.
+- Browser tests cover the consent logic and product-level event construction in the test environment. The live browser run verified the opt-out path and that optional trackers do not load before a choice.
+- **Not yet verified:** actual event receipt in the GA4 property or Impact account. No connected account-side reporting integration is available in the current project tools. Do not claim live GA4 events, Impact clicks or affiliate conversions until checked in those dashboards.
+- In GA4, after receipt is confirmed, register `product_id` and `partner` as event-scoped custom dimensions. Consider marking `affiliate_click` and `referral_click` as key events if that matches the reporting goal.
 
-## Payment-provider research
+## Payment readiness
 
-A separate internal assessment is recorded in `.github/security/phase-3-payment-readiness.md`. RedotPay Connect and Chargily Pay are the leading candidates to verify; neither has been approved or connected.
+The storefront remains a saved-items and manual-enquiry flow. It does not create payable orders, collect payments or manage fulfilment. Do not add a checkout button until merchant approval, exact offer/pricing, delivery, support, refund terms and a working settlement route are established.
+
+### Provider findings
+
+- **RedotPay Connect:** its current public flow says merchant receipts are credited as USDT/USDC and withdrawn to a bank account in local currency. Public information does not confirm withdrawal to a personal external wallet or Algeria merchant approval. The user has no bank account, so this is not yet a viable selected route.
+- **Chargily Pay:** its current terms allow an Algerian national or a person legally residing in Algeria to apply as an individual or legal entity. If the merchant site is not registered in the commercial/trades register, Chargily says it must be able to verify the merchant's identity, customer support and location. It supports CIB and EDAHABIA and denominates transactions in DZD.
+- Chargily's current public pricing lists a free Starter allowance of 300 transactions or 300,000 DZD; published paid plans are Comfort 1.5%, Supreme 3%, and Elite 4.5%, with plan-specific limits. Additional withdrawals and refunds may incur fees.
+- **Still unresolved:** the currently accepted Chargily payout destination for this merchant profile (especially CCP/postal account or cash), individual-account approval and actual verification requirements. Do not integrate until Chargily confirms these points.
+- No payment provider has been approved, connected or integrated. No online payment collection is enabled.
 
 ## Remaining work
 
-1. Complete PR #190, pass all required checks, deploy, and verify homepage styling, LDShop product identity, Gaming filter, affiliate destinations and consent withdrawal in desktop and mobile browsers.
-2. After the repaired release is deployed, verify GA4 and Impact event receipt in their respective account dashboards. In GA4, register `product_id` and `partner` as event-scoped custom dimensions and consider marking `affiliate_click` / `referral_click` as key events. The connected tools do not currently provide account-side conversion reporting.
-3. Build an actual checkout and fulfilment workflow only after the sellable products/services, prices, payment provider/API credentials, settlement route, and fulfilment steps are defined. The current shop is a saved-items and manual enquiry flow; it does not collect online payments or manage orders. Do not represent it as a functioning checkout.
-4. Use the new partnership inquiry path to pursue sponsors. No sponsor agreement or revenue is claimed until one is confirmed.
-5. Revisit AdSense account review and its separate Google-certified CMP requirements under the Phase 2 ledger. The new analytics preference panel does not satisfy those requirements.
+1. Verify GA4 event receipt and register the event-scoped custom dimensions in the GA4 property.
+2. Verify Impact link transformation, click receipt and referral attribution in the Impact partner dashboard.
+3. Confirm Chargily's current individual-merchant eligibility and payout destination, or obtain written confirmation from RedotPay Connect that an Algeria merchant can settle without a bank account.
+4. Select one Reevyexe-owned sellable product/service and define exact price, currency, availability, delivery, support and refund/cancellation terms.
+5. Only after the previous gates are met, design server-side order records, payment creation, signed/idempotent webhooks and sandbox tests before production checkout.
+6. Use the partnership inquiry path to pursue sponsors. No sponsor agreement or revenue is claimed until one is confirmed.
+7. Continue the separate AdSense account review and Google-certified CMP requirements under the Phase 2 ledger. The analytics preference panel is not an AdSense CMP.
+
+## Separate backlog
+
+- PR #183 remains open as a draft and unmerged. It pre-renders eight offers, while the current recorded catalogue baseline is nine offers. Its branch is not merge-ready; rebase/reconcile the catalogue and rerun browser/mobile checks before reconsidering it.
+- Phase 2's production CSP report-only rollout remains deferred pending runtime-dependency and privacy-safe inspection work and separate approval.
 
 ## Safety boundaries
 
-- No Arena code or production tournament data changed.
-- No online payment collection enabled.
+- No Arena production data changed.
+- No payment provider connected and no checkout enabled.
 - No AdSense CMP or personalized advertising claimed.
-- PR #187 is merged and deployed; PR #190 is a corrective follow-up. No Arena application code or production tournament data changed.
+- No production CSP change made.
+- Do not merge or deploy additional changes without the required review and approval.
