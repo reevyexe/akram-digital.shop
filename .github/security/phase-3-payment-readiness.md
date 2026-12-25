@@ -10,9 +10,9 @@ The storefront currently has a saved-items and manual enquiry flow. It does not 
 
 ### 1. RedotPay Connect — best fit to investigate for crypto settlement
 
-- RedotPay Connect accepts stablecoin payments and credits merchant balances in USDT/USDC. Its public materials describe wallet withdrawals and local-currency bank withdrawals.
-- RedotPay's business contact form explicitly asks whether the applicant is a registered legal entity or operates as a sole proprietorship/individual. This means an unincorporated applicant can submit an inquiry; it does not guarantee approval.
-- Merchant verification (KYB) is required. Confirm Algeria onboarding, acceptable business activity, sole-proprietor documentation, and whether withdrawal to a personal wallet is permitted before integration.
+- RedotPay Connect accepts stablecoin payments and credits merchant balances in USDT/USDC. Its public page describes withdrawal to a bank account in local currency; it does not establish that a merchant can withdraw directly to a personal wallet. Confirm the actual settlement destinations before relying on it.
+- RedotPay's business contact form explicitly asks whether the applicant is a registered legal entity or operates as a sole proprietorship/individual. This means an unincorporated applicant can submit an inquiry; it does not guarantee approval. The public page advertises a 1% transaction fee and T+0 stablecoin crediting; confirm the current commercial offer with RedotPay.
+- Merchant verification (KYB) is required. Confirm Algeria onboarding, acceptable business activity, sole-proprietor documentation, and whether settlement can go to a crypto wallet (rather than only a bank account) before integration.
 - Technical integration requires a merchant appKey, an RSA key pair, server-side request signing, and signed webhook verification. Create the order on a trusted server, keep the private key in server-side secrets, and update order status only from verified, idempotent webhooks.
 - Candidate integration architecture: Supabase Edge Function creates the payment order; a separate webhook Edge Function verifies the signature and updates an order record. Never call the merchant API directly from browser JavaScript.
 
