@@ -1,11 +1,16 @@
 (function(){
 "use strict";const api=window.reevyexePublicApi,root=document.querySelector("[data-public-page]");if(!api||!root)return;
 const page=root.dataset.publicPage,esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let lang="en";try{lang=localStorage.getItem("ads_lang")==="ar"?"ar":"en"}catch(_){}
+let savedLanguage=null;try{savedLanguage=localStorage.getItem("ads_lang");if(savedLanguage!==null){try{savedLanguage=JSON.parse(savedLanguage)}catch(_){}}}catch(_){}let lang=savedLanguage==="ar"?"ar":"en";
 document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
 const copy={discover:["Discover","اكتشف","Explore curated digital tools, services and partner offers from Reevyexe.","اكتشف الأدوات والخدمات والعروض الرقمية المختارة من Reevyexe."],journal:["Reevyexe Journal","مجلة Reevyexe","Guides, comparisons and practical digital advice.","أدلة ومقارنات ونصائح عملية في العالم الرقمي."],partners:["Partner directory","دليل الشركاء","Discover the brands and services featured by Reevyexe.","اكتشف العلامات التجارية والخدمات المعروضة عبر Reevyexe."],members:["Member benefits","مزايا الأعضاء","Explore published member benefits and useful offers from Reevyexe.","اكتشف مزايا الأعضاء والعروض المفيدة من Reevyexe."],compare:["Compare offers","قارن العروض","Compare published partner offers, pricing notes, regional availability and eligibility.","قارن عروض الشركاء المنشورة وملاحظات الأسعار والتوفر الإقليمي والأهلية."]};
 const strings=copy[page]||copy.discover;document.getElementById("page-title").textContent=strings[lang==="ar"?1:0];document.title=strings[lang==="ar"?1:0]+" | Reevyexe";root.querySelector(".hero p").textContent=strings[lang==="ar"?3:2];
-const langBtn=document.getElementById("lang-toggle");if(langBtn){langBtn.textContent=lang==="ar"?"English":"العربية";langBtn.addEventListener("click",()=>{try{localStorage.setItem("ads_lang",lang==="ar"?"en":"ar")}catch(_){}location.reload()})}
+const langBtn=document.getElementById("lang-toggle");if(langBtn){langBtn.textContent=lang==="ar"?"English":"العربية";langBtn.addEventListener("click",()=>{try{localStorage.setItem("ads_lang",JSON.stringify(lang==="ar"?"en":"ar"))}catch(_){}location.reload()})}
+if(page==="discover"){
+ const search=document.getElementById("discover-search"),cards=Array.from(root.querySelectorAll("[data-discover-card]")),empty=document.getElementById("discover-empty");
+ const filter=()=>{const query=(search?.value||"").trim().toLocaleLowerCase();let visible=0;cards.forEach(item=>{const match=!query||(item.dataset.search||"").includes(query);item.hidden=!match;if(match)visible++});if(empty)empty.hidden=visible!==0};
+ search?.addEventListener("input",filter);filter();return;
+}
 const card=(title,body,tag,href,label,sponsored=false)=>{
  const external=typeof href==="string"&&(href.startsWith("https://")||href.startsWith("http://"));
  const rel=sponsored?"sponsored noopener noreferrer":"noopener noreferrer";
