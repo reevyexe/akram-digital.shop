@@ -51,6 +51,22 @@ test("Reporting API array is accepted and discarded", async () => {
   assert.equal(response.status, 204);
 });
 
+test("Reporting API rejects non-CSP report types and array bodies", async () => {
+  const wrongType = await invoke("/__csp-reports", {
+    method: "POST",
+    headers: { "content-type": "application/reports+json" },
+    body: JSON.stringify([{ type: "deprecation", body: { id: "test" } }]),
+  });
+  assert.equal(wrongType.status, 400);
+
+  const arrayBody = await invoke("/__csp-reports", {
+    method: "POST",
+    headers: { "content-type": "application/reports+json" },
+    body: JSON.stringify([{ type: "csp-violation", body: [] }]),
+  });
+  assert.equal(arrayBody.status, 400);
+});
+
 test("malformed JSON is rejected", async () => {
   const response = await invoke("/__csp-reports", {
     method: "POST",
