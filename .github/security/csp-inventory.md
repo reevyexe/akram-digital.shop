@@ -29,7 +29,7 @@ The safe sequence is:
 
 ## Current boundary
 
-- The Worker source is in PR #185.
-- It is not deployed.
-- No custom domain, production route, DNS record or response-header rule has been added.
-- No production CSP header has been changed.
+- The Worker source and 12-test suite are in PR #185.
+- An isolated preview Worker is deployed on the account's workers.dev subdomain and has passed live endpoint tests for valid reports, invalid reports, oversized bodies and unsupported methods.
+- The preview has no custom domain, production route, DNS record, resource binding, log persistence or trace persistence.
+- No production CSP header or response-header rule has been changed.
