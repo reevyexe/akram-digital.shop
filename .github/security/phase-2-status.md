@@ -36,6 +36,8 @@ This ledger separates repository checks, live-site checks and account-side check
 | Private owner tables inaccessible to anon | Role-access tests | Pass |
 | Service-role secrets absent from public frontend source | Repository secret-pattern audit | Pass |
 | Cloudflare verified-bot WAF exception | Enabled rule matches `cf.client.bot` and verified Search/AI bot categories; skips only managed WAF rules; no other custom request-firewall ruleset is configured | Configuration verified; actual Googlebot fetch still unverified |
+| Cloudflare Bot Fight Mode | Zone Bot Management API reports `fight_mode: false` | Pass |
+| Browser Integrity Check | Enabled. Current verified-bot rule does not skip BIC; Cloudflare documents BIC as a separate product requiring `products: [\"bic\"]` in a Skip rule. This may be relevant to the historical 403 but is not confirmed as its cause. | Requires owner approval before changing the live rule |
 | Leaked-password protection | User declined activation; no auth setting changed | Explicitly deferred |
 | AdSense consent message published for reevyexe.store | AdSense preview query returned HTTP 200 but no CMP markers/message were observed in the browser-rendered response; account and eligible-region state are not exposed | Not verified; account-side check required |
 | AdSense privacy-policy URL set to legal.html | Requires inspection in the AdSense account | Not verified |
