@@ -59,9 +59,11 @@ function isSupportedReport(payload, mediaType) {
     return Array.isArray(payload) && payload.every((item) =>
       item &&
       typeof item === "object" &&
-      typeof item.type === "string" &&
+      !Array.isArray(item) &&
+      item.type === "csp-violation" &&
       item.body &&
-      typeof item.body === "object"
+      typeof item.body === "object" &&
+      !Array.isArray(item.body)
     );
   }
 
