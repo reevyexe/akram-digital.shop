@@ -3,7 +3,7 @@ name: CSP Report Worker Tests
 on:
   pull_request:
     paths:
-      - "security/csp-report-worker/**"
+      - ".github/security/csp-report-worker/**"
       - ".github/workflows/csp-report-worker-test.yml"
 
 permissions:
@@ -20,5 +20,5 @@ jobs:
         with:
           node-version: 22
       - name: Run CSP Worker tests
-        working-directory: security/csp-report-worker
+        working-directory: .github/security/csp-report-worker
         run: npm test
