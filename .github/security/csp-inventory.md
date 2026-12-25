@@ -82,7 +82,7 @@ The safe sequence is:
 
 ## Current boundary
 
-- The Worker source and 12-test suite are in PR #185.
+- The Worker source and 13-test suite were merged in PR #185 at `ee67e8f`.
 - The Pages deployment workflow uses `actions/upload-pages-artifact@v5` with the repository root as input; that action explicitly excludes `.github`, so these internal security files are not included in the published Pages artifact.
 - An isolated preview Worker is deployed on the account's workers.dev subdomain and has passed live endpoint tests for valid reports, invalid reports, oversized bodies and unsupported methods.
 - The preview has no custom domain, production route, DNS record, resource binding, log persistence or trace persistence.
