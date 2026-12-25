@@ -250,7 +250,8 @@ return String(value).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "
 function money(value) { return '<bdi>$' + Number(value).toFixed(0) + ' USD</bdi>'; }
 function productById(id) { for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].id === id) return PRODUCTS[i]; return null; }
 function icon(name) { return '<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>'; }
-function partnerUrl(p) { var a = CONFIG.affiliate && CONFIG.affiliate[p.id]; return (typeof a === "string" && /^https:\/\//.test(a)) ? a : p.url; }
+function partnerUrl(p) { var a = CONFIG.affiliate && CONFIG.affiliate[p.id]; return (typeof a === "string" && (/^https:\/\//.test(a) || a.charAt(0) === "/")) ? a : p.url; }
+function partnerLinkAttrs(p) { return /^https:\/\//.test(partnerUrl(p)) ? ' target="_blank" rel="sponsored noopener noreferrer"' : ' rel="noopener noreferrer"'; }
 function hasAffiliate() { return PRODUCTS.some(function (p) { return p.kind === "partner" && partnerUrl(p) !== p.url; }); }
 function validWhatsApp() { return typeof CONFIG.whatsapp === "string" && /^[1-9][0-9]{7,14}$/.test(CONFIG.whatsapp); }
 function validEmail() { return typeof CONFIG.email === "string" && /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(CONFIG.email); }
@@ -355,7 +356,7 @@ return '<article class="card partner" data-product="' + esc(p.id) + '"><div clas
 '<p><strong>' + esc(t("bestLabel")) + ':</strong> ' + esc(info.best) + '</p>' +
 '<p><strong>' + esc(t("strengthLabel")) + ':</strong> ' + esc(info.strength) + '</p>' +
 '<p><strong>' + esc(t("compareLabel")) + ':</strong> ' + esc(info.compare) + '</p></section>' +
-'<div class="price note">' + esc(t("priceAtPartner")) + '</div><a class="btn" href="' + esc(partnerUrl(p)) + '" target="_blank" rel="sponsored noopener noreferrer">' + esc(p.id === "redotpay-referral" ? t("openReferral") : t("open")) + '</a><p class="partner-disclosure">' + esc(p.id === "redotpay-referral" ? t("referralDisclosure") : t("affiliateDisclosure")) + '</p></div></article>';
+'<div class="price note">' + esc(t("priceAtPartner")) + '</div><a class="btn" href="' + esc(partnerUrl(p)) + '"' + partnerLinkAttrs(p) + '>' + esc(p.id === "redotpay-referral" ? t("openReferral") : t("open")) + '</a><p class="partner-disclosure">' + esc(p.id === "redotpay-referral" ? t("referralDisclosure") : t("affiliateDisclosure")) + '</p></div></article>';
 }).join("") : '<p class="empty">' + esc(t("noResults")) + '</p>';
 }
 function renderCart() {
