@@ -16,7 +16,10 @@ This ledger separates repository checks, live-site checks and account-side check
 | robots.txt allows crawling and points to sitemap | Repository source audit and automated CI test | Pass |
 | Live robots.txt fetch | Cloudflare Browser Rendering, HTTP 200 | Pass |
 | Live sitemap fetch | Cloudflare Browser Rendering, HTTP 200; 17 URLs returned | Pass |
+| Live title uniqueness | 17/17 crawled sitemap pages returned unique page titles | Pass |
+| HTTP/www canonical redirects | `http://reevyexe.store/` and `https://www.reevyexe.store/` both resolve to `https://reevyexe.store/` | Pass |
 | Live HTTP fetch for every sitemap URL | Cloudflare Browser Rendering crawl; 17/17 completed with HTTP 200 | Pass |
+| Internal link crawl | 9 internal URLs completed; one Cloudflare email-protection fragment endpoint is a crawler artifact; external/private routes excluded | Pass with documented crawler artifact |
 | Homepage/legal Arabic-first metadata change | PR [#184](https://github.com/reevyexe/akram-digital.shop/pull/184), all five CI workflows passed | Awaiting merge approval |
 | Live homepage/legal metadata after change | Current production still shows old English-first metadata because PR #184 is unmerged | Pending deployment verification |
 | Live privacy-policy analytics loader | Production `legal.html` still loads GA4; PR #184 removes it and adds a regression test | Pending merge/deployment |
