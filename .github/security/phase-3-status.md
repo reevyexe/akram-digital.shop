@@ -32,7 +32,7 @@ The code branch is not deployed. Only the Supabase content changes above are liv
 ## Current data baseline
 
 - 9 published offers, including LDShop eFootball GP.
-- 3 published directory partners: Surfshark, AdGuard and LDShop.
+- 3 published directory listings: Surfshark, AdGuard and LDShop.
 - RedotPay remains a published referral product; its directory partner record is still draft.
 - 0 published campaigns.
 - 0 published member benefits.
