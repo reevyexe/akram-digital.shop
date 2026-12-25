@@ -46,7 +46,7 @@ Cloudflare GraphQL firewall events show the managed rule `Block AI training craw
 | Leaked-password protection | User declined activation; no auth setting changed | Explicitly deferred |
 | AdSense consent message published for reevyexe.store | Public debug probe returned HTTP 200 but did not establish message visibility; account and eligible-region state are not exposed | Not verified; account-side check required |
 | AdSense privacy-policy URL set to legal.html | Requires inspection in AdSense Privacy & messaging | Not verified |
-| CSP reporting receiver source and tests | PR [#185](https://github.com/reevyexe/akram-digital.shop); 12 Node tests passed in dedicated GitHub Actions workflow | Pass |
+| CSP reporting receiver source and tests | PR [#185](https://github.com/reevyexe/akram-digital.shop); 13 Node tests passed in dedicated GitHub Actions workflow | Pass |
 | CSP dependency inventory | 25 HTML documents reviewed; inline-script/style footprint and third-party dependencies documented in `.github/security/csp-inventory.md` | Pass |
 | CSP Worker preview deployment | Deployed as `reevyexe-csp-report-preview` on the account's workers.dev subdomain: [preview endpoint](https://reevyexe-csp-report-preview.akram-badi2002.workers.dev/health). Cloudflare architecture scan confirms workers.dev enabled, previews disabled, no custom domain/route, no resource bindings, and logs/traces disabled | Pass; isolated preview only |
 | CSP Worker live endpoint checks | `GET /health` returned HTTP 200; valid legacy and Reporting API reports returned 204; malformed JSON and invalid report shape returned 400; unsupported media type returned 415 | Pass |
