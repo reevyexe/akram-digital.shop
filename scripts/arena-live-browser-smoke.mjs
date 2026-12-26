@@ -29,6 +29,9 @@ const routes = [
   "/tournament/admin.html",
 ];
 
+const consentGatedArenaRoutes = ["/tournament/", "/tournament/rules.html", "/tournament/community.html", "/tournament/friends.html", "/tournament/hub.html", "/tournament/fixtures.html", "/tournament/profile.html", "/tournament/archive.html", "/tournament/official.html", "/tournament/stats.html"];
+const trackerFreeArenaRoutes = ["/tournament/admin.html", "/tournament/login.html", "/tournament/notifications.html", "/tournament/register.html", "/tournament/reset-password.html"];
+
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 try {
@@ -67,6 +70,30 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (consentGatedArenaRoutes.includes(route)) {
+          await page.locator("#rx-consent-title").waitFor({ state: "visible", timeout: 15000 });
+          if (await page.locator('script[src*="analytics.js"],script[data-rx-tracker],script[src*="googletagmanager"],script[src*="impactcdn"]').count()) {
+            throw new Error("Arena optional tracking loaded before a privacy choice.");
+          }
+          if (profile.name === "desktop") {
+            await page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").first().click();
+            await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="ga4"]')) && Boolean(document.querySelector('script[data-rx-tracker="impact"]')), { timeout: 10000 });
+            console.log("PASS desktop " + route + " loads GA4 and Impact only after explicit opt-in.");
+          } else {
+            await page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").nth(1).click();
+            await page.waitForFunction(() => document.querySelector("#rx-consent-panel")?.hidden === true, { timeout: 5000 });
+            if (await page.locator('script[data-rx-tracker],script[src*="googletagmanager"],script[src*="impactcdn"]').count()) {
+              throw new Error("Rejecting optional tracking did not keep Arena trackers blocked.");
+            }
+            console.log("PASS mobile " + route + " keeps GA4 and Impact blocked after rejection.");
+          }
+        }
+        if (trackerFreeArenaRoutes.includes(route)) {
+          if (await page.locator('script[data-rx-tracker],script[src*="analytics.js"],script[src*="googletagmanager"],script[src*="impactcdn"]').count()) {
+            throw new Error("A tracker-free Arena page unexpectedly loaded optional tracking.");
+          }
+          console.log("PASS " + profile.name + " " + route + " has no optional analytics or affiliate tracker.");
+        }
         const consentRoutes = ["/", "/legal.html", "/discover/", "/redotpay/", "/services/", "/partners/", "/compare/", "/journal/", "/members/"];
         if (consentRoutes.includes(route)) {
           await page.locator("#rx-consent-title").waitFor({ state: "visible", timeout: 15000 });
