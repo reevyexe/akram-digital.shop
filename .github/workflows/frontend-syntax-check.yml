@@ -80,3 +80,14 @@ jobs:
                   checked += 1
           print(f"Validated {checked} inline JavaScript blocks.")
           PY
+      - name: Check services affiliate disclosure translations
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("services/index.html").read_text(encoding="utf-8")
+          assert 'disclosure:"إفصاح:' in source, "Arabic affiliate disclosure translation is missing"
+          assert 'disclosure:"Affiliate disclosure:' in source, "English affiliate disclosure translation is missing"
+          assert '"disclosure"' in source, "Disclosure key is not included in the language render list"
+          print("Validated Arabic and English affiliate disclosure translations.")
+          PY
