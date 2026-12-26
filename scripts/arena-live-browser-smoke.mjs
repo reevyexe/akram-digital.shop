@@ -29,6 +29,9 @@ const routes = [
   "/tournament/admin.html",
 ];
 
+const consentGatedArenaRoutes = ["/tournament/", "/tournament/rules.html", "/tournament/community.html", "/tournament/friends.html", "/tournament/hub.html", "/tournament/fixtures.html", "/tournament/profile.html", "/tournament/archive.html", "/tournament/official.html", "/tournament/stats.html"];
+const trackerFreeArenaRoutes = ["/tournament/admin.html", "/tournament/login.html", "/tournament/notifications.html", "/tournament/register.html", "/tournament/reset-password.html"];
+
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 try {
@@ -44,6 +47,14 @@ try {
         hasTouch: Boolean(profile.hasTouch),
       });
       const page = await context.newPage();
+      const navigationUrl = route === "/tournament/" && profile.name === "desktop"
+        ? url + "?fbclid=synthetic-test"
+        : url;
+      if (route === "/tournament/" && profile.name === "desktop") {
+        await page.setExtraHTTPHeaders({
+          referer: new URL("/campaign?fbclid=synthetic-referrer", base).toString(),
+        });
+      }
       // PR previews must never query the live Supabase project. Public pages can
       // still be smoke-tested with their static fallback states in this mode.
       if (isolatedPreview) {
@@ -61,17 +72,62 @@ try {
       const pageErrors = [];
       page.on("pageerror", error => pageErrors.push(error.message));
       try {
-        const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
+        const response = await page.goto(navigationUrl, { waitUntil: "domcontentloaded", timeout: 45000 });
         if (!response) throw new Error("Navigation returned no HTTP response");
         if (response.status() < 200 || response.status() >= 400) {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (consentGatedArenaRoutes.includes(route)) {
+          await page.locator("#rx-consent-title").waitFor({ state: "visible", timeout: 15000 });
+          if (await page.locator('script[src*="analytics.js"],script[data-rx-tracker],script[src*="googletagmanager"],script[src*="impactcdn"]').count()) {
+            throw new Error("Arena optional tracking loaded before a privacy choice.");
+          }
+          if (profile.name === "desktop") {
+            await page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").first().click();
+            await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="ga4"]')) && Boolean(document.querySelector('script[data-rx-tracker="impact"]')), { timeout: 10000 });
+            if (route === "/tournament/") {
+              await page.waitForFunction(() => (window.dataLayer || []).some(args => args && args[0] === "set" && args[1] === "page_location"), { timeout: 10000 });
+              const cleanLocations = await page.evaluate(() => (window.dataLayer || []).filter(args => args && args[0] === "set" && (args[1] === "page_location" || args[1] === "page_referrer")).map(args => ({ key: args[1], value: args[2] })));
+              if (!cleanLocations.some(item => item.key === "page_location" && item.value === new URL(navigationUrl).origin + new URL(navigationUrl).pathname) ||
+                  !cleanLocations.some(item => item.key === "page_referrer" && item.value === new URL(navigationUrl).origin + "/campaign") ||
+                  cleanLocations.some(item => item.value.includes("?"))) {
+                throw new Error("GA4 global page_location/page_referrer settings did not strip synthetic query parameters.");
+              }
+              console.log("PASS desktop Arena GA4 global page_location and page_referrer strip query strings.");
+            }
+            console.log("PASS desktop " + route + " loads GA4 and Impact only after explicit opt-in.");
+          } else {
+            await page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").nth(1).click();
+            await page.waitForFunction(() => document.querySelector("#rx-consent-panel")?.hidden === true, { timeout: 5000 });
+            if (await page.locator('script[data-rx-tracker],script[src*="googletagmanager"],script[src*="impactcdn"]').count()) {
+              throw new Error("Rejecting optional tracking did not keep Arena trackers blocked.");
+            }
+            console.log("PASS mobile " + route + " keeps GA4 and Impact blocked after rejection.");
+          }
+        }
+        if (trackerFreeArenaRoutes.includes(route)) {
+          if (await page.locator('script[data-rx-tracker],script[src*="analytics.js"],script[src*="googletagmanager"],script[src*="impactcdn"]').count()) {
+            throw new Error("A tracker-free Arena page unexpectedly loaded optional tracking.");
+          }
+          console.log("PASS " + profile.name + " " + route + " has no optional analytics or affiliate tracker.");
+        }
         const consentRoutes = ["/", "/legal.html", "/discover/", "/redotpay/", "/services/", "/partners/", "/compare/", "/journal/", "/members/"];
         if (consentRoutes.includes(route)) {
           await page.locator("#rx-consent-title").waitFor({ state: "visible", timeout: 15000 });
           if (await page.locator('script[src*="analytics.js"],script[data-rx-tracker]').count()) {
             throw new Error("Optional analytics or affiliate tracking loaded before a privacy choice.");
+          }
+          if (route === "/redotpay/" && profile.name === "desktop") {
+            await page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").first().click();
+            await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="ga4"]')), { timeout: 10000 });
+            await page.route("https://url.hk/**", route => route.abort());
+            await page.locator('a[href="https://url.hk/a/ywy6fk"][data-product="redotpay-referral"]').click();
+            await page.waitForFunction(() => (window.dataLayer || []).some(args =>
+              args && args[0] === "event" && args[1] === "referral_click" &&
+              args[2] && args[2].partner === "redotpay" && args[2].product_id === "redotpay-referral"
+            ), { timeout: 5000 });
+            console.log("PASS desktop RedotPay referral CTA emits referral_click after affiliate-attribution consent.");
           }
           if (route === "/") {
             const initialReject = page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").nth(1);

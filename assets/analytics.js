@@ -4,9 +4,20 @@
   "use strict";
   var measurementId = "G-M27L5GF8SM";
   var pageLocation = window.location.origin + window.location.pathname;
+  var pageReferrer = "";
+  try {
+    if (document.referrer) {
+      var referrerUrl = new URL(document.referrer);
+      pageReferrer = referrerUrl.origin + referrerUrl.pathname;
+    }
+  } catch (_) {}
 
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+  // Set these globally before Google tag initialization so automatically
+  // collected events use clean URLs too, not only our manual page_view event.
+  window.gtag("set", "page_location", pageLocation);
+  if (pageReferrer) window.gtag("set", "page_referrer", pageReferrer);
   window.gtag("js", new Date());
   window.gtag("config", measurementId, {
     send_page_view: false,
