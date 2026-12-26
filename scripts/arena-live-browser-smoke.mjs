@@ -47,6 +47,14 @@ try {
         hasTouch: Boolean(profile.hasTouch),
       });
       const page = await context.newPage();
+      const navigationUrl = route === "/tournament/" && profile.name === "desktop"
+        ? url + "?fbclid=synthetic-test"
+        : url;
+      if (route === "/tournament/" && profile.name === "desktop") {
+        await page.setExtraHTTPHeaders({
+          referer: new URL("/campaign?fbclid=synthetic-referrer", base).toString(),
+        });
+      }
       // PR previews must never query the live Supabase project. Public pages can
       // still be smoke-tested with their static fallback states in this mode.
       if (isolatedPreview) {
@@ -64,7 +72,7 @@ try {
       const pageErrors = [];
       page.on("pageerror", error => pageErrors.push(error.message));
       try {
-        const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
+        const response = await page.goto(navigationUrl, { waitUntil: "domcontentloaded", timeout: 45000 });
         if (!response) throw new Error("Navigation returned no HTTP response");
         if (response.status() < 200 || response.status() >= 400) {
           throw new Error(`HTTP ${response.status()}`);
@@ -78,6 +86,16 @@ try {
           if (profile.name === "desktop") {
             await page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").first().click();
             await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="ga4"]')) && Boolean(document.querySelector('script[data-rx-tracker="impact"]')), { timeout: 10000 });
+            if (route === "/tournament/") {
+              await page.waitForFunction(() => (window.dataLayer || []).some(args => args && args[0] === "set" && args[1] === "page_location"), { timeout: 10000 });
+              const cleanLocations = await page.evaluate(() => (window.dataLayer || []).filter(args => args && args[0] === "set" && (args[1] === "page_location" || args[1] === "page_referrer")).map(args => ({ key: args[1], value: args[2] })));
+              if (!cleanLocations.some(item => item.key === "page_location" && item.value === location.origin + location.pathname) ||
+                  !cleanLocations.some(item => item.key === "page_referrer" && item.value === location.origin + "/campaign") ||
+                  cleanLocations.some(item => item.value.includes("?"))) {
+                throw new Error("GA4 global page_location/page_referrer settings did not strip synthetic query parameters.");
+              }
+              console.log("PASS desktop Arena GA4 global page_location and page_referrer strip query strings.");
+            }
             console.log("PASS desktop " + route + " loads GA4 and Impact only after explicit opt-in.");
           } else {
             await page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").nth(1).click();
