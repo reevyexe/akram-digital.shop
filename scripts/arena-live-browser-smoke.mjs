@@ -89,7 +89,7 @@ try {
             if (route === "/tournament/") {
               await page.waitForFunction(() => (window.dataLayer || []).some(args => args && args[0] === "set" && args[1] === "page_location"), { timeout: 10000 });
               const cleanLocations = await page.evaluate(() => (window.dataLayer || []).filter(args => args && args[0] === "set" && (args[1] === "page_location" || args[1] === "page_referrer")).map(args => ({ key: args[1], value: args[2] })));
-              if (!cleanLocations.some(item => item.key === "page_location" && item.value === location.origin + location.pathname) ||
+              if (!cleanLocations.some(item => item.key === "page_location" && item.value === new URL(navigationUrl).origin + new URL(navigationUrl).pathname) ||
                   !cleanLocations.some(item => item.key === "page_referrer" && item.value === location.origin + "/campaign") ||
                   cleanLocations.some(item => item.value.includes("?"))) {
                 throw new Error("GA4 global page_location/page_referrer settings did not strip synthetic query parameters.");
