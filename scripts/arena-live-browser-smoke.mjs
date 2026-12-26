@@ -118,6 +118,17 @@ try {
           if (await page.locator('script[src*="analytics.js"],script[data-rx-tracker]').count()) {
             throw new Error("Optional analytics or affiliate tracking loaded before a privacy choice.");
           }
+          if (route === "/redotpay/" && profile.name === "desktop") {
+            await page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").first().click();
+            await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="ga4"]')), { timeout: 10000 });
+            await page.route("https://url.hk/**", route => route.abort());
+            await page.locator('a[href="https://url.hk/a/ywy6fk"][data-product="redotpay-referral"]').click();
+            await page.waitForFunction(() => (window.dataLayer || []).some(args =>
+              args && args[0] === "event" && args[1] === "referral_click" &&
+              args[2] && args[2].partner === "redotpay" && args[2].product_id === "redotpay-referral"
+            ), { timeout: 5000 });
+            console.log("PASS desktop RedotPay referral CTA emits referral_click after affiliate-attribution consent.");
+          }
           if (route === "/") {
             const initialReject = page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").nth(1);
             await initialReject.click();
