@@ -199,6 +199,11 @@ CREATE POLICY friendly_match_ai_consents_participant_insert
     )
   );
 
+CREATE POLICY friendly_match_ai_consents_active_session
+  ON public.friendly_match_ai_consents AS RESTRICTIVE FOR ALL TO authenticated
+  USING (private.has_active_session())
+  WITH CHECK (private.has_active_session());
+
 CREATE POLICY friendly_matches_active_session
   ON public.friendly_matches AS RESTRICTIVE FOR ALL TO authenticated
   USING (private.has_active_session())
