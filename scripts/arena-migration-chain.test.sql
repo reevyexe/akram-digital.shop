@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(139);
+SELECT plan(140);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1574,8 +1574,9 @@ VALUES
   ('00000000-0000-4000-8000-000000000114','arena-friendly-player-2@example.invalid',statement_timestamp()),
   ('00000000-0000-4000-8000-000000000117','arena-friendly-player-3@example.invalid',statement_timestamp());
 
-INSERT INTO public.tournaments (id,name,status,max_players)
-VALUES ('00000000-0000-4000-8000-000000000115','Arena friendly-match test','registration_open',16);
+INSERT INTO public.tournaments (id,name,status,max_players,draw_at,scheduled_start_at)
+VALUES ('00000000-0000-4000-8000-000000000115','Arena friendly-match test','registration_closed',16,
+  statement_timestamp()-interval '1 hour',statement_timestamp()+interval '12 hours');
 
 INSERT INTO public.players (
   id,tournament_id,email,email_verified,display_name,club_id,status,instagram_url,rules_accepted_at,rules_version
@@ -1651,7 +1652,7 @@ SELECT ok(
 );
 SELECT ok(
   (SELECT (result->>'success')::boolean FROM arena_friendly_round_result),
-  'the owner can generate a random friendly round before the official draw'
+  'the owner can generate a random friendly round after the draw while players wait for the scheduled tournament start'
 );
 SELECT ok(
   (SELECT result->>'eligible_players'='3' AND result->>'matches_created'='1' AND result->>'unpaired_player' IS NOT NULL FROM arena_friendly_round_result),
@@ -1661,6 +1662,11 @@ SELECT ok(
   (SELECT count(*)=1 AND bool_and(player_1 IS NOT NULL AND player_2 IS NOT NULL AND player_1<>player_2)
    FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'),
   'the random round creates one distinct two-player friendly fixture'
+);
+SELECT ok(
+  (SELECT bool_and(result_deadline_at='00000000-0000-4000-8000-000000000115'::uuid::text::timestamptz)
+   FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'),
+  'friendly match deadlines never extend beyond the official scheduled start'
 );
 SELECT ok(
   NOT EXISTS (SELECT 1 FROM public.matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'),
