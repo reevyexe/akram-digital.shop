@@ -20,6 +20,7 @@ const routes = [
   "/tournament/friends.html",
   "/tournament/hub.html",
   "/tournament/fixtures.html",
+  "/tournament/friendly.html",
   "/tournament/reset-password.html",
   "/tournament/profile.html",
   "/tournament/archive.html",
@@ -29,7 +30,7 @@ const routes = [
   "/tournament/admin.html",
 ];
 
-const consentGatedArenaRoutes = ["/tournament/", "/tournament/rules.html", "/tournament/community.html", "/tournament/friends.html", "/tournament/hub.html", "/tournament/fixtures.html", "/tournament/profile.html", "/tournament/archive.html", "/tournament/official.html", "/tournament/stats.html"];
+const consentGatedArenaRoutes = ["/tournament/", "/tournament/rules.html", "/tournament/community.html", "/tournament/friends.html", "/tournament/hub.html", "/tournament/fixtures.html", "/tournament/friendly.html", "/tournament/profile.html", "/tournament/archive.html", "/tournament/official.html", "/tournament/stats.html"];
 const trackerFreeArenaRoutes = ["/tournament/admin.html", "/tournament/login.html", "/tournament/notifications.html", "/tournament/register.html", "/tournament/reset-password.html"];
 
 const browser = await chromium.launch({ headless: true });
