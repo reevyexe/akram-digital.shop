@@ -1681,6 +1681,7 @@ SELECT id,player_1,player_2
 FROM public.friendly_matches
 WHERE tournament_id='00000000-0000-4000-8000-000000000115'
 LIMIT 1;
+GRANT SELECT ON arena_friendly_evidence_fixture TO authenticated;
 
 INSERT INTO auth.sessions (id,user_id,created_at,not_after)
 VALUES ('00000000-0000-4000-8000-000000000213',
