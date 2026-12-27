@@ -7,6 +7,7 @@
 
   const primaryLinks = [
     ["friendly.html", "Friendly Matches"],
+    ["achievements.html", "Achievements"],
     ["fixtures.html", "Fixtures"],
     ["hub.html", "Arena Hub"],
     ["official.html", "Official"],
