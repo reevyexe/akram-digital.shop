@@ -87,17 +87,26 @@ CREATE TABLE public.friendly_match_reports (
     OR (ai_processing_consent_at IS NOT NULL AND ai_processing_consent_version='2026-12-10-v1')
   )
 );
+
+CREATE TABLE public.friendly_match_ai_consents (
+  match_id uuid NOT NULL REFERENCES public.friendly_matches(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  consent_version text NOT NULL CHECK (consent_version='2026-12-10-v1'),
+  consented_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+  PRIMARY KEY(match_id,user_id)
+);
+CREATE INDEX friendly_match_ai_consents_user_idx ON public.friendly_match_ai_consents(user_id,match_id);
 CREATE UNIQUE INDEX friendly_match_reports_one_pending_idx
   ON public.friendly_match_reports(match_id) WHERE status='pending';
 CREATE INDEX friendly_match_reports_pending_created_idx
   ON public.friendly_match_reports(created_at) WHERE status='pending';
 
 ALTER TABLE public.friendly_matches ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.friendly_match_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.friendly_match_reports ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.friendly_match_ai_consents ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON TABLE public.friendly_matches,public.friendly_match_reports FROM anon,authenticated;
-GRANT SELECT ON TABLE public.friendly_matches,public.friendly_match_reports TO authenticated;
-GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE public.friendly_matches,public.friendly_match_reports TO service_role;
+REVOKE ALL ON TABLE public.friendly_matches,public.friendly_match_reports,public.friendly_match_ai_consents FROM anon,authenticated;
+GRANT SELECT ON TABLE public.friendly_matches,public.friendly_match_reports,public.friendly_match_ai_consents TO authenticated;\nGRANT INSERT (match_id,user_id,consent_version) ON public.friendly_match_ai_consents TO authenticated;
+GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE public.friendly_matches,public.friendly_match_reports,public.friendly_match_ai_consents TO service_role;
 GRANT INSERT (match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path,ai_processing_consent_version)
   ON public.friendly_match_reports TO authenticated;
 GRANT SELECT (id,match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path,status,reviewed_by,reviewed_at,submitted_at,ai_review_status,ai_review_notes,ai_processing_consent_version,created_at)
@@ -161,6 +170,33 @@ CREATE POLICY friendly_match_reports_participant_insert
     )
   );
 
+CREATE POLICY friendly_match_ai_consents_participant_read
+  ON public.friendly_match_ai_consents FOR SELECT TO authenticated
+  USING (
+    user_id=(SELECT auth.uid())
+    OR EXISTS (
+      SELECT 1 FROM public.friendly_matches m
+      WHERE m.id=friendly_match_ai_consents.match_id
+        AND (m.player_1=(SELECT auth.uid()) OR m.player_2=(SELECT auth.uid()))
+    )
+    OR EXISTS (SELECT 1 FROM public.tournament_admins a WHERE a.user_id=(SELECT auth.uid()) AND a.role='owner')
+  );
+
+CREATE POLICY friendly_match_ai_consents_participant_insert
+  ON public.friendly_match_ai_consents FOR INSERT TO authenticated
+  WITH CHECK (
+    user_id=(SELECT auth.uid())
+    AND consent_version='2026-12-10-v1'
+    AND private.can_post()
+    AND EXISTS (
+      SELECT 1 FROM public.friendly_matches m
+      JOIN public.friendly_match_reports r ON r.match_id=m.id
+      WHERE m.id=friendly_match_ai_consents.match_id
+        AND m.status='reported' AND r.status='pending'
+        AND (m.player_1=(SELECT auth.uid()) OR m.player_2=(SELECT auth.uid()))
+    )
+  );
+
 CREATE POLICY friendly_matches_active_session
   ON public.friendly_matches AS RESTRICTIVE FOR ALL TO authenticated
   USING (private.has_active_session())
@@ -188,14 +224,43 @@ CREATE POLICY friendly_match_evidence_read
     )
   );
 
+CREATE OR REPLACE FUNCTION private.can_upload_friendly_evidence(p_name text,p_user_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  match_id uuid;
+  existing_count integer;
+BEGIN
+  IF p_user_id IS NULL
+     OR split_part(p_name,'/',2) IS DISTINCT FROM p_user_id::text
+     OR split_part(p_name,'/',3)=''
+     OR split_part(p_name,'/',4)<>'' THEN
+    RETURN false;
+  END IF;
+  BEGIN
+    match_id:=split_part(p_name,'/',1)::uuid;
+  EXCEPTION WHEN invalid_text_representation THEN
+    RETURN false;
+  END;
+  SELECT count(*) INTO existing_count
+  FROM storage.objects o
+  WHERE o.bucket_id='arena-friendly-evidence'
+    AND split_part(o.name,'/',1)=match_id::text
+    AND split_part(o.name,'/',2)=p_user_id::text;
+  RETURN existing_count<3;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.can_upload_friendly_evidence(text,uuid) FROM PUBLIC,anon,authenticated;
+
 CREATE POLICY friendly_match_evidence_upload
   ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (
     bucket_id='arena-friendly-evidence'
     AND private.can_post()
-    AND split_part(name,'/',2)=(SELECT auth.uid())::text
-    AND split_part(name,'/',3)<>''
-    AND split_part(name,'/',4)=''
+    AND private.can_upload_friendly_evidence(name,(SELECT auth.uid()))
     AND EXISTS (
       SELECT 1 FROM public.friendly_matches m
       WHERE m.id::text=split_part(storage.objects.name,'/',1)
@@ -503,8 +568,14 @@ BEGIN
       ai_review_started_at=statement_timestamp(),
       ai_review_notes='AI visual review is in progress. Administrator approval is still required.'
   WHERE id=p_report_id AND status='pending'
-    AND ai_processing_consent_version='2026-12-10-v1'
-    AND ai_processing_consent_at IS NOT NULL
+    AND (
+      SELECT count(DISTINCT c.user_id)=2
+      FROM public.friendly_match_ai_consents c
+      JOIN public.friendly_matches m ON m.id=c.match_id
+      WHERE c.match_id=friendly_match_reports.match_id
+        AND c.consent_version='2026-12-10-v1'
+        AND c.user_id IN (m.player_1,m.player_2)
+    )
     AND (
       ai_review_status='not_configured'
       OR (ai_review_status='pending' AND (
