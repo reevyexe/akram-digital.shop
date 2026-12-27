@@ -1571,7 +1571,8 @@ SELECT ok(
 INSERT INTO auth.users (id,email,email_confirmed_at)
 VALUES
   ('00000000-0000-4000-8000-000000000113','arena-friendly-player-1@example.invalid',statement_timestamp()),
-  ('00000000-0000-4000-8000-000000000114','arena-friendly-player-2@example.invalid',statement_timestamp());
+  ('00000000-0000-4000-8000-000000000114','arena-friendly-player-2@example.invalid',statement_timestamp()),
+  ('00000000-0000-4000-8000-000000000117','arena-friendly-player-3@example.invalid',statement_timestamp());
 
 INSERT INTO public.tournaments (id,name,status,max_players)
 VALUES ('00000000-0000-4000-8000-000000000115','Arena friendly-match test','registration_open',16);
@@ -1581,7 +1582,8 @@ INSERT INTO public.players (
 )
 VALUES
   ('00000000-0000-4000-8000-000000000113','00000000-0000-4000-8000-000000000115','arena-friendly-player-1@example.invalid',true,'Friendly Test Player One','00000000-0000-4000-8000-000000000103','registered','https://instagram.com/friendly_test_one',statement_timestamp(),'arena-season-1-v1'),
-  ('00000000-0000-4000-8000-000000000114','00000000-0000-4000-8000-000000000115','arena-friendly-player-2@example.invalid',true,'Friendly Test Player Two','00000000-0000-4000-8000-000000000103','registered','https://instagram.com/friendly_test_two',statement_timestamp(),'arena-season-1-v1');
+  ('00000000-0000-4000-8000-000000000114','00000000-0000-4000-8000-000000000115','arena-friendly-player-2@example.invalid',true,'Friendly Test Player Two','00000000-0000-4000-8000-000000000103','registered','https://instagram.com/friendly_test_two',statement_timestamp(),'arena-season-1-v1'),
+  ('00000000-0000-4000-8000-000000000117','00000000-0000-4000-8000-000000000115','arena-friendly-player-3@example.invalid',true,'Friendly Test Player Three','00000000-0000-4000-8000-000000000103','registered','https://instagram.com/friendly_test_three',statement_timestamp(),'arena-season-1-v1');
 
 CREATE TEMP TABLE arena_friendly_round_result ON COMMIT DROP AS
 SELECT public.generate_arena_friendly_round(
@@ -1652,7 +1654,7 @@ SELECT ok(
   'the owner can generate a random friendly round before the official draw'
 );
 SELECT ok(
-  (SELECT result->>'eligible_players'='2' AND result->>'matches_created'='1' AND result->>'unpaired_player' IS NULL FROM arena_friendly_round_result),
+  (SELECT result->>'eligible_players'='3' AND result->>'matches_created'='1' AND result->>'unpaired_player' IS NOT NULL FROM arena_friendly_round_result),
   'the friendly round pairs all eligible players exactly once'
 );
 SELECT ok(
@@ -1667,8 +1669,10 @@ SELECT ok(
 SELECT ok(
   (SELECT count(*)=2 FROM public.arena_notifications WHERE reference_id IN
     (SELECT id FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115')
-    AND event_type='friendly_match_ready'),
-  'both friendly participants receive a match-ready notification'
+    AND event_type='friendly_match_ready')
+  AND (SELECT count(*)=1 FROM public.arena_notifications WHERE reference_id='00000000-0000-4000-8000-000000000115'
+    AND user_id='00000000-0000-4000-8000-000000000117' AND event_type='friendly_match_waiting'),
+  'paired players and the odd unpaired player receive appropriate notifications'
 );
 SELECT ok(
   EXISTS (SELECT 1 FROM public.admin_audit_log WHERE admin_user_id='00000000-0000-4000-8000-000000000108'
