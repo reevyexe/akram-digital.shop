@@ -89,7 +89,7 @@ try {
             return { shellRight: shell.right, rows: [...new Set(links.map(link => link.top))], lastRight: Math.max(0, ...links.map(link => link.right)) };
           });
           if (layout.rows.length > 1 || layout.lastRight > layout.shellRight + 2) {
-            throw new Error("Arena desktop navigation wraps or overflows at the 1280px breakpoint.");
+            throw new Error("Arena desktop navigation wraps or overflows at 1280px: " + JSON.stringify(layout));
           }
           console.log("PASS 1280px " + route + " keeps the full navigation on one line.");
         }
