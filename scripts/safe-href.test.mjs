@@ -40,7 +40,7 @@ for (const file of files) {
 }
 
 for (const [file, reference] of [
-  ["index.html", "/assets/storefront-live-data.js?v=20261227-link-safety"],
+  ["index.html", "assets/storefront-live-data.js?v=20261227-link-safety"],
   ["discover/index.html", "/assets/public-pages.js?v=20261227-link-safety"],
   ["compare/index.html", "/assets/public-pages.js?v=20261227-link-safety"],
   ["partners/index.html", "/assets/public-pages.js?v=20261227-link-safety"],
