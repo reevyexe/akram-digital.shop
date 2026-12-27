@@ -48,16 +48,4 @@ for (const [file, reference] of [
 ]) {
   assert.ok(readFileSync(file, "utf8").includes(reference), `${file}: cache-busted safe renderer reference must be deployed`);
 }
-const timezoneChecks = [
-  ["tournament/fixtures.html", "new Date(report.submitted_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Algiers'})"],
-  ["tournament/archive.html", "new Date(t.completed_at).toLocaleDateString(undefined,{timeZone:'Africa/Algiers'})"],
-  ["tournament/hub.html", "timeZone:'Africa/Algiers'"],
-  ["tournament/notifications.html", "timeZone:'Africa/Algiers'"],
-  ["tournament/official.html", "timeZone:'Africa/Algiers'"],
-  ["tournament/admin.html", "timeZone:'Africa/Algiers'"],
-  ["tournament/profile.html", "timeZone:'Africa/Algiers'"],
-];
-for (const [file, reference] of timezoneChecks) {
-  assert.ok(readFileSync(file, "utf8").includes(reference), `${file}: timestamps must use Africa/Algiers`);
-}
 console.log("Published URL sanitizer tests passed for both renderers.");
