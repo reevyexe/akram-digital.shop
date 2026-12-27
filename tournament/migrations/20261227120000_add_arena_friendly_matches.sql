@@ -84,14 +84,14 @@ CREATE TABLE public.friendly_match_reports (
   created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   CONSTRAINT friendly_match_reports_ai_consent_pair_check CHECK (
     (ai_processing_consent_at IS NULL AND ai_processing_consent_version IS NULL)
-    OR (ai_processing_consent_at IS NOT NULL AND ai_processing_consent_version='2026-12-10-v1')
+    OR (ai_processing_consent_at IS NOT NULL AND ai_processing_consent_version='2026-12-27-v1')
   )
 );
 
 CREATE TABLE public.friendly_match_ai_consents (
   match_id uuid NOT NULL REFERENCES public.friendly_matches(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  consent_version text NOT NULL CHECK (consent_version='2026-12-10-v1'),
+  consent_version text NOT NULL CHECK (consent_version='2026-12-27-v1'),
   consented_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   PRIMARY KEY(match_id,user_id)
 );
@@ -188,7 +188,7 @@ CREATE POLICY friendly_match_ai_consents_participant_insert
   ON public.friendly_match_ai_consents FOR INSERT TO authenticated
   WITH CHECK (
     user_id=(SELECT auth.uid())
-    AND consent_version='2026-12-10-v1'
+    AND consent_version='2026-12-27-v1'
     AND EXISTS (
       SELECT 1 FROM public.friendly_matches m
       JOIN public.friendly_match_reports r ON r.match_id=m.id
@@ -385,7 +385,7 @@ BEGIN
       NEW.submitted_at:=statement_timestamp();
       RETURN NEW;
     END IF;
-    IF NEW.ai_processing_consent_version IS DISTINCT FROM '2026-12-10-v1' THEN
+    IF NEW.ai_processing_consent_version IS DISTINCT FROM '2026-12-27-v1' THEN
       RAISE EXCEPTION 'Unsupported AI evidence-processing consent version.' USING ERRCODE='23514';
     END IF;
     NEW.submitted_at:=statement_timestamp();
@@ -581,7 +581,7 @@ BEGIN
       FROM public.friendly_match_ai_consents c
       JOIN public.friendly_matches m ON m.id=c.match_id
       WHERE c.match_id=friendly_match_reports.match_id
-        AND c.consent_version='2026-12-10-v1'
+        AND c.consent_version='2026-12-27-v1'
         AND c.user_id IN (m.player_1,m.player_2)
     )
     AND (
