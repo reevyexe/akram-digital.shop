@@ -162,7 +162,7 @@ Deno.serve(async (req: Request) => {
 
       if(isFriendly){
         const {data:consents,error:consentError}=await admin.from("friendly_match_ai_consents")
-          .select("user_id,consent_version").eq("match_id",report.match_id);
+          .select("user_id,consent_version").eq("report_id",report.id);
         if(consentError)throw consentError;
         const consentedPlayers=new Set((consents||[]).filter((c:any)=>c.consent_version==="2026-12-27-v1").map((c:any)=>c.user_id));
         const bothPlayersConsented=Boolean(match.player_1&&match.player_2&&consentedPlayers.has(match.player_1)&&consentedPlayers.has(match.player_2));
