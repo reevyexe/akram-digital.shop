@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(144);
+SELECT plan(148);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1769,7 +1769,10 @@ SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
   END
 )::text FROM arena_friendly_evidence_fixture),true);
 SET LOCAL ROLE authenticated;
-SELECT public.record_arena_friendly_ai_consent(id) FROM arena_friendly_evidence_fixture;
+SELECT public.record_arena_friendly_ai_consent(r.id)
+FROM public.friendly_match_reports r
+JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+WHERE r.status='pending';
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','',true);
 SELECT set_config('request.jwt.claims','{}',true);
@@ -1789,19 +1792,51 @@ SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
   END
 )::text FROM arena_friendly_evidence_fixture),true);
 SET LOCAL ROLE authenticated;
-SELECT public.record_arena_friendly_ai_consent(id) FROM arena_friendly_evidence_fixture;
+SELECT public.record_arena_friendly_ai_consent(r.id)
+FROM public.friendly_match_reports r
+JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+WHERE r.status='pending';
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','',true);
 SELECT set_config('request.jwt.claims','{}',true);
 SELECT ok(
   (SELECT count(*)=2 FROM public.friendly_match_ai_consents c
-   JOIN arena_friendly_evidence_fixture f ON f.id=c.match_id),
+   JOIN public.friendly_match_reports r ON r.id=c.report_id
+   JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+   WHERE r.status='pending'),
   'both friendly participants must record separate AI-processing consent'
 );
 SELECT ok(
   (SELECT public.claim_arena_friendly_ai_review(r.id) IS TRUE
    FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
   'the friendly screenshot bot can atomically claim a report after both players consent'
+);
+
+SELECT ok(
+  (SELECT (public.admin_review_friendly_match_report(
+    '00000000-0000-4000-8000-000000000108'::uuid,r.id,'reject',NULL,NULL,'Synthetic resubmission test'
+  )->>'success')::boolean
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+   WHERE r.status='pending'),
+  'rejecting a friendly screenshot reopens the match for a replacement submission'
+);
+INSERT INTO public.friendly_match_reports (
+  match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path
+)
+SELECT f.id,f.player_1,1,1,f.id::text||'/'||f.player_1::text||'/test.png'
+FROM arena_friendly_evidence_fixture f;
+SELECT ok(
+  (SELECT count(*)=0 FROM public.friendly_match_ai_consents c
+   JOIN public.friendly_match_reports r ON r.id=c.report_id
+   JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+   WHERE r.status='pending'),
+  'a replacement screenshot starts with no inherited AI consents'
+);
+SELECT ok(
+  (SELECT public.claim_arena_friendly_ai_review(r.id) IS FALSE
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+   WHERE r.status='pending'),
+  'a replacement screenshot cannot reuse consent from the rejected report'
 );
 
 
@@ -1811,7 +1846,8 @@ SELECT public.admin_review_friendly_match_report(
   r.id,'approve',NULL,NULL,'Synthetic friendly screenshot review'
 ) AS result
 FROM public.friendly_match_reports r
-JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id;
+JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+WHERE r.status='pending';
 
 SELECT ok(
   (SELECT (result->>'success')::boolean FROM arena_friendly_review_result),
@@ -1824,7 +1860,8 @@ SELECT ok(
 );
 SELECT ok(
   (SELECT status='approved' AND reviewed_by='00000000-0000-4000-8000-000000000108'::uuid
-   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+   WHERE r.status='approved'),
   'friendly screenshot report records the owner review decision'
 );
 SELECT ok(
