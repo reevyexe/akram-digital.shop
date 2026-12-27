@@ -102,3 +102,5 @@ jobs:
 
       - name: Test Arena Algeria timezone formatting
         run: node scripts/arena-timezone.test.mjs
+      - name: Test Arena achievement definitions and progress rules
+        run: node scripts/arena-achievements.test.mjs
