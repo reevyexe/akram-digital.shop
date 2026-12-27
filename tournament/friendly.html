@@ -66,7 +66,7 @@ try{
  if(isOwner){
   $('friendly-admin').hidden=false;
   if(!canGenerate){$('generate-friendly').disabled=true;$('generate-friendly').textContent='Official draw has started — new rounds are closed'}
-  else $('generate-friendly').addEventListener('click',async()=>{if(!confirm('Generate a random friendly round for all eligible registered players who are not already in an open friendly? No official tournament data will change.'))return;const button=$('generate-friendly');button.disabled=true;try{const result=await invokeAdmin('generate_friendly_round',{tournament_id:tournament.id});say('Friendly round '+result.round_number+' created: '+result.matches_created+' matches for '+result.eligible_players+' eligible players.'+(Number(result.eligible_players)%2===1?' One player is waiting for the next round.':''));await loadMatches()}catch(error){say(error.message||'Could not generate a friendly round.',true)}finally{button.disabled=false}})
+  else $('generate-friendly').addEventListener('click',async()=>{if(!confirm('Generate a random friendly round for all eligible registered players who are not already in an open friendly? No official tournament data will change.'))return;const button=$('generate-friendly');button.disabled=true;try{const result=await invokeAdmin('generate_friendly_round',{tournament_id:tournament.id});say('Friendly round '+result.round_number+' created: '+result.matches_created+' matches for '+result.eligible_players+' eligible players.'+(Number(result.eligible_players)%2===1?' One player is waiting for the next round.':'')+(Number(result.expired_matches)>0?' '+result.expired_matches+' expired matches were cleared.':''));await loadMatches()}catch(error){say(error.message||'Could not generate a friendly round.',true)}finally{button.disabled=false}})
  }
  async function loadMatches(){
   const host=$('friendly-list');host.replaceChildren(el('p','Loading friendly matches…','friendly-empty'));
@@ -82,7 +82,8 @@ try{
    const report=reportByMatch[match.id],mine=match.player_1===user.id||match.player_2===user.id;
    const card=el('article',undefined,'friendly-card');
    const top=el('div',undefined,'friendly-meta');
-   top.append(el('span','ROUND '+match.round_number),el('span',match.status==='confirmed'?'Result confirmed':match.status==='reported'?'Screenshot submitted · review pending':match.status==='cancelled'?'Cancelled':'Ready to play','friendly-state'));
+   const expired=match.status==='scheduled'&&Date.now()>=new Date(match.result_deadline_at).getTime();
+   top.append(el('span','ROUND '+match.round_number),el('span',match.status==='confirmed'?'Result confirmed':match.status==='reported'?'Screenshot submitted · review pending':match.status==='cancelled'?'Cancelled':expired?'Expired · awaiting next round':'Ready to play','friendly-state'));
    card.append(top);
    const players=el('div',undefined,'friendly-players');
    const left=el('div',undefined,'friendly-player'),right=el('div',undefined,'friendly-player');
