@@ -164,7 +164,7 @@ Deno.serve(async (req: Request) => {
         const {data:consents,error:consentError}=await admin.from("friendly_match_ai_consents")
           .select("user_id,consent_version").eq("match_id",report.match_id);
         if(consentError)throw consentError;
-        const consentedPlayers=new Set((consents||[]).filter((c:any)=>c.consent_version==="2026-12-10-v1").map((c:any)=>c.user_id));
+        const consentedPlayers=new Set((consents||[]).filter((c:any)=>c.consent_version==="2026-12-27-v1").map((c:any)=>c.user_id));
         const bothPlayersConsented=Boolean(match.player_1&&match.player_2&&consentedPlayers.has(match.player_1)&&consentedPlayers.has(match.player_2));
         if(!bothPlayersConsented){
           const {error:manualReviewUpdateError}=await admin.from(reportTable).update({
@@ -174,7 +174,7 @@ Deno.serve(async (req: Request) => {
           if(manualReviewUpdateError)throw manualReviewUpdateError;
           return jsonResponse({success:true,status:"manual_review_required",message:"Both players must independently opt in before AI processing. Manual owner review remains available."},200,origin);
         }
-      }else if(report.ai_processing_consent_version!=="2026-12-10-v1"||!report.ai_processing_consent_at){
+      }else if(report.ai_processing_consent_version!=="2026-12-27-v1"||!report.ai_processing_consent_at){
         const {error:manualReviewUpdateError}=await admin.from(reportTable).update({
           ai_review_status:"not_configured",
           ai_review_notes:"AI visual review was not requested. Administrator review is required."
