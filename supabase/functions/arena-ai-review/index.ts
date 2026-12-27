@@ -145,20 +145,25 @@ Deno.serve(async (req: Request) => {
     if (adminRoleError) throw adminRoleError;
     const isAdmin = adminRole?.role === "owner";
 
-    if (action === "review_screenshot") {
+    if (action === "review_screenshot" || action === "review_friendly_screenshot") {
+      const isFriendly = action === "review_friendly_screenshot";
+      const reportTable = isFriendly ? "friendly_match_reports" : "match_reports";
+      const matchTable = isFriendly ? "friendly_matches" : "matches";
+      const evidenceBucket = isFriendly ? "arena-friendly-evidence" : "arena-match-evidence";
+      const claimFunction = isFriendly ? "claim_arena_friendly_ai_review" : "claim_arena_ai_review";
       const reportId=String(body.report_id||"");
-      const {data:report,error:reportError}=await admin.from("match_reports").select("*").eq("id",reportId).maybeSingle();
+      const {data:report,error:reportError}=await admin.from(reportTable).select("*").eq("id",reportId).maybeSingle();
       if(reportError)throw reportError;if(!report)return jsonResponse({error:"Screenshot report not found."},404,origin);
-      const {data:match,error:matchError}=await admin.from("matches").select("*").eq("id",report.match_id).maybeSingle();
-      if(matchError)throw matchError;if(!match)return jsonResponse({error:"Fixture not found."},404,origin);
+      const {data:match,error:matchError}=await admin.from(matchTable).select("*").eq("id",report.match_id).maybeSingle();
+      if(matchError)throw matchError;if(!match)return jsonResponse({error:"Match not found."},404,origin);
       if(report.status!=="pending"||match.status!=="reported")return jsonResponse({error:"This screenshot is no longer awaiting review."},409,origin);
       if(!isAdmin && report.submitted_by!==user.id && match.player_1!==user.id && match.player_2!==user.id)
-        return jsonResponse({error:"You cannot review this fixture."},403,origin);
+        return jsonResponse({error:"You cannot review this match."},403,origin);
 
       // Reports without the submitter's versioned attestation that both players
       // agreed stay on manual review. Never sign or send evidence to AI.
       if(report.ai_processing_consent_version!=="2026-12-10-v1"||!report.ai_processing_consent_at){
-        const {error:manualReviewUpdateError}=await admin.from("match_reports").update({
+        const {error:manualReviewUpdateError}=await admin.from(reportTable).update({
           ai_review_status:"not_configured",
           ai_review_notes:"AI visual review was not requested. Administrator review is required."
         }).eq("id",reportId);
@@ -168,7 +173,7 @@ Deno.serve(async (req: Request) => {
 
       const key=Deno.env.get("OPENAI_API_KEY");
       if(!key){
-        const {error:unconfiguredUpdateError}=await admin.from("match_reports").update({ai_review_status:"not_configured",ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
+        const {error:unconfiguredUpdateError}=await admin.from(reportTable).update({ai_review_status:"not_configured",ai_review_notes:"AI review is not configured. Administrator review is still required."}).eq("id",reportId);
         if(unconfiguredUpdateError)throw unconfiguredUpdateError;
         return jsonResponse({success:true,status:"not_configured",message:"AI review is not configured; the administrator can still review the screenshot."},200,origin);
       }
@@ -176,17 +181,17 @@ Deno.serve(async (req: Request) => {
       // Claim atomically before opening the evidence or calling the AI provider.
       // Concurrent requests are rejected; interrupted claims become retryable
       // after the database lease expires.
-      const {data:claimed,error:claimError}=await admin.rpc("claim_arena_ai_review",{p_report_id:reportId});
+      const {data:claimed,error:claimError}=await admin.rpc(claimFunction,{p_report_id:reportId});
       if(claimError)throw claimError;
       if(claimed!==true)return jsonResponse({error:"This screenshot is already being reviewed or is no longer eligible."},409,origin);
 
-      const {data:claimRow,error:claimReadError}=await admin.from("match_reports")
+      const {data:claimRow,error:claimReadError}=await admin.from(reportTable)
         .select("ai_review_started_at").eq("id",reportId).maybeSingle();
       if(claimReadError)throw claimReadError;
       const claimStartedAt=claimRow?.ai_review_started_at;
       if(!claimStartedAt)throw new Error("The AI review lease could not be confirmed.");
 
-      const {data:signed,error:signedError}=await admin.storage.from("arena-match-evidence").createSignedUrl(report.screenshot_path,600);
+      const {data:signed,error:signedError}=await admin.storage.from(evidenceBucket).createSignedUrl(report.screenshot_path,600);
       if(signedError||!signed?.signedUrl)throw new Error("Screenshot could not be opened for AI review.");
       const playerIds=[match.player_1||match.player_1_archived_id,match.player_2||match.player_2_archived_id].filter(Boolean);
       const {data:teams,error:teamsError}=await admin.from("arena_player_directory").select("id,display_name,base_team_name").in("id",playerIds);
@@ -195,8 +200,8 @@ Deno.serve(async (req: Request) => {
       const p1=byId[match.player_1||match.player_1_archived_id],p2=byId[match.player_2||match.player_2_archived_id];
       const proposed1=Number(report.proposed_score_1),proposed2=Number(report.proposed_score_2);
       const fixtureLabels = JSON.stringify({
-        player1: { displayName: p1?.display_name || "Player 1", baseTeam: p1?.base_team_name || "unknown" },
-        player2: { displayName: p2?.display_name || "Player 2", baseTeam: p2?.base_team_name || "unknown" },
+        player1: { displayName: p1?.display_name || match.player_1_name_snapshot || "Player 1", baseTeam: p1?.base_team_name || match.player_1_base_team_snapshot || "unknown" },
+        player2: { displayName: p2?.display_name || match.player_2_name_snapshot || "Player 2", baseTeam: p2?.base_team_name || match.player_2_base_team_snapshot || "unknown" },
       });
       const systemPrompt=[
         "You are an evidence-classification assistant for a small eFootball community tournament.",
@@ -247,19 +252,19 @@ Deno.serve(async (req: Request) => {
         "Summary: "+result.summary,
         "Issues: "+(result.issues||[]).join("; ")
       ].join("\n");
-      const {data:updatedReport,error:reviewUpdateError}=await admin.from("match_reports")
+      const {data:updatedReport,error:reviewUpdateError}=await admin.from(reportTable)
         .update({ai_review_status:status,ai_review_notes:notes})
         .eq("id",reportId).eq("status","pending").eq("ai_review_started_at",claimStartedAt)
         .select("id").maybeSingle();
       if(reviewUpdateError)throw reviewUpdateError;
       if(!updatedReport)return jsonResponse({error:"The review lease expired or the screenshot was already resolved."},409,origin);
       if(status!=="clear"){
-        const reviewBody=notes+"\nFixture: "+(p1?.display_name||"Player 1")+" vs "+(p2?.display_name||"Player 2")+".";
-        await createAdminReview(admin,"screenshot_review","Screenshot needs manual review",reviewBody,match.id);
-        try { const sent=await sendAdminEmail(admin,"Reevyexe Arena: screenshot needs review",reviewBody); if(!sent)console.warn("Screenshot review email was not sent."); }
+        const reviewBody=notes+"\n"+(isFriendly?"Friendly match: ":"Fixture: ")+(p1?.display_name||match.player_1_name_snapshot||"Player 1")+" vs "+(p2?.display_name||match.player_2_name_snapshot||"Player 2")+".";
+        await createAdminReview(admin,"screenshot_review",isFriendly?"Friendly screenshot needs manual review":"Screenshot needs manual review",reviewBody,match.id);
+        try { const sent=await sendAdminEmail(admin,isFriendly?"Reevyexe Arena: friendly screenshot needs review":"Reevyexe Arena: screenshot needs review",reviewBody); if(!sent)console.warn("Screenshot review email was not sent."); }
         catch(emailError) { console.error("Screenshot review email failed",errorMeta(emailError)); }
       }
-      return jsonResponse({success:true,status,summary:result.summary,administrator_approval_required:true},200,origin);
+      return jsonResponse({success:true,status,summary:result.summary,administrator_approval_required:true,match_type:isFriendly?"friendly":"official"},200,origin);
     }
 
     if (action === "review_community_content") {
