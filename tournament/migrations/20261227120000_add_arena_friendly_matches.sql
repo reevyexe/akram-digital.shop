@@ -22,7 +22,7 @@ CREATE TABLE public.friendly_matches (
   screenshot_submitted_at timestamptz,
   confirmed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
-  CONSTRAINT friendly_matches_distinct_players CHECK (player_1 IS DISTINCT FROM player_2),
+  CONSTRAINT friendly_matches_distinct_players CHECK (player_1 IS NULL OR player_2 IS NULL OR player_1<>player_2),
   CONSTRAINT friendly_matches_score_pair_check CHECK (
     (score_1 IS NULL AND score_2 IS NULL)
     OR (score_1 IS NOT NULL AND score_2 IS NOT NULL AND score_1 BETWEEN 0 AND 99 AND score_2 BETWEEN 0 AND 99)
