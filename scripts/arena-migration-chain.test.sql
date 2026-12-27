@@ -1761,7 +1761,12 @@ SELECT ok(
 );
 SELECT set_config('request.jwt.claim.sub',(SELECT player_1::text FROM arena_friendly_evidence_fixture),true);
 SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
-  'sub',player_1::text,'session_id','00000000-0000-4000-8000-000000000213'
+  'sub',player_1::text,
+  'session_id',CASE player_1::text
+    WHEN '00000000-0000-4000-8000-000000000113' THEN '00000000-0000-4000-8000-000000000213'
+    WHEN '00000000-0000-4000-8000-000000000114' THEN '00000000-0000-4000-8000-000000000214'
+    ELSE '00000000-0000-4000-8000-000000000217'
+  END
 )::text FROM arena_friendly_evidence_fixture),true);
 SET LOCAL ROLE authenticated;
 SELECT public.record_arena_friendly_ai_consent(id) FROM arena_friendly_evidence_fixture;
@@ -1776,7 +1781,12 @@ SELECT ok(
 
 SELECT set_config('request.jwt.claim.sub',(SELECT player_2::text FROM arena_friendly_evidence_fixture),true);
 SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
-  'sub',player_2::text,'session_id','00000000-0000-4000-8000-000000000214'
+  'sub',player_2::text,
+  'session_id',CASE player_2::text
+    WHEN '00000000-0000-4000-8000-000000000113' THEN '00000000-0000-4000-8000-000000000213'
+    WHEN '00000000-0000-4000-8000-000000000114' THEN '00000000-0000-4000-8000-000000000214'
+    ELSE '00000000-0000-4000-8000-000000000217'
+  END
 )::text FROM arena_friendly_evidence_fixture),true);
 SET LOCAL ROLE authenticated;
 SELECT public.record_arena_friendly_ai_consent(id) FROM arena_friendly_evidence_fixture;
