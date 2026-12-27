@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {buildAchievementHistory,calculateAchievementMetrics} from "../tournament/assets/arena-achievement-logic.mjs";
+import {runInNewContext} from "node:vm";
+const logicContext={};
+runInNewContext(readFileSync("tournament/assets/arena-achievement-logic.js","utf8"),logicContext);
+const {buildAchievementHistory,calculateAchievementMetrics}=logicContext.ArenaAchievementLogic;
 
 const page=readFileSync("tournament/achievements.html","utf8");
 const smoke=readFileSync("scripts/arena-live-browser-smoke.mjs","utf8");
