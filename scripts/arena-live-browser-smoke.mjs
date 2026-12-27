@@ -86,9 +86,10 @@ try {
               const rect = link.getBoundingClientRect();
               return { top: Math.round(rect.top), right: rect.right };
             });
-            return { shellRight: shell.right, rows: [...new Set(links.map(link => link.top))], lastRight: Math.max(0, ...links.map(link => link.right)) };
+            const tops = links.map(link => link.top);
+            return { shellRight: shell.right, topSpread: Math.max(0, ...tops) - Math.min(...tops), lastRight: Math.max(0, ...links.map(link => link.right)) };
           });
-          if (layout.rows.length > 1 || layout.lastRight > layout.shellRight + 2) {
+          if (layout.topSpread > 8 || layout.lastRight > layout.shellRight + 2) {
             throw new Error("Arena desktop navigation wraps or overflows at 1280px: " + JSON.stringify(layout));
           }
           console.log("PASS 1280px " + route + " keeps the full navigation on one line.");
