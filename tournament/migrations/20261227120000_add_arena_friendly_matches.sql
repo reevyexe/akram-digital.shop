@@ -253,7 +253,7 @@ BEGIN
   RETURN existing_count<3;
 END;
 $function$;
-REVOKE ALL ON FUNCTION private.can_upload_friendly_evidence(text,uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.can_upload_friendly_evidence(text,uuid) FROM PUBLIC,anon,authenticated;\nGRANT EXECUTE ON FUNCTION private.can_upload_friendly_evidence(text,uuid) TO authenticated;
 
 CREATE POLICY friendly_match_evidence_upload
   ON storage.objects FOR INSERT TO authenticated
