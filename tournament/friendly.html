@@ -73,7 +73,7 @@ try{
  $('friendly-access').replaceChildren(el('p','Signed in as '+(member?.status||'Arena owner')+'. Friendly matches are separate from the official tournament.','friendly-meta'));
  if(isOwner){
   $('friendly-admin').hidden=false;
-  if(!canGenerate){$('generate-friendly').disabled=true;$('generate-friendly').textContent='Official draw has started — new rounds are closed'}
+  if(!canGenerate){$('generate-friendly').disabled=true;$('generate-friendly').textContent='Official tournament start time reached — new rounds are closed'}
   else $('generate-friendly').addEventListener('click',async()=>{if(!confirm('Generate a random friendly round for all eligible registered players who are not already in an open friendly? No official tournament data will change.'))return;const button=$('generate-friendly');button.disabled=true;try{const result=await invokeAdmin('generate_friendly_round',{tournament_id:tournament.id});say('Friendly round '+result.round_number+' created: '+result.matches_created+' matches for '+result.eligible_players+' eligible players.'+(Number(result.eligible_players)%2===1?' One player is waiting for the next round.':'')+(Number(result.expired_matches)>0?' '+result.expired_matches+' expired matches were cleared.':''));await loadMatches()}catch(error){say(error.message||'Could not generate a friendly round.',true)}finally{button.disabled=false}})
  }
  async function loadMatches(){
