@@ -372,6 +372,17 @@ CREATE TABLE public.admin_inbox (
   resolved_by uuid
 );
 
+CREATE TABLE public.admin_audit_log (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_user_id uuid NOT NULL,
+  action text NOT NULL,
+  entity_type text NOT NULL,
+  entity_id uuid,
+  details jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.admin_audit_log ENABLE ROW LEVEL SECURITY;
+
 -- Existing pre-chain trigger functions and triggers that later migrations replace.
 -- Supabase's pre-existing DDL event trigger is part of the baseline contract.
 -- The first pending migration replaces this function while retaining the trigger.
