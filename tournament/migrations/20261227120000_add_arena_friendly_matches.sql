@@ -89,13 +89,13 @@ CREATE TABLE public.friendly_match_reports (
 );
 
 CREATE TABLE public.friendly_match_ai_consents (
-  match_id uuid NOT NULL REFERENCES public.friendly_matches(id) ON DELETE CASCADE,
+  report_id uuid NOT NULL REFERENCES public.friendly_match_reports(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   consent_version text NOT NULL CHECK (consent_version='2026-12-27-v1'),
   consented_at timestamptz NOT NULL DEFAULT statement_timestamp(),
-  PRIMARY KEY(match_id,user_id)
+  PRIMARY KEY(report_id,user_id)
 );
-CREATE INDEX friendly_match_ai_consents_user_idx ON public.friendly_match_ai_consents(user_id,match_id);
+CREATE INDEX friendly_match_ai_consents_user_idx ON public.friendly_match_ai_consents(user_id,report_id);
 CREATE UNIQUE INDEX friendly_match_reports_one_pending_idx
   ON public.friendly_match_reports(match_id) WHERE status='pending';
 CREATE INDEX friendly_match_reports_pending_created_idx
@@ -176,8 +176,10 @@ CREATE POLICY friendly_match_ai_consents_participant_read
   USING (
     user_id=(SELECT auth.uid())
     OR EXISTS (
-      SELECT 1 FROM public.friendly_matches m
-      WHERE m.id=friendly_match_ai_consents.match_id
+      SELECT 1
+      FROM public.friendly_match_reports r
+      JOIN public.friendly_matches m ON m.id=r.match_id
+      WHERE r.id=friendly_match_ai_consents.report_id
         AND (m.player_1=(SELECT auth.uid()) OR m.player_2=(SELECT auth.uid()))
     )
     OR EXISTS (SELECT 1 FROM public.tournament_admins a WHERE a.user_id=(SELECT auth.uid()) AND a.role='owner')
@@ -548,7 +550,7 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.record_arena_friendly_ai_consent(p_match_id uuid)
+CREATE OR REPLACE FUNCTION public.record_arena_friendly_ai_consent(p_report_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -561,20 +563,16 @@ BEGIN
   IF actor_id IS NULL OR private.has_active_session() IS NOT TRUE THEN
     RETURN jsonb_build_object('success',false,'status',401,'message','An active authenticated session is required.');
   END IF;
-  SELECT * INTO fixture FROM public.friendly_matches WHERE id=p_match_id;
+  SELECT m.* INTO fixture
+  FROM public.friendly_match_reports r
+  JOIN public.friendly_matches m ON m.id=r.match_id
+  WHERE r.id=p_report_id AND r.status='pending' AND m.status='reported';
   IF NOT FOUND OR (fixture.player_1 IS DISTINCT FROM actor_id AND fixture.player_2 IS DISTINCT FROM actor_id) THEN
-    RETURN jsonb_build_object('success',false,'status',403,'message','Only a participant can consent to AI processing for this friendly match.');
+    RETURN jsonb_build_object('success',false,'status',403,'message','Only a participant can consent to AI processing for this friendly screenshot.');
   END IF;
-  IF fixture.status IS DISTINCT FROM 'reported'
-     OR NOT EXISTS (
-       SELECT 1 FROM public.friendly_match_reports r
-       WHERE r.match_id=p_match_id AND r.status='pending'
-     ) THEN
-    RETURN jsonb_build_object('success',false,'status',409,'message','This friendly screenshot is no longer awaiting review.');
-  END IF;
-  INSERT INTO public.friendly_match_ai_consents(match_id,user_id,consent_version)
-  VALUES(p_match_id,actor_id,'2026-12-27-v1')
-  ON CONFLICT(match_id,user_id) DO NOTHING;
+  INSERT INTO public.friendly_match_ai_consents(report_id,user_id,consent_version)
+  VALUES(p_report_id,actor_id,'2026-12-27-v1')
+  ON CONFLICT(report_id,user_id) DO NOTHING;
   RETURN jsonb_build_object('success',true,'consented',true);
 END;
 $function$;
@@ -597,8 +595,8 @@ BEGIN
     AND (
       SELECT count(DISTINCT c.user_id)=2
       FROM public.friendly_match_ai_consents c
-      JOIN public.friendly_matches m ON m.id=c.match_id
-      WHERE c.match_id=friendly_match_reports.match_id
+      JOIN public.friendly_matches m ON m.id=friendly_match_reports.match_id
+      WHERE c.report_id=friendly_match_reports.id
         AND c.consent_version='2026-12-27-v1'
         AND c.user_id IN (m.player_1,m.player_2)
     )
