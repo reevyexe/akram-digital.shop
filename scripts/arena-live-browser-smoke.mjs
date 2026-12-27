@@ -125,7 +125,7 @@ try {
               panelHidden: document.querySelector("#rx-consent-panel")?.hidden,
               choice: localStorage.getItem("reevyexe_privacy_choices_v1"),
               gaDisable: window["ga-disable-G-M27L5GF8SM"],
-              trackers: [...document.scripts].filter(s => /analytics\\.js|impactcdn/.test(s.src)).map(s => ({
+              trackers: [...document.scripts].filter(s => /analytics\.js|impactcdn/.test(s.src)).map(s => ({
                 src: s.src,
                 tracker: s.getAttribute("data-rx-tracker"),
               })),
