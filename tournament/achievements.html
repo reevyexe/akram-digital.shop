@@ -27,7 +27,8 @@
   const [{data:official,error:oe},{data:friendly,error:fe}]=await Promise.all([
    db.from('matches').select('id,player_1,player_2,player_1_archived_id,player_2_archived_id,winner_player_id,winner_player_id_archived,score_1,score_2,confirmed_at,created_at,stage,tournament_id').eq('status','confirmed').or('player_1.eq.'+user.id+',player_2.eq.'+user.id+',player_1_archived_id.eq.'+user.id+',player_2_archived_id.eq.'+user.id),
    db.from('friendly_matches').select('id,player_1,player_2,score_1,score_2,confirmed_at,created_at,status,tournament_id').eq('status','confirmed').or('player_1.eq.'+user.id+',player_2.eq.'+user.id)
-  ]);if(oe)throw oe;\n  const friendlyUnavailable=Boolean(fe);
+  ]);if(oe)throw oe;
+  const friendlyUnavailable=Boolean(fe);
   const all=(official||[]).map(m=>({...m,kind:'official',at:m.confirmed_at||m.created_at,won:(m.winner_player_id===user.id||m.winner_player_id_archived===user.id),draw:m.winner_player_id==null&&m.winner_player_id_archived==null&&Number(m.score_1)===Number(m.score_2),opponent:(m.player_1===user.id||m.player_1_archived_id===user.id)?(m.player_2||m.player_2_archived_id):(m.player_1||m.player_1_archived_id)}));
   if(!fe&&friendly)for(const m of friendly)all.push({...m,kind:'friendly',at:m.confirmed_at||m.created_at,won:(m.player_1===user.id?Number(m.score_1)>Number(m.score_2):Number(m.score_2)>Number(m.score_1)),draw:Number(m.score_1)===Number(m.score_2),opponent:m.player_1===user.id?m.player_2:m.player_1});
   all.sort((a,b)=>new Date(a.at)-new Date(b.at)||String(a.kind).localeCompare(String(b.kind))||String(a.id).localeCompare(String(b.id)));
