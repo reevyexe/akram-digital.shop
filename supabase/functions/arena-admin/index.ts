@@ -60,6 +60,37 @@ Deno.serve(async (req: Request) => {
       return corsError("Administrator access is required.",403,origin);
     }
 
+    if (action === "generate_friendly_round") {
+      const tournamentId=String(body.tournament_id||"");
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tournamentId))
+        return corsError("Choose a valid tournament.",400,origin);
+      const {data:round,error:roundError}=await admin.rpc("generate_arena_friendly_round",{
+        p_admin_id:user.id,p_tournament_id:tournamentId
+      });
+      if(roundError)throw roundError;
+      if(!round?.success)return corsError(round?.message||"A friendly round could not be generated.",round?.status||409,origin);
+      return jsonResponse(round,200,origin);
+    }
+
+    if (action === "review_friendly_result") {
+      const reportId=String(body.report_id||"");
+      const decision=String(body.decision||"");
+      if(!reportId)return corsError("A friendly screenshot report is required.",400,origin);
+      if(!["approve","edit","reject"].includes(decision))
+        return corsError("Choose approve, edit or reject.",400,origin);
+      const {data:transition,error:transitionError}=await admin.rpc("admin_review_friendly_match_report",{
+        p_admin_id:user.id,
+        p_report_id:reportId,
+        p_decision:decision,
+        p_score_1:body.score_1==null?null:Number(body.score_1),
+        p_score_2:body.score_2==null?null:Number(body.score_2),
+        p_reason:String(body.reason||"Administrator friendly-match review").slice(0,1000)
+      });
+      if(transitionError)throw transitionError;
+      if(!transition?.success)return corsError(transition?.message||"The friendly result could not be updated.",transition?.status||409,origin);
+      return jsonResponse(transition,200,origin);
+    }
+
     if (action === "overview") {
       const [tournaments,players,directory,groups,matches,reports,inbox,moderation,announcements,newsletters,polls,posts,audit,attendance,automationLogs,standings,emailOutbox,adminUsers] = await Promise.all([
         admin.from("tournaments").select("id,name,status,max_players,starts_on,scheduled_start_at,registration_closed_at,draw_at,draw_scheduled_at,rules_version,timezone").order("created_at",{ascending:false}),
