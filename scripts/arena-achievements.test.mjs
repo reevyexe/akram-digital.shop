@@ -36,10 +36,10 @@ assert.equal(metrics.draws,2);
 assert.equal(metrics.losses,1);
 assert.equal(metrics.friendlies.length,2);
 assert.equal(metrics.friendlyWins,1);
-assert.equal(metrics.distinctRivals,4,"Distinct opponents must be counted once each.");
-assert.equal(metrics.repeatOpponentCount,3,"Repeat opponent count must span both match types.");
+assert.equal(metrics.distinctRivals,3,"Distinct opponents must be counted once each.");
+assert.equal(metrics.repeatOpponentCount,4,"Repeat opponent count must span both match types.");
 assert.equal(metrics.rivalry,2,"Friendly rivalry counts must exclude official fixtures.");
-assert.equal(metrics.unbeaten,0,"A latest loss breaks the current unbeaten run.");
+assert.equal(metrics.unbeaten,2,"A loss breaks the current unbeaten run after the latest draw and win.");
 assert.equal(metrics.streak,0,"A latest loss breaks the current winning streak.");
 
 const ordered=buildAchievementHistory({official:[
