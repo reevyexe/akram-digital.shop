@@ -38,10 +38,14 @@ const failures = [];
 try {
   for (const route of routes) {
     const url = new URL(route, base).toString();
-    for (const profile of [
+    const profiles = [
       { name: "desktop", viewport: { width: 1365, height: 900 } },
       { name: "mobile", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
-    ]) {
+    ];
+    if (route === "/tournament/friendly.html") {
+      profiles.push({ name: "tablet", viewport: { width: 1024, height: 900 } });
+    }
+    for (const profile of profiles) {
       const context = await browser.newContext({
         viewport: profile.viewport,
         isMobile: Boolean(profile.isMobile),
@@ -79,6 +83,14 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (route === "/tournament/friendly.html" && profile.name === "tablet") {
+          const menuToggle = page.locator(".nav-toggle");
+          await menuToggle.waitFor({ state: "visible", timeout: 10000 });
+          await menuToggle.click();
+          if (!(await page.locator(".nav-links.is-open").count())) {
+            throw new Error("Friendly Matches tablet navigation menu did not open.");
+          }
+        }
         if (consentGatedArenaRoutes.includes(route)) {
           await page.locator("#rx-consent-title").waitFor({ state: "visible", timeout: 15000 });
           if (await page.locator('script[src*="analytics.js"],script[data-rx-tracker],script[src*="googletagmanager"],script[src*="impactcdn"]').count()) {
