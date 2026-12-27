@@ -160,9 +160,21 @@ Deno.serve(async (req: Request) => {
       if(!isAdmin && report.submitted_by!==user.id && match.player_1!==user.id && match.player_2!==user.id)
         return jsonResponse({error:"You cannot review this match."},403,origin);
 
-      // Reports without the submitter's versioned attestation that both players
-      // agreed stay on manual review. Never sign or send evidence to AI.
-      if(report.ai_processing_consent_version!=="2026-12-10-v1"||!report.ai_processing_consent_at){
+      if(isFriendly){
+        const {data:consents,error:consentError}=await admin.from("friendly_match_ai_consents")
+          .select("user_id,consent_version").eq("match_id",report.match_id);
+        if(consentError)throw consentError;
+        const consentedPlayers=new Set((consents||[]).filter((c:any)=>c.consent_version==="2026-12-10-v1").map((c:any)=>c.user_id));
+        const bothPlayersConsented=Boolean(match.player_1&&match.player_2&&consentedPlayers.has(match.player_1)&&consentedPlayers.has(match.player_2));
+        if(!bothPlayersConsented){
+          const {error:manualReviewUpdateError}=await admin.from(reportTable).update({
+            ai_review_status:"not_configured",
+            ai_review_notes:"AI visual review requires separate, recorded opt-in from both players. Administrator review is available."
+          }).eq("id",reportId);
+          if(manualReviewUpdateError)throw manualReviewUpdateError;
+          return jsonResponse({success:true,status:"manual_review_required",message:"Both players must independently opt in before AI processing. Manual owner review remains available."},200,origin);
+        }
+      }else if(report.ai_processing_consent_version!=="2026-12-10-v1"||!report.ai_processing_consent_at){
         const {error:manualReviewUpdateError}=await admin.from(reportTable).update({
           ai_review_status:"not_configured",
           ai_review_notes:"AI visual review was not requested. Administrator review is required."
