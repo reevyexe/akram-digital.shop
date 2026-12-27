@@ -84,7 +84,9 @@ try{
   const ids=matches.map(m=>m.id);
   const {data:reports,error:reportsError}=await db.from('friendly_match_reports').select('id,match_id,submitted_by,proposed_score_1,proposed_score_2,status,submitted_at,screenshot_path,ai_review_status,ai_review_notes,ai_processing_consent_version').in('match_id',ids).order('created_at',{ascending:true});
   if(reportsError)throw reportsError;
-  const {data:aiConsents,error:consentError}=await db.from('friendly_match_ai_consents').select('match_id,user_id,consent_version').in('match_id',ids);\n  if(consentError)throw consentError;\n  const reportByMatch=Object.fromEntries((reports||[]).filter(r=>r.status!=='rejected').map(r=>[r.match_id,r]));
+  const {data:aiConsents,error:consentError}=await db.from('friendly_match_ai_consents').select('match_id,user_id,consent_version').in('match_id',ids);
+  if(consentError)throw consentError;
+  const reportByMatch=Object.fromEntries((reports||[]).filter(r=>r.status!=='rejected').map(r=>[r.match_id,r]));
   host.replaceChildren();
   for(const match of matches){
    const report=reportByMatch[match.id],mine=match.player_1===user.id||match.player_2===user.id;
