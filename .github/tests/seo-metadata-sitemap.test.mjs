@@ -118,6 +118,12 @@ test("private Arena routes are excluded from the public sitemap", () => {
   }
 });
 
+test("Friendly Matches is a noindex member-only Arena route", () => {
+  const friendly = read("tournament/friendly.html");
+  assert.match(friendly, /<meta\\s+name=["']robots["']\\s+content=["']noindex,nofollow["']/i);
+  assert.equal(sitemapUrls().includes(`${ORIGIN}/tournament/friendly.html`), false);
+});
+
 test("robots.txt allows public crawling, excludes Cloudflare internals, and points to the sitemap", () => {
   const robots = read("robots.txt");
   assert.ok(robots.includes("User-agent: *"));
