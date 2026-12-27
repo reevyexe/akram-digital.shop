@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(140);
+SELECT plan(143);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1719,21 +1719,30 @@ SET LOCAL ROLE authenticated;
 INSERT INTO storage.objects(bucket_id,name)
 SELECT 'arena-friendly-evidence',id::text||'/'||player_1::text||'/test.png'
 FROM arena_friendly_evidence_fixture;
+INSERT INTO storage.objects(bucket_id,name)
+SELECT 'arena-friendly-evidence',f.id::text||'/'||f.player_1::text||'/test-'||n||'.png'
+FROM arena_friendly_evidence_fixture f CROSS JOIN generate_series(2,3) n;
 INSERT INTO public.friendly_match_reports (
-  match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path,ai_processing_consent_version
+  match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path
 )
-SELECT id,player_1,1,1,
-  id::text||'/'||player_1::text||'/test.png','2026-12-10-v1'
+SELECT id,player_1,1,1,id::text||'/'||player_1::text||'/test.png'
 FROM arena_friendly_evidence_fixture;
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','',true);
 SELECT set_config('request.jwt.claims','{}',true);
 
 SELECT ok(
-  (SELECT count(*)=1 AND bool_and(status='pending' AND ai_processing_consent_version='2026-12-10-v1' AND ai_processing_consent_at IS NOT NULL)
+  (SELECT count(*)=1 AND bool_and(status='pending' AND ai_processing_consent_version IS NULL AND ai_processing_consent_at IS NULL)
    FROM public.friendly_match_reports r
    JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
-  'an eligible participant can submit friendly screenshot evidence with the server-recorded AI consent timestamp'
+  'submitting friendly evidence does not imply consent to AI processing'
+);
+SELECT ok(
+  NOT private.can_upload_friendly_evidence(
+    (SELECT id::text||'/'||player_1::text||'/fourth.png' FROM arena_friendly_evidence_fixture),
+    (SELECT player_1 FROM arena_friendly_evidence_fixture)
+  ),
+  'friendly evidence uploads are capped at three objects per player and match'
 );
 SELECT ok(
   (SELECT status='reported' AND screenshot_submitted_at IS NOT NULL
@@ -1750,10 +1759,41 @@ SELECT ok(
    WHERE n.event_type='friendly_evidence_submitted'),
   'both friendly participants are notified when screenshot evidence is submitted'
 );
+SELECT set_config('request.jwt.claim.sub',(SELECT player_1::text FROM arena_friendly_evidence_fixture),true);
+SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
+  'sub',player_1::text,'session_id','00000000-0000-4000-8000-000000000213'
+)::text FROM arena_friendly_evidence_fixture),true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.friendly_match_ai_consents(match_id,user_id,consent_version)
+SELECT id,player_1,'2026-12-10-v1' FROM arena_friendly_evidence_fixture;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claims','{}',true);
+SELECT ok(
+  (SELECT public.claim_arena_friendly_ai_review(r.id) IS FALSE
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
+  'one player consent alone cannot authorize AI screenshot processing'
+);
+
+SELECT set_config('request.jwt.claim.sub',(SELECT player_2::text FROM arena_friendly_evidence_fixture),true);
+SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
+  'sub',player_2::text,'session_id','00000000-0000-4000-8000-000000000214'
+)::text FROM arena_friendly_evidence_fixture),true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.friendly_match_ai_consents(match_id,user_id,consent_version)
+SELECT id,player_2,'2026-12-10-v1' FROM arena_friendly_evidence_fixture;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claims','{}',true);
+SELECT ok(
+  (SELECT count(*)=2 FROM public.friendly_match_ai_consents c
+   JOIN arena_friendly_evidence_fixture f ON f.id=c.match_id),
+  'both friendly participants must record separate AI-processing consent'
+);
 SELECT ok(
   (SELECT public.claim_arena_friendly_ai_review(r.id) IS TRUE
    FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
-  'the friendly screenshot bot can atomically claim a consented pending report'
+  'the friendly screenshot bot can atomically claim a report after both players consent'
 );
 
 
