@@ -174,7 +174,7 @@ Deno.serve(async (req: Request) => {
           if(manualReviewUpdateError)throw manualReviewUpdateError;
           return jsonResponse({success:true,status:"manual_review_required",message:"Both players must independently opt in before AI processing. Manual owner review remains available."},200,origin);
         }
-      }else if(report.ai_processing_consent_version!=="2026-12-27-v1"||!report.ai_processing_consent_at){
+      }else if(report.ai_processing_consent_version!=="2026-12-10-v1"||!report.ai_processing_consent_at){
         const {error:manualReviewUpdateError}=await admin.from(reportTable).update({
           ai_review_status:"not_configured",
           ai_review_notes:"AI visual review was not requested. Administrator review is required."
