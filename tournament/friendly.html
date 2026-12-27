@@ -105,26 +105,26 @@ try{
    if(rejectedReport&&!report)card.append(el('p','The previous screenshot was rejected. You can submit a new result and screenshot.','friendly-meta'));
    if(report){
     card.append(el('p','Screenshot submitted: '+date(report.submitted_at),'friendly-meta'));
-    const matchConsents=(aiConsents||[]).filter(c=>c.match_id===match.id&&c.consent_version==='2026-12-10-v1');
+    const matchConsents=(aiConsents||[]).filter(c=>c.match_id===match.id&&c.consent_version==='2026-12-27-v1');
     const myConsent=matchConsents.some(c=>c.user_id===user.id);
     const bothConsented=[match.player_1,match.player_2].every(id=>matchConsents.some(c=>c.user_id===id));
-    card.append(el('p','Optional AI screenshot review: '+matchConsents.length+'/2 players have independently consented. '+(bothConsented?'Both players consented.':'AI review stays disabled until both players opt in separately.')+' Owner approval is always required.','friendly-meta'));
+    card.append(el('p','Optional OpenAI screenshot review: '+matchConsents.length+'/2 players have independently consented. '+(bothConsented?'Both players consented.':'OpenAI processing stays disabled until both players opt in separately.')+' Owner approval is always required.','friendly-meta'));
     if(mine&&report.status==='pending'){
      const aiAlreadyStarted=['pending','clear','flagged'].includes(report.ai_review_status);
      if(!aiAlreadyStarted){
-      const aiButton=el('button',!myConsent?'I agree to optional AI screenshot review':'Run AI screenshot check','btn secondary');
+      const aiButton=el('button',!myConsent?'I agree to send this screenshot to OpenAI for an optional AI visual check':'Run AI screenshot check','btn secondary');
       aiButton.type='button';aiButton.disabled=myConsent&&!bothConsented;
       if(!myConsent||bothConsented){
        aiButton.addEventListener('click',async()=>{
         aiButton.disabled=true;
         try{
          if(!myConsent){
-          const {error:optInError}=await db.from('friendly_match_ai_consents').insert({match_id:match.id,user_id:user.id,consent_version:'2026-12-10-v1'});
+          const {error:optInError}=await db.from('friendly_match_ai_consents').insert({match_id:match.id,user_id:user.id,consent_version:'2026-12-27-v1'});
           if(optInError)throw optInError;
          }
          const {data:latestConsents,error:latestConsentError}=await db.from('friendly_match_ai_consents').select('user_id,consent_version').eq('match_id',match.id);
          if(latestConsentError)throw latestConsentError;
-         const ready=[match.player_1,match.player_2].every(id=>(latestConsents||[]).some(c=>c.user_id===id&&c.consent_version==='2026-12-10-v1'));
+         const ready=[match.player_1,match.player_2].every(id=>(latestConsents||[]).some(c=>c.user_id===id&&c.consent_version==='2026-12-27-v1'));
          if(!ready){say('Your consent is saved. The other player must opt in separately before AI processing can begin.');await loadMatches();return}
          const {data:aiResult,error:aiError}=await db.functions.invoke('arena-ai-review',{body:{action:'review_friendly_screenshot',report_id:report.id}});
          if(aiError)throw aiError;
@@ -145,7 +145,7 @@ try{
     const label=(caption,input)=>{const wrap=el('label',caption);wrap.append(input);return wrap};
     const l1=label('Score · '+match.player_1_name_snapshot,s1),l2=label('Score · '+match.player_2_name_snapshot,s2),lf=label('Final match screenshot',file);
     lf.className='wide';
-    const consentNote=el('p','Screenshots are sent for manual owner review by default. Each player can independently opt in to optional AI processing after submission.','friendly-meta');consentNote.className='wide';
+    const consentNote=el('p','Screenshots go to the Arena owner for manual review by default. Each player can separately opt in to sending this screenshot to OpenAI for optional AI visual processing.','friendly-meta');consentNote.className='wide';
     const submit=el('button','Submit friendly result and screenshot','btn');submit.type='submit';const action=el('div',undefined,'wide');action.append(submit);
     form.append(l1,l2,lf,consentNote,action);
     form.addEventListener('submit',async event=>{
