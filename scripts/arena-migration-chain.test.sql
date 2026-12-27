@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(143);
+SELECT plan(144);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1828,6 +1828,16 @@ SELECT ok(
   (SELECT count(*)=2 FROM public.arena_notifications n JOIN arena_friendly_evidence_fixture f ON f.id=n.reference_id
    WHERE n.event_type='friendly_result_confirmed'),
   'both players are notified after a friendly result is approved'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public' AND tablename='friendly_match_ai_consents'
+      AND policyname='friendly_match_ai_consents_active_session'
+      AND permissive='RESTRICTIVE' AND cmd='ALL'
+  ),
+  'AI consent records require an active authenticated session'
 );
 
 SELECT * FROM finish();
