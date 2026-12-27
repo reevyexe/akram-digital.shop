@@ -49,4 +49,11 @@ const ordered=buildAchievementHistory({official:[
 assert.deepEqual(ordered.map(m=>m.id),["1","2"],"Equal timestamps need deterministic ID ordering.");
 const noScores=buildAchievementHistory({official:[{id:"x",player_1:"u",player_2:"v",winner_player_id:null,created_at:"2026-02-02T10:00:00Z"}],userId:"u"});
 assert.equal(calculateAchievementMetrics(noScores,"u").draws,0,"Missing scores must not count as a draw.");
+const empty=calculateAchievementMetrics([],"u");
+assert.equal(empty.wins,0);
+assert.equal(empty.draws,0);
+assert.equal(empty.losses,0);
+assert.equal(empty.unbeaten,0);
+assert.equal(empty.streak,0);
+assert.equal(empty.distinctRivals,0);
 console.log(`Validated ${definitions.length} badge definitions and behavioral achievement-history cases.`);
