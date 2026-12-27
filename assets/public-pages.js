@@ -1,22 +1,39 @@
 (function(){
 "use strict";const api=window.reevyexePublicApi,root=document.querySelector("[data-public-page]");if(!api||!root)return;
 const page=root.dataset.publicPage,esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function safeHref(value) {
+  if (typeof value !== "string") return "";
+  const raw = value.trim();
+  if (!raw || /[\u0000-\u001F\u007F]/.test(raw)) return "";
+  if (raw.startsWith("#")) return raw;
+  try {
+    const url = new URL(raw, location.origin);
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    if (/^https:\/\//i.test(raw)) return url.href;
+    if (url.origin === location.origin && raw.startsWith("/") && !raw.startsWith("//")) {
+      return url.pathname + url.search + url.hash;
+    }
+    return "";
+  } catch (_) {
+    return "";
+  }
+}
 let savedLanguage=null;try{savedLanguage=localStorage.getItem("ads_lang");if(savedLanguage!==null){try{savedLanguage=JSON.parse(savedLanguage)}catch(_){}}}catch(_){}let lang=savedLanguage==="ar"?"ar":"en";
 document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
 const copy={discover:["Discover","اكتشف","Explore curated digital tools, services and partner offers from Reevyexe.","اكتشف الأدوات والخدمات والعروض الرقمية المختارة من Reevyexe."],journal:["Reevyexe Journal","مجلة Reevyexe","Guides, comparisons and practical digital advice.","أدلة ومقارنات ونصائح عملية في العالم الرقمي."],partners:["Partner directory","دليل الشركاء","Discover the brands and services featured by Reevyexe.","اكتشف العلامات التجارية والخدمات المعروضة عبر Reevyexe."],members:["Member benefits","مزايا الأعضاء","Explore published member benefits and useful offers from Reevyexe.","اكتشف مزايا الأعضاء والعروض المفيدة من Reevyexe."],compare:["Compare offers","قارن العروض","Compare published partner offers, pricing notes, regional availability and eligibility.","قارن عروض الشركاء المنشورة وملاحظات الأسعار والتوفر الإقليمي والأهلية."]};
 const strings=copy[page]||copy.discover;const offerUrl=x=>x.slug==="redotpay-referral"?"/redotpay/":(x.affiliate_url||x.provider_url);document.getElementById("page-title").textContent=strings[lang==="ar"?1:0];document.title=strings[lang==="ar"?1:0]+" | Reevyexe";root.querySelector(".hero p").textContent=strings[lang==="ar"?3:2];
 const langBtn=document.getElementById("lang-toggle");if(langBtn){langBtn.textContent=lang==="ar"?"English":"العربية";langBtn.addEventListener("click",()=>{try{localStorage.setItem("ads_lang",JSON.stringify(lang==="ar"?"en":"ar"))}catch(_){}location.reload()})}
 const card=(title,body,tag,href,label,sponsored=false,productId="")=>{
- const external=typeof href==="string"&&(href.startsWith("https://")||href.startsWith("http://"));
+ const safe=safeHref(href),external=/^https:\/\//i.test(safe);
  const rel=sponsored?"sponsored noopener noreferrer":"noopener noreferrer";
- return '<article class="card"'+(productId?' data-product="'+esc(productId)+'"':'')+'><span class="tag">'+esc(tag||"REEVYEXE")+'</span><h2>'+esc(title)+'</h2><p>'+esc(body)+'</p>'+(href?'<a class="btn" href="'+esc(href)+'"'+(external?' target="_blank"':'')+' rel="'+rel+'">'+esc(label||"Explore")+'</a>':"")+'</article>';
+ return '<article class="card"'+(productId?' data-product="'+esc(productId)+'"':'')+'><span class="tag">'+esc(tag||"REEVYEXE")+'</span><h2>'+esc(title)+'</h2><p>'+esc(body)+'</p>'+(safe?'<a class="btn" href="'+esc(safe)+'"'+(external?' target="_blank"':'')+' rel="'+rel+'">'+esc(label||"Explore")+'</a>':"")+'</article>';
 };
 async function run(){let html="";
  if(page==="discover"){const [p,c]=await Promise.all([api.select("owner_products",{select:"slug,name_en,name_ar,description_en,description_ar,availability_en,availability_ar,eligibility_en,eligibility_ar,pricing_notes_en,pricing_notes_ar,disclosure_en,disclosure_ar,category,provider_url,affiliate_url",status:"eq.published",order:"sort_order.asc"}),api.select("owner_campaigns",{select:"title_en,title_ar,body_en,body_ar,cta_url,cta_label_en,cta_label_ar",status:"eq.published",order:"sort_order.asc"})]);html=c.map(x=>card(lang==="ar"?(x.title_ar||x.title_en):x.title_en,lang==="ar"?(x.body_ar||x.body_en):x.body_en,"Campaign",x.cta_url,lang==="ar"?(x.cta_label_ar||x.cta_label_en):x.cta_label_en)).join("")+p.map(x=>card(lang==="ar"?(x.name_ar||x.name_en):x.name_en,lang==="ar"?[x.description_ar||x.description_en,x.availability_ar,x.eligibility_ar,x.pricing_notes_ar,x.disclosure_ar||x.disclosure_en].filter(Boolean).join(" "):[x.description_en,x.availability_en,x.eligibility_en,x.pricing_notes_en,x.disclosure_en].filter(Boolean).join(" "),x.category,offerUrl(x),lang==="ar"?"عرض الخدمة":"View provider offer",!!x.affiliate_url&&x.slug!=="redotpay-referral",x.slug)).join("")}
  else if(page==="compare"){
  const data=await api.select("owner_products",{select:"slug,name_en,name_ar,description_en,description_ar,availability_en,availability_ar,eligibility_en,eligibility_ar,pricing_notes_en,pricing_notes_ar,disclosure_en,disclosure_ar,display_price,currency,product_type,provider_url,affiliate_url",status:"eq.published",order:"sort_order.asc"});
  html='<div class="table-wrap"><table class="compare-table"><thead><tr><th>'+(lang==="ar"?"العرض":"Offer")+'</th><th>'+(lang==="ar"?"السعر":"Price")+'</th><th>'+(lang==="ar"?"التوفر":"Availability")+'</th><th>'+(lang==="ar"?"الأهلية":"Eligibility")+'</th><th>'+(lang==="ar"?"التفاصيل":"Details")+'</th><th>'+(lang==="ar"?"الإفصاح":"Disclosure")+'</th></tr></thead><tbody>'+data.map(x=>{
-  const href=offerUrl(x)||"",external=href.startsWith("http"),rel=external&&x.affiliate_url?"sponsored noopener noreferrer":"noopener noreferrer";
+  const href=safeHref(offerUrl(x)||""),external=/^https:\/\//i.test(href),rel=external&&x.affiliate_url?"sponsored noopener noreferrer":"noopener noreferrer";
   return '<tr data-product="'+esc(x.slug)+'"><th>'+esc(lang==="ar"?(x.name_ar||x.name_en):x.name_en)+'</th><td>'+esc(x.display_price==null?(lang==="ar"?"تحقق لدى المزود":"See provider"):String(x.display_price)+" "+x.currency)+'<small>'+esc(lang==="ar"?(x.pricing_notes_ar||x.pricing_notes_en||"السعر النهائي لدى المزود"):(x.pricing_notes_en||"Final price set by provider"))+'</small></td><td>'+esc(lang==="ar"?(x.availability_ar||x.availability_en||"تحقق من المناطق المدعومة لدى المزود"):(x.availability_en||"Check supported regions with provider"))+'</td><td>'+esc(lang==="ar"?(x.eligibility_ar||x.eligibility_en||"تطبق شروط المزود"):(x.eligibility_en||"Provider eligibility rules apply"))+'</td><td>'+(href?'<a href="'+esc(href)+'" rel="'+rel+'"'+(external?' target="_blank"':'')+'>'+(lang==="ar"?"زيارة العرض":"View offer")+'</a>':(lang==="ar"?"الرابط غير متاح":"Link unavailable"))+'</td><td>'+esc(lang==="ar"?(x.disclosure_ar||x.disclosure_en||"قد يتلقى الموقع عمولة عند الشراء."):(x.disclosure_en||(x.product_type==="referral"?"Referral link; provider terms apply.":"Affiliate link; provider terms apply.")))+'</td></tr>';
  }).join("")+'</tbody></table></div>'}
  else if(page==="partners"){const data=await api.select("owner_partners",{select:"name,description_en,description_ar,website_url,logo_text",status:"eq.published",order:"sort_order.asc"});html=data.map(x=>card(x.name,lang==="ar"?(x.description_ar||x.description_en):x.description_en,x.logo_text,x.website_url,lang==="ar"?"زيارة الموقع":"Visit website")).join("")}

@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const files = ["assets/public-pages.js", "assets/storefront-live-data.js"];
+const origin = "https://reevyexe.store";
+const slash = String.fromCharCode(92);
+const cases = [
+  ["https://surfshark.com/deal", "https://surfshark.com/deal"],
+  ["https://reevyexe.store/redotpay/", "https://reevyexe.store/redotpay/"],
+  ["/redotpay/?src=shop", "/redotpay/?src=shop"],
+  ["#disclosure", "#disclosure"],
+  ["/./redotpay/", "/redotpay/"],
+  ["http://surfshark.com/deal", ""],
+  ["//evil.example/path", ""],
+  ["/" + slash + "evil.example", ""],
+  ["/" + slash + slash + "evil.example", ""],
+  [slash + slash + "evil.example" + slash + "path", ""],
+  ["javascript:alert(1)", ""],
+  ["data:text/html,hello", ""],
+  ["https://user:pass@evil.example/path", ""],
+  ["https://evil.example/" + String.fromCharCode(10) + "@reevyexe.store", ""],
+  ["relative/path", ""],
+  ["?next=https://evil.example", ""],
+  [null, ""],
+  [42, ""],
+];
+
+for (const file of files) {
+  const source = readFileSync(file, "utf8");
+  const match = source.match(/function safeHref\(value\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(match, `${file}: safeHref function must exist`);
+  const safeHref = vm.runInNewContext(`(${match[0]})`, {
+    URL,
+    location: { origin },
+  });
+  for (const [input, expected] of cases) {
+    assert.equal(safeHref(input), expected, `${file}: URL ${JSON.stringify(input)}`);
+  }
+}
+
+console.log("Published URL sanitizer tests passed for both renderers.");

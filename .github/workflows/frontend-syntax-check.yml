@@ -91,3 +91,6 @@ jobs:
           assert '"disclosure"' in source, "Disclosure key is not included in the language render list"
           print("Validated Arabic and English affiliate disclosure translations.")
           PY
+
+      - name: Test published URL sanitizers
+        run: node scripts/safe-href.test.mjs
