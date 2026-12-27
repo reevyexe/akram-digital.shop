@@ -5,8 +5,8 @@ CREATE TABLE public.friendly_matches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tournament_id uuid NOT NULL REFERENCES public.tournaments(id) ON DELETE CASCADE,
   round_number integer NOT NULL CHECK (round_number > 0),
-  player_1 uuid,
-  player_2 uuid,
+  player_1 uuid REFERENCES public.players(id) ON DELETE SET NULL,
+  player_2 uuid REFERENCES public.players(id) ON DELETE SET NULL,
   player_1_name_snapshot text NOT NULL,
   player_2_name_snapshot text NOT NULL,
   player_1_base_team_snapshot text,
@@ -26,11 +26,7 @@ CREATE TABLE public.friendly_matches (
   CONSTRAINT friendly_matches_score_pair_check CHECK (
     (score_1 IS NULL AND score_2 IS NULL)
     OR (score_1 IS NOT NULL AND score_2 IS NOT NULL AND score_1 BETWEEN 0 AND 99 AND score_2 BETWEEN 0 AND 99)
-  ),
-  CONSTRAINT friendly_matches_player_1_same_tournament_fk
-    FOREIGN KEY (player_1,tournament_id) REFERENCES public.players(id,tournament_id) ON DELETE SET NULL (player_1),
-  CONSTRAINT friendly_matches_player_2_same_tournament_fk
-    FOREIGN KEY (player_2,tournament_id) REFERENCES public.players(id,tournament_id) ON DELETE SET NULL (player_2)
+  )
 );
 
 CREATE INDEX friendly_matches_tournament_round_idx
