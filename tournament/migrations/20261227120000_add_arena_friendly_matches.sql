@@ -245,6 +245,7 @@ BEGIN
   EXCEPTION WHEN invalid_text_representation THEN
     RETURN false;
   END;
+  PERFORM pg_advisory_xact_lock(hashtextextended(match_id::text||':'||p_user_id::text,0));
   SELECT count(*) INTO existing_count
   FROM storage.objects o
   WHERE o.bucket_id='arena-friendly-evidence'
