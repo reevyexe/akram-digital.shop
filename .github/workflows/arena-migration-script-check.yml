@@ -14,6 +14,8 @@ on:
       - "tournament/migrations/20261214150354_20261211001800_allow_cleanup_of_unlinked_match_evidence.sql"
       - "tournament/migrations/20261214150358_20261211034500_serialize_arena_scheduler_per_tournament.sql"
       - "tournament/migrations/**"
+      - "supabase/migrations/20261218180000_arena_waitlist_team_power.sql"
+      - "supabase/migrations/20261218183900_waitlist_requires_full_quota.sql"
       - "tournament/migrations/20261214150403_20261212010000_fix_player_delete_club_reservation_permissions.sql"
       - ".github/workflows/arena-migration-script-check.yml"
   push:
@@ -65,6 +67,19 @@ jobs:
               raise SystemExit(f"Expected 111 Arena assertions, found {assertions}")
           if "SET ROLE supabase_auth_admin" in test_sql:
               raise SystemExit("Reserved Supabase role switching must not be used by this test")
+
+          expected_supabase_migrations = [
+              "20261218180000_arena_waitlist_team_power.sql",
+              "20261218183900_waitlist_requires_full_quota.sql",
+          ]
+          supabase_migration_dir = Path("supabase/migrations")
+          missing_supabase_migrations = [name for name in expected_supabase_migrations if not (supabase_migration_dir / name).is_file()]
+          if missing_supabase_migrations:
+              raise SystemExit("Arena waitlist migration chain is incomplete: " + ", ".join(missing_supabase_migrations))
+          integration_workflow = Path(".github/workflows/club-reservation-trigger-integration.yml").read_text(encoding="utf-8")
+          for name in expected_supabase_migrations:
+              if f"supabase/migrations/{name}" not in integration_workflow:
+                  raise SystemExit("PostgreSQL integration workflow does not replay " + name)
 
           expected_migrations = [
               "20261214150334_20261211000200_enforce_account_deletion_session_freshness.sql",
