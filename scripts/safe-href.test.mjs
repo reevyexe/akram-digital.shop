@@ -39,4 +39,13 @@ for (const file of files) {
   }
 }
 
+for (const [file, reference] of [
+  ["index.html", "assets/storefront-live-data.js?v=20261227-link-safety"],
+  ["discover/index.html", "/assets/public-pages.js?v=20261227-link-safety"],
+  ["compare/index.html", "/assets/public-pages.js?v=20261227-link-safety"],
+  ["partners/index.html", "/assets/public-pages.js?v=20261227-link-safety"],
+  ["members/index.html", "/assets/public-pages.js?v=20261227-link-safety"],
+]) {
+  assert.ok(readFileSync(file, "utf8").includes(reference), `${file}: cache-busted safe renderer reference must be deployed`);
+}
 console.log("Published URL sanitizer tests passed for both renderers.");
