@@ -1764,8 +1764,7 @@ SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
   'sub',player_1::text,'session_id','00000000-0000-4000-8000-000000000213'
 )::text FROM arena_friendly_evidence_fixture),true);
 SET LOCAL ROLE authenticated;
-INSERT INTO public.friendly_match_ai_consents(match_id,user_id,consent_version)
-SELECT id,player_1,'2026-12-27-v1' FROM arena_friendly_evidence_fixture;
+SELECT public.record_arena_friendly_ai_consent(id) FROM arena_friendly_evidence_fixture;
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','',true);
 SELECT set_config('request.jwt.claims','{}',true);
@@ -1780,8 +1779,7 @@ SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
   'sub',player_2::text,'session_id','00000000-0000-4000-8000-000000000214'
 )::text FROM arena_friendly_evidence_fixture),true);
 SET LOCAL ROLE authenticated;
-INSERT INTO public.friendly_match_ai_consents(match_id,user_id,consent_version)
-SELECT id,player_2,'2026-12-27-v1' FROM arena_friendly_evidence_fixture;
+SELECT public.record_arena_friendly_ai_consent(id) FROM arena_friendly_evidence_fixture;
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','',true);
 SELECT set_config('request.jwt.claims','{}',true);
