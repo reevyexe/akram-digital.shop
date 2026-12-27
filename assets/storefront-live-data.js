@@ -9,11 +9,11 @@ function safeHref(value) {
   try {
     const url = new URL(raw, location.origin);
     if (url.protocol !== "https:" || url.username || url.password) return "";
-    if (url.origin === location.origin) {
-      if (!raw.startsWith("/") || raw.startsWith("//")) return "";
+    if (/^https:\/\//i.test(raw)) return url.href;
+    if (url.origin === location.origin && raw.startsWith("/") && !raw.startsWith("//")) {
       return url.pathname + url.search + url.hash;
     }
-    return /^https:\/\//i.test(raw) ? url.href : "";
+    return "";
   } catch (_) {
     return "";
   }
