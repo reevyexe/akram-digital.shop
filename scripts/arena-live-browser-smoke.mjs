@@ -38,7 +38,7 @@ try {
   for (const route of routes) {
     const url = new URL(route, base).toString();
     for (const profile of [
-      { name: "desktop", viewport: { width: 1365, height: 900 } },
+      { name: "desktop", viewport: { width: 1280, height: 900 } },
       { name: "tablet", viewport: { width: 1024, height: 900 } },
       { name: "mobile", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     ]) {
@@ -79,6 +79,20 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (route.startsWith("/tournament/") && profile.name === "desktop") {
+          const layout = await page.locator(".nav").evaluate(nav => {
+            const shell = nav.getBoundingClientRect();
+            const links = [...nav.querySelectorAll(".nav-links a")].map(link => {
+              const rect = link.getBoundingClientRect();
+              return { top: Math.round(rect.top), right: rect.right };
+            });
+            return { shellRight: shell.right, rows: [...new Set(links.map(link => link.top))], lastRight: Math.max(0, ...links.map(link => link.right)) };
+          });
+          if (layout.rows.length > 1 || layout.lastRight > layout.shellRight + 2) {
+            throw new Error("Arena desktop navigation wraps or overflows at the 1280px breakpoint.");
+          }
+          console.log("PASS 1280px " + route + " keeps the full navigation on one line.");
+        }
         if (route.startsWith("/tournament/") && profile.name === "tablet") {
           const menu = page.locator(".nav-toggle");
           await menu.waitFor({ state: "visible", timeout: 10000 });
