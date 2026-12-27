@@ -189,7 +189,6 @@ CREATE POLICY friendly_match_ai_consents_participant_insert
   WITH CHECK (
     user_id=(SELECT auth.uid())
     AND consent_version='2026-12-10-v1'
-    AND private.can_post()
     AND EXISTS (
       SELECT 1 FROM public.friendly_matches m
       JOIN public.friendly_match_reports r ON r.match_id=m.id
