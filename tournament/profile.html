@@ -204,8 +204,7 @@ const champion=tr.data?.champion_player_id===id;$('hero').classList.toggle('cham
 }if(champion)$('champion').innerHTML='<span class="champion-mark">♛ ARENA CHAMPION</span>';
 const values=[['Matches',w+d+l],['Wins',w],['Draws',d],['Losses',l],['Goals scored',gf],['Goals conceded',ga],['Goal difference',gf-ga],['Win rate',(w+d+l)?Math.round(w/(w+d+l)*100)+'%':'0%']];
 $('stats').replaceChildren(...values.map(([k,v])=>{const el=document.createElement('div');el.className='profile-stat';const b=document.createElement('strong');b.textContent=v;const s=document.createElement('span');s.textContent=k;el.append(b,s);return el}));
-const awards=[];if(w>=1)awards.push('First Victory');if(w>=5)awards.push('5 Wins');if(w>=10)awards.push('10 Wins');if(w>=20)awards.push('20 Wins');if(gf>=10)awards.push('10 Goals Scored');if(gf>=25)awards.push('25 Goals Scored');if(w+d+l>0&&l===0)awards.push('Unbeaten');if(champion)awards.push('Tournament Champion');
-$('achievements').replaceChildren(...(awards.length?awards.map(x=>{const e=document.createElement('span');e.className='achievement';e.textContent=x;return e}):[Object.assign(document.createElement('span'),{className:'empty',textContent:'Your first achievement appears after a confirmed result.'})]));
+const achievementLink=document.createElement('a');achievementLink.className='btn secondary';achievementLink.href='achievements.html';achievementLink.textContent='View achievement collection';const achievementNote=document.createElement('span');achievementNote.className='empty';achievementNote.textContent='Account-level badges are earned from your verified Arena activity. No individual eFootball player cards or goal-scoring milestones are used.';$('achievements').replaceChildren(achievementLink,achievementNote);
 
 put('record','Calculated from '+(w+d+l)+' confirmed matches across all tournaments visible to the Arena. Stats update as results are confirmed.');
 if(viewer&&viewer.id===id){
