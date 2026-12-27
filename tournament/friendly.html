@@ -72,7 +72,7 @@ try{
   const host=$('friendly-list');host.replaceChildren(el('p','Loading friendly matches…','friendly-empty'));
   const {data:matches,error:matchesError}=await db.from('friendly_matches').select('id,tournament_id,round_number,player_1,player_2,player_1_name_snapshot,player_2_name_snapshot,player_1_base_team_snapshot,player_2_base_team_snapshot,status,score_1,score_2,scheduled_at,preparation_started_at,result_deadline_at,screenshot_submitted_at,confirmed_at,created_at').eq('tournament_id',tournament.id).order('round_number',{ascending:false}).order('created_at',{ascending:false});
   if(matchesError)throw matchesError;
-  if(!matches?.length){showMessage(host,'No friendly matches have been generated yet. The Arena owner can create the first random round.');$('friendly-reviews').hidden=true;return}
+  if(!matches?.length){showMessage(host,canGenerate?'No friendly matches have been generated yet. The Arena owner can create the first random round.':'No friendly matches were generated before the official draw.');$('friendly-reviews').hidden=true;return}
   const ids=matches.map(m=>m.id);
   const {data:reports,error:reportsError}=await db.from('friendly_match_reports').select('id,match_id,submitted_by,proposed_score_1,proposed_score_2,status,submitted_at,screenshot_path,ai_review_status,ai_review_notes,ai_processing_consent_version').in('match_id',ids).order('created_at',{ascending:true});
   if(reportsError)throw reportsError;
