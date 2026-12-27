@@ -146,6 +146,12 @@ CREATE POLICY friendly_match_reports_participant_insert
         AND m.result_deadline_at IS NOT NULL
         AND statement_timestamp()>=m.preparation_started_at
         AND statement_timestamp()<m.result_deadline_at
+        AND EXISTS (
+          SELECT 1 FROM public.tournaments t
+          WHERE t.id=m.tournament_id
+            AND t.status IN ('registration_open','registration_closed')
+            AND (t.scheduled_start_at IS NULL OR statement_timestamp()<t.scheduled_start_at)
+        )
         AND (m.player_1=(SELECT auth.uid()) OR m.player_2=(SELECT auth.uid()))
         AND (
           (friendly_match_reports.proposed_score_1=friendly_match_reports.proposed_score_2)
@@ -196,6 +202,12 @@ CREATE POLICY friendly_match_evidence_upload
         AND m.status='scheduled'
         AND statement_timestamp()>=m.preparation_started_at
         AND statement_timestamp()<m.result_deadline_at
+        AND EXISTS (
+          SELECT 1 FROM public.tournaments t
+          WHERE t.id=m.tournament_id
+            AND t.status IN ('registration_open','registration_closed')
+            AND (t.scheduled_start_at IS NULL OR statement_timestamp()<t.scheduled_start_at)
+        )
         AND (m.player_1=(SELECT auth.uid()) OR m.player_2=(SELECT auth.uid()))
     )
   );
@@ -225,6 +237,29 @@ CREATE POLICY friendly_evidence_active_session
     bucket_id<>'arena-friendly-evidence' OR private.has_active_session()
   );
 
+CREATE OR REPLACE FUNCTION private.cap_friendly_deadlines_at_tournament_start()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF NEW.scheduled_start_at IS NOT NULL
+     AND NEW.scheduled_start_at IS DISTINCT FROM OLD.scheduled_start_at THEN
+    UPDATE public.friendly_matches
+    SET result_deadline_at=least(result_deadline_at,NEW.scheduled_start_at)
+    WHERE tournament_id=NEW.id
+      AND status='scheduled'
+      AND result_deadline_at>NEW.scheduled_start_at;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.cap_friendly_deadlines_at_tournament_start() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER tournaments_cap_friendly_deadlines
+  AFTER UPDATE OF scheduled_start_at ON public.tournaments
+  FOR EACH ROW EXECUTE FUNCTION private.cap_friendly_deadlines_at_tournament_start();
+
 CREATE OR REPLACE FUNCTION private.lock_friendly_report_submission_window()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -233,14 +268,18 @@ SET search_path TO ''
 AS $function$
 DECLARE
   fixture public.friendly_matches%ROWTYPE;
+  tournament_row public.tournaments%ROWTYPE;
   submitted_at timestamptz;
 BEGIN
   SELECT * INTO fixture FROM public.friendly_matches WHERE id=NEW.match_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'This friendly match is no longer accepting screenshots.' USING ERRCODE='23514';
   END IF;
+  SELECT * INTO tournament_row FROM public.tournaments WHERE id=fixture.tournament_id;
   submitted_at:=clock_timestamp();
-  IF fixture.status IS DISTINCT FROM 'scheduled'
+  IF tournament_row.status NOT IN ('registration_open','registration_closed')
+     OR (tournament_row.scheduled_start_at IS NOT NULL AND submitted_at>=tournament_row.scheduled_start_at)
+     OR fixture.status IS DISTINCT FROM 'scheduled'
      OR fixture.preparation_started_at IS NULL
      OR fixture.result_deadline_at IS NULL
      OR submitted_at<fixture.preparation_started_at
@@ -361,10 +400,9 @@ BEGIN
   IF NOT FOUND THEN
     RETURN jsonb_build_object('success',false,'status',404,'message','Tournament not found.');
   END IF;
-  IF t.draw_at IS NOT NULL OR t.status NOT IN ('registration_open','registration_closed')
-     OR EXISTS(SELECT 1 FROM public.groups WHERE tournament_id=t.id)
-     OR EXISTS(SELECT 1 FROM public.matches WHERE tournament_id=t.id) THEN
-    RETURN jsonb_build_object('success',false,'status',409,'message','Friendly rounds are only available before the official group draw.');
+  IF t.status NOT IN ('registration_open','registration_closed')
+     OR (t.scheduled_start_at IS NOT NULL AND t.scheduled_start_at<=clock_timestamp()) THEN
+    RETURN jsonb_build_object('success',false,'status',409,'message','Friendly rounds are only available while the tournament is waiting to start.');
   END IF;
 
   WITH expired AS (
@@ -419,7 +457,9 @@ BEGIN
       preparation_started_at,result_deadline_at
     ) VALUES (
       t.id,round_no,p1,p2,p1_name,p2_name,p1_team,p2_team,'scheduled',
-      statement_timestamp(),statement_timestamp(),statement_timestamp()+interval '36 hours'
+      statement_timestamp(),statement_timestamp(),
+      CASE WHEN t.scheduled_start_at IS NULL THEN statement_timestamp()+interval '36 hours'
+        ELSE least(statement_timestamp()+interval '36 hours',t.scheduled_start_at) END
     ) RETURNING id INTO created_id;
     created_count:=created_count+1;
     INSERT INTO public.arena_notifications(user_id,event_type,title,body,href,reference_id)
