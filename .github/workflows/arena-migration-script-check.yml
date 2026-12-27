@@ -21,6 +21,8 @@ on:
   push:
     branches: [main]
     paths:
+      - "supabase/migrations/20261218180000_arena_waitlist_team_power.sql"
+      - "supabase/migrations/20261218183900_waitlist_requires_full_quota.sql"
       - "scripts/arena-migration-chain.test.sql"
       - "scripts/test-arena-migrations.ps1"
       - ".github/workflows/club-reservation-trigger-integration.yml"
