@@ -97,3 +97,6 @@ jobs:
 
       - name: Test legal affiliate disclosures
         run: node scripts/legal-disclosure.test.mjs
+
+      - name: Test Arena Algeria timezone formatting
+        run: node scripts/safe-href.test.mjs
