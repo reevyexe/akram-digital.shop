@@ -413,6 +413,12 @@ BEGIN
        'A random pre-tournament friendly has been assigned. Open Friendly Matches to play and submit your screenshot.',
        '/tournament/friendly.html',created_id);
   END LOOP;
+  IF player_count%2=1 THEN
+    INSERT INTO public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+    VALUES(player_ids[player_count],'friendly_match_waiting','Waiting for a friendly opponent',
+      'You were left unpaired in this random round. You will be considered for the next friendly round.',
+      '/tournament/friendly.html',t.id);
+  END IF;
   INSERT INTO public.admin_audit_log(admin_user_id,action,entity_type,entity_id,details)
   VALUES(p_admin_id,'generate_friendly_round','tournament',t.id,
     jsonb_build_object('round_number',round_no,'eligible_players',player_count,
