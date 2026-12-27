@@ -80,7 +80,7 @@ Deno.serve(async (req: Request) => {
         return corsError("Choose approve, edit or reject.",400,origin);
       const score1=body.score_1==null?null:Number(body.score_1);
       const score2=body.score_2==null?null:Number(body.score_2);
-      if(decision==="edit"&&(!Number.isInteger(score1)||!Number.isInteger(score2)||score1<0||score2<0||score1>99||score2>99))
+      if(decision==="edit"&&(score1===null||score2===null||!Number.isInteger(score1)||!Number.isInteger(score2)||score1<0||score2<0||score1>99||score2>99))
         return corsError("Enter whole-number scores between 0 and 99.",400,origin);
       const {data:transition,error:transitionError}=await admin.rpc("admin_review_friendly_match_report",{
         p_admin_id:user.id,
