@@ -29,7 +29,7 @@
 <p id="friendly-status" class="app-status friendly-status" role="status" aria-live="polite"></p>
 <section id="friendly-admin" class="friendly-panel" hidden>
 <h2>Owner controls</h2>
-<p class="friendly-meta">Generate a random round for eligible registered players who are not already in an open friendly. Each player receives at most one active friendly at a time. If the eligible count is odd, one player waits for the next round.</p>
+<p class="friendly-meta">Generate a random round for eligible registered players who are not already in an open friendly. Rounds remain available after the group draw and close when the official tournament start time arrives.</p>
 <button id="generate-friendly" class="btn" type="button">Generate random friendly round</button>
 </section>
 <section id="friendly-access" class="friendly-panel"><p class="friendly-empty">Checking your Arena membership…</p></section>
@@ -56,10 +56,12 @@ try{
   const register=el('a','register');register.href='register.html';notice.append(register);
   $('friendly-access').replaceChildren(notice);$('friendly-list').replaceChildren();return
  }
- const {data:tournament,error:tournamentError}=await db.from('tournaments').select('id,name,status,max_players,draw_at,rules_version').neq('status','draft').order('created_at',{ascending:false}).limit(1).maybeSingle();
+ const {data:tournament,error:tournamentError}=await db.from('tournaments').select('id,name,status,max_players,draw_at,scheduled_start_at,rules_version').neq('status','draft').order('created_at',{ascending:false}).limit(1).maybeSingle();
  if(tournamentError)throw tournamentError;
  if(!tournament){showMessage($('friendly-access'),'No Arena tournament is available yet.');$('friendly-list').replaceChildren();return}
- const canGenerate= !tournament.draw_at && ['registration_open','registration_closed'].includes(tournament.status);
+ const beforeStart=!tournament.scheduled_start_at||Date.now()<new Date(tournament.scheduled_start_at).getTime();
+ const canGenerate=['registration_open','registration_closed'].includes(tournament.status)&&beforeStart;
+ const canPlay=canGenerate;
  const [{data:member,error:memberError},{data:role,error:roleError}]=await Promise.all([
   db.from('players').select('id,status,is_banned,email_verified').eq('id',user.id).eq('tournament_id',tournament.id).maybeSingle(),
   db.from('tournament_admins').select('role').eq('user_id',user.id).maybeSingle()
@@ -78,7 +80,7 @@ try{
   const host=$('friendly-list');host.replaceChildren(el('p','Loading friendly matches…','friendly-empty'));
   const {data:matches,error:matchesError}=await db.from('friendly_matches').select('id,tournament_id,round_number,player_1,player_2,player_1_name_snapshot,player_2_name_snapshot,player_1_base_team_snapshot,player_2_base_team_snapshot,status,score_1,score_2,scheduled_at,preparation_started_at,result_deadline_at,screenshot_submitted_at,confirmed_at,created_at').eq('tournament_id',tournament.id).order('round_number',{ascending:false}).order('created_at',{ascending:false});
   if(matchesError)throw matchesError;
-  if(!matches?.length){showMessage(host,canGenerate?'No friendly matches have been generated yet. The Arena owner can create the first random round.':'No friendly matches were generated before the official draw.');$('friendly-reviews').hidden=true;return}
+  if(!matches?.length){showMessage(host,canGenerate?'No friendly matches have been generated yet. The Arena owner can create a random round while the tournament is waiting to start.':'Friendly match generation is closed because the official tournament has started.');$('friendly-reviews').hidden=true;return}
   const ids=matches.map(m=>m.id);
   const {data:reports,error:reportsError}=await db.from('friendly_match_reports').select('id,match_id,submitted_by,proposed_score_1,proposed_score_2,status,submitted_at,screenshot_path,ai_review_status,ai_review_notes,ai_processing_consent_version').in('match_id',ids).order('created_at',{ascending:true});
   if(reportsError)throw reportsError;
@@ -104,7 +106,7 @@ try{
     card.append(el('p',report.ai_processing_consent_version==='2026-12-10-v1'?'AI screenshot check: '+(report.ai_review_status||'pending')+'. Owner approval is still required.':'AI screenshot check: manual review only; no AI processing consent was recorded.','friendly-meta'));
     if(report.ai_review_notes)card.append(el('p',report.ai_review_notes,'friendly-meta'));
    }
-   if(mine&&match.status==='scheduled'&&!report&&Date.now()<new Date(match.result_deadline_at).getTime()){
+   if(mine&&canPlay&&match.status==='scheduled'&&!report&&Date.now()<new Date(match.result_deadline_at).getTime()){
     const form=el('form',undefined,'friendly-form'),s1=el('input'),s2=el('input'),file=el('input'),consent=el('input');
     s1.type=s2.type='number';s1.min=s2.min='0';s1.max=s2.max='99';s1.required=s2.required=true;s1.placeholder='Player 1 score';s2.placeholder='Player 2 score';
     file.type='file';file.accept='image/png,image/jpeg,image/webp';file.required=true;
