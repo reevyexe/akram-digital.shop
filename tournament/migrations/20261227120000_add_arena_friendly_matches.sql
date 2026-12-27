@@ -102,10 +102,12 @@ CREATE INDEX friendly_match_reports_pending_created_idx
   ON public.friendly_match_reports(created_at) WHERE status='pending';
 
 ALTER TABLE public.friendly_matches ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.friendly_match_reports ENABLE ROW LEVEL SECURITY;\nALTER TABLE public.friendly_match_ai_consents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.friendly_match_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.friendly_match_ai_consents ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.friendly_matches,public.friendly_match_reports,public.friendly_match_ai_consents FROM anon,authenticated;
-GRANT SELECT ON TABLE public.friendly_matches,public.friendly_match_reports,public.friendly_match_ai_consents TO authenticated;\nGRANT INSERT (match_id,user_id,consent_version) ON public.friendly_match_ai_consents TO authenticated;
+GRANT SELECT ON TABLE public.friendly_matches,public.friendly_match_reports,public.friendly_match_ai_consents TO authenticated;
+GRANT INSERT (match_id,user_id,consent_version) ON public.friendly_match_ai_consents TO authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE public.friendly_matches,public.friendly_match_reports,public.friendly_match_ai_consents TO service_role;
 GRANT INSERT (match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path,ai_processing_consent_version)
   ON public.friendly_match_reports TO authenticated;
@@ -254,7 +256,8 @@ BEGIN
   RETURN existing_count<3;
 END;
 $function$;
-REVOKE ALL ON FUNCTION private.can_upload_friendly_evidence(text,uuid) FROM PUBLIC,anon,authenticated;\nGRANT EXECUTE ON FUNCTION private.can_upload_friendly_evidence(text,uuid) TO authenticated;
+REVOKE ALL ON FUNCTION private.can_upload_friendly_evidence(text,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.can_upload_friendly_evidence(text,uuid) TO authenticated;
 
 CREATE POLICY friendly_match_evidence_upload
   ON storage.objects FOR INSERT TO authenticated
