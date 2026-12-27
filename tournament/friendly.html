@@ -119,8 +119,9 @@ try{
         aiButton.disabled=true;
         try{
          if(!myConsent){
-          const {error:optInError}=await db.from('friendly_match_ai_consents').insert({match_id:match.id,user_id:user.id,consent_version:'2026-12-27-v1'});
+          const {data:optInResult,error:optInError}=await db.rpc('record_arena_friendly_ai_consent',{p_match_id:match.id});
           if(optInError)throw optInError;
+          if(optInResult?.success!==true)throw new Error(optInResult?.message||'Could not record your AI consent.');
          }
          const {data:latestConsents,error:latestConsentError}=await db.from('friendly_match_ai_consents').select('user_id,consent_version').eq('match_id',match.id);
          if(latestConsentError)throw latestConsentError;
