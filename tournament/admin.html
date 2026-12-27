@@ -65,7 +65,7 @@ function render(){
    drawButton.disabled=true;drawButton.textContent='Generating draw…';
    try{
      const {data,error}=await db.functions.invoke('arena-draw',{body:{tournament_id:tournament.id}});
-     if(error)throw new Error(await window.arenaFunctionMessage(error,'The request failed.'));
+     if(error)throw new Error(await window.arenaFunctionMessage(error,'The draw could not be generated.'));
      if(data?.error||data?.success===false)throw new Error(data?.error||data?.message||'The draw could not be generated.');
      say('Draw generated and locked. Four groups and '+data.group_fixtures+' fixtures created.');
      await refresh();
