@@ -39,6 +39,7 @@ try {
     const url = new URL(route, base).toString();
     for (const profile of [
       { name: "desktop", viewport: { width: 1365, height: 900 } },
+      { name: "tablet", viewport: { width: 1024, height: 900 } },
       { name: "mobile", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     ]) {
       const context = await browser.newContext({
@@ -78,6 +79,19 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (route.startsWith("/tournament/") && profile.name === "tablet") {
+          const menu = page.locator(".nav-toggle");
+          await menu.waitFor({ state: "visible", timeout: 10000 });
+          if (await menu.getAttribute("aria-expanded") !== "false") {
+            throw new Error("Arena tablet navigation must start collapsed.");
+          }
+          await menu.click();
+          await page.locator(".nav-links.is-open").waitFor({ state: "visible", timeout: 5000 });
+          if (await menu.getAttribute("aria-expanded") !== "true") {
+            throw new Error("Arena tablet Menu control did not update aria-expanded.");
+          }
+          console.log("PASS tablet " + route + " exposes a working Menu control.");
+        }
         if (consentGatedArenaRoutes.includes(route)) {
           await page.locator("#rx-consent-title").waitFor({ state: "visible", timeout: 15000 });
           if (await page.locator('script[src*="analytics.js"],script[data-rx-tracker],script[src*="googletagmanager"],script[src*="impactcdn"]').count()) {
