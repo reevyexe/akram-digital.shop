@@ -558,7 +558,7 @@ DECLARE
   actor_id uuid:=auth.uid();
   fixture public.friendly_matches%ROWTYPE;
 BEGIN
-  IF actor_id IS NULL OR NOT private.has_active_session() THEN
+  IF actor_id IS NULL OR private.has_active_session() IS NOT TRUE THEN
     RETURN jsonb_build_object('success',false,'status',401,'message','An active authenticated session is required.');
   END IF;
   SELECT * INTO fixture FROM public.friendly_matches WHERE id=p_match_id;
