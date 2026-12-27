@@ -108,29 +108,31 @@ try{
     const bothConsented=[match.player_1,match.player_2].every(id=>matchConsents.some(c=>c.user_id===id));
     card.append(el('p','Optional AI screenshot review: '+matchConsents.length+'/2 players have independently consented. '+(bothConsented?'Both players consented.':'AI review stays disabled until both players opt in separately.')+' Owner approval is always required.','friendly-meta'));
     if(mine&&report.status==='pending'){
-     const aiButton=el('button',!myConsent?'I agree to optional AI screenshot review':bothConsented?'Run AI screenshot check':'Waiting for opponent consent','btn secondary');
-     aiButton.type='button';aiButton.disabled=(!myConsent&&false)||(!bothConsented&&myConsent)||['pending','clear','flagged'].includes(report.ai_review_status);
-     if(!myConsent||bothConsented){
-      aiButton.disabled=false;
-      aiButton.addEventListener('click',async()=>{
-       aiButton.disabled=true;
-       try{
-        if(!myConsent){
-         const {error:optInError}=await db.from('friendly_match_ai_consents').insert({match_id:match.id,user_id:user.id,consent_version:'2026-12-10-v1'});
-         if(optInError)throw optInError;
-        }
-        const {data:latestConsents,error:latestConsentError}=await db.from('friendly_match_ai_consents').select('user_id,consent_version').eq('match_id',match.id);
-        if(latestConsentError)throw latestConsentError;
-        const ready=[match.player_1,match.player_2].every(id=>(latestConsents||[]).some(c=>c.user_id===id&&c.consent_version==='2026-12-10-v1'));
-        if(!ready){say('Your consent is saved. The other player must opt in separately before AI processing can begin.');await loadMatches();return}
-        const {data:aiResult,error:aiError}=await db.functions.invoke('arena-ai-review',{body:{action:'review_friendly_screenshot',report_id:report.id}});
-        if(aiError)throw aiError;
-        say(aiResult?.message||'AI review request completed. Owner approval is still required.');
-        await loadMatches();
-       }catch(error){say(error.message||'Could not update AI consent or run the screenshot check.',true);aiButton.disabled=false}
-      });
+     const aiAlreadyStarted=['pending','clear','flagged'].includes(report.ai_review_status);
+     if(!aiAlreadyStarted){
+      const aiButton=el('button',!myConsent?'I agree to optional AI screenshot review':'Run AI screenshot check','btn secondary');
+      aiButton.type='button';aiButton.disabled=myConsent&&!bothConsented;
+      if(!myConsent||bothConsented){
+       aiButton.addEventListener('click',async()=>{
+        aiButton.disabled=true;
+        try{
+         if(!myConsent){
+          const {error:optInError}=await db.from('friendly_match_ai_consents').insert({match_id:match.id,user_id:user.id,consent_version:'2026-12-10-v1'});
+          if(optInError)throw optInError;
+         }
+         const {data:latestConsents,error:latestConsentError}=await db.from('friendly_match_ai_consents').select('user_id,consent_version').eq('match_id',match.id);
+         if(latestConsentError)throw latestConsentError;
+         const ready=[match.player_1,match.player_2].every(id=>(latestConsents||[]).some(c=>c.user_id===id&&c.consent_version==='2026-12-10-v1'));
+         if(!ready){say('Your consent is saved. The other player must opt in separately before AI processing can begin.');await loadMatches();return}
+         const {data:aiResult,error:aiError}=await db.functions.invoke('arena-ai-review',{body:{action:'review_friendly_screenshot',report_id:report.id}});
+         if(aiError)throw aiError;
+         say(aiResult?.message||'AI review request completed. Owner approval is still required.');
+         await loadMatches();
+        }catch(error){say(error.message||'Could not update AI consent or run the screenshot check.',true);aiButton.disabled=false}
+       });
+      }
+      card.append(aiButton);
      }
-     card.append(aiButton);
     }
     if(report.ai_review_notes)card.append(el('p',report.ai_review_notes,'friendly-meta'));
    }
