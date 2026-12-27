@@ -5,9 +5,9 @@
 <body><header class="topbar"><div class="wrap nav"><a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a><nav class="nav-links"><a href="community.html">Players</a><a href="friendly.html">Friendly Matches</a><a href="stats.html">Statistics</a><a href="profile.html">My profile</a><a class="back" href="../">Back to Shop</a></nav></div></header>
 <main class="wrap app-main"><div class="ach-shell"><span class="eyebrow">ACCOUNT PROGRESSION</span><h1>Arena Achievements</h1><p class="lead">Earn digital badges through your own verified Reevyexe Arena account activity. These achievements belong to you as a registered competitor—not to eFootball footballers or player cards.</p><p id="status" class="app-status" role="status">Loading your achievements…</p><section class="ach-summary"><strong id="player-name">Your achievement collection</strong><div class="ach-count" id="ach-count">Checking verified match history…</div><div class="ach-progress"><span id="ach-progress"></span></div><small class="ach-count">Only confirmed match results count. Disputed and pending reports are excluded. No goal-scoring achievements are included.</small></section><div id="groups" class="ach-groups"></div></div></main>
 <footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="./">Arena homepage</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script><script src="assets/tournament-auth-nav.js"></script>
-<script type="module">
-import {buildAchievementHistory,calculateAchievementMetrics} from './assets/arena-achievement-logic.mjs';
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script><script src="assets/tournament-supabase.js"></script><script src="assets/tournament-auth-nav.js"></script><script src="assets/arena-achievement-logic.js"></script>
+<script>
+const {buildAchievementHistory,calculateAchievementMetrics}=window.ArenaAchievementLogic;
 (async()=>{
  const db=window.arenaSupabase,$=id=>document.getElementById(id),say=(m,e=false)=>{$('status').textContent=m;$('status').classList.toggle('error',e)};
  const groups=[
