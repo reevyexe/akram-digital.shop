@@ -58,16 +58,16 @@ try{
  const isEligible=member&&['registered','active'].includes(member.status)&&!member.is_banned&&member.email_verified&&member.club_id&&member.instagram_url&&member.rules_accepted_at&&member.rules_version===tournament.rules_version;
  if(!isEligible&&!isOwner){showMessage($('friendly-access'),'This feature is for verified, registered tournament players who have completed their team, Instagram and current-rules details. Waitlisted accounts cannot join friendly rounds yet.');$('friendly-list').replaceChildren();return}
  $('friendly-access').replaceChildren(el('p','Signed in as '+(member?.status||'Arena owner')+'. Friendly matches are separate from the official tournament.','friendly-meta'));
- if(isOwner){$('friendly-admin').hidden=false;$('generate-friendly').addEventListener('click',async()=>{if(!confirm('Generate a random friendly round for all eligible registered players who are not already in an open friendly? No official tournament data will change.'))return;const button=$('generate-friendly');button.disabled=true;try{const result=await invokeAdmin('generate_friendly_round',{tournament_id:tournament.id});say('Friendly round '+result.round_number+' created: '+result.matches_created+' matches for '+result.eligible_players+' eligible players.');await loadMatches()}catch(error){say(error.message||'Could not generate a friendly round.',true)}finally{button.disabled=false}})}
+ if(isOwner){$('friendly-admin').hidden=false;$('generate-friendly').addEventListener('click',async()=>{if(!confirm('Generate a random friendly round for all eligible registered players who are not already in an open friendly? No official tournament data will change.'))return;const button=$('generate-friendly');button.disabled=true;try{const result=await invokeAdmin('generate_friendly_round',{tournament_id:tournament.id});say('Friendly round '+result.round_number+' created: '+result.matches_created+' matches for '+result.eligible_players+' eligible players.'+(Number(result.eligible_players)%2===1?' One player is waiting for the next round.':''));await loadMatches()}catch(error){say(error.message||'Could not generate a friendly round.',true)}finally{button.disabled=false}})}
  async function loadMatches(){
   const host=$('friendly-list');host.replaceChildren(el('p','Loading friendly matches…','friendly-empty'));
   const {data:matches,error:matchesError}=await db.from('friendly_matches').select('id,tournament_id,round_number,player_1,player_2,player_1_name_snapshot,player_2_name_snapshot,player_1_base_team_snapshot,player_2_base_team_snapshot,status,score_1,score_2,scheduled_at,preparation_started_at,result_deadline_at,screenshot_submitted_at,confirmed_at,created_at').eq('tournament_id',tournament.id).order('round_number',{ascending:false}).order('created_at',{ascending:false});
   if(matchesError)throw matchesError;
   if(!matches?.length){showMessage(host,'No friendly matches have been generated yet. The Arena owner can create the first random round.');$('friendly-reviews').hidden=true;return}
   const ids=matches.map(m=>m.id);
-  const {data:reports,error:reportsError}=await db.from('friendly_match_reports').select('id,match_id,submitted_by,proposed_score_1,proposed_score_2,status,submitted_at,screenshot_path,ai_review_status,ai_review_notes,ai_processing_consent_version').in('match_id',ids).order('created_at',{ascending:false});
+  const {data:reports,error:reportsError}=await db.from('friendly_match_reports').select('id,match_id,submitted_by,proposed_score_1,proposed_score_2,status,submitted_at,screenshot_path,ai_review_status,ai_review_notes,ai_processing_consent_version').in('match_id',ids).order('created_at',{ascending:true});
   if(reportsError)throw reportsError;
-  const reportByMatch=Object.fromEntries((reports||[]).map(r=>[r.match_id,r]));
+  const reportByMatch=Object.fromEntries((reports||[]).filter(r=>r.status!=='rejected').map(r=>[r.match_id,r]));
   host.replaceChildren();
   for(const match of matches){
    const report=reportByMatch[match.id],mine=match.player_1===user.id||match.player_2===user.id;
@@ -81,6 +81,8 @@ try{
    right.append(el('strong',match.player_2_name_snapshot||'Player 2'),el('small',match.player_2_base_team_snapshot||'Base team not recorded'));
    players.append(left,el('div',match.status==='confirmed'?String(match.score_1)+' – '+String(match.score_2):'VS','friendly-score'),right);card.append(players);
    card.append(el('p','Created: '+date(match.scheduled_at)+' · Submission deadline: '+date(match.result_deadline_at),'friendly-meta'));
+   const rejectedReport=(reports||[]).filter(r=>r.match_id===match.id&&r.status==='rejected').slice(-1)[0];
+   if(rejectedReport&&!report)card.append(el('p','The previous screenshot was rejected. You can submit a new result and screenshot.','friendly-meta'));
    if(report){
     card.append(el('p','Screenshot submitted: '+date(report.submitted_at),'friendly-meta'));
     card.append(el('p',report.ai_processing_consent_version==='2026-12-10-v1'?'AI screenshot check: '+(report.ai_review_status||'pending')+'. Owner approval is still required.':'AI screenshot check: manual review only; no AI processing consent was recorded.','friendly-meta'));
