@@ -119,7 +119,7 @@
 
     say("Creating your Arena profile…");
     const { data, error } = await client.functions.invoke("register-player", { body: details });
-    if (error) throw error;
+    if (error) throw new Error(await window.arenaFunctionMessage(error, "Registration could not be completed. Please try again."));
     if (data?.error) throw new Error(data.error);
     if (!data?.player?.id) throw new Error("Registration could not be confirmed. Please try again.");
     clearPending(session.user.email);
