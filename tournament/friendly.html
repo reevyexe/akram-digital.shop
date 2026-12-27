@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Friendly Matches | Reevyexe Arena</title>
+<link rel="canonical" href="https://reevyexe.store/tournament/friendly.html">
+<meta name="description" content="Play random friendly eFootball matches with registered Reevyexe Arena players while waiting for the tournament to start.">
+<link rel="stylesheet" href="assets/tournament.css"><link rel="stylesheet" href="assets/tournament-app.css">
+<style>
+.friendly-shell{max-width:1050px;margin:auto}.friendly-panel,.friendly-card{padding:18px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#121e32,#101827);margin:14px 0}.friendly-panel h2,.friendly-card h2{margin-top:0}.friendly-notice{padding:13px 15px;border:1px solid #2a6070;border-radius:10px;background:#0d2634;color:#d7f7ff;line-height:1.55}.friendly-meta{display:flex;gap:9px;flex-wrap:wrap;color:var(--muted);font-size:11px}.friendly-players{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;margin:17px 0}.friendly-player:last-child{text-align:right}.friendly-player strong{display:block;font-size:16px}.friendly-player small{display:block;color:var(--muted);margin-top:4px}.friendly-score{font:800 25px var(--display);white-space:nowrap}.friendly-state{display:inline-flex;padding:5px 9px;border-radius:999px;border:1px solid var(--line);font-size:11px;color:var(--muted)}.friendly-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.friendly-form label{display:grid;gap:5px;color:var(--muted);font-size:12px}.friendly-form input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#0b1424;color:var(--text)}.friendly-form .wide{grid-column:1/-1}.friendly-form .consent{display:flex;align-items:flex-start;gap:8px}.friendly-form .consent input{width:auto;margin-top:2px}.friendly-admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.friendly-admin-actions button{cursor:pointer}.friendly-evidence{max-width:min(100%,560px);max-height:380px;object-fit:contain;border-radius:9px;border:1px solid var(--line);display:block;margin:10px 0}.friendly-empty{color:var(--muted);padding:14px 0}.friendly-status{min-height:24px}.friendly-status.error{color:#ff9b9b}
+.nav-toggle{appearance:none;border:1px solid #41617f;border-radius:8px;background:#13243a;color:#d9efff;padding:8px 12px;min-height:40px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+@media(min-width:1280px){.nav{gap:10px}.nav-links{gap:clamp(7px,.9vw,14px)}.nav-links a{font-size:11px}.back{padding:7px 9px}}
+@media(min-width:761px) and (max-width:1279px){.nav{position:relative;flex-wrap:wrap;gap:8px;padding:10px 0}.nav-toggle{display:inline-flex;align-items:center;gap:7px;margin-left:auto}.nav-links{display:none;flex:1 0 100%;width:100%;flex-direction:column;align-items:stretch;gap:0;padding:7px 0 10px}.nav-links.is-open{display:flex}.nav-links a{padding:10px 8px;border-top:1px solid #263650}.nav-links .back{margin-top:5px}}
+@media(max-width:600px){.friendly-panel,.friendly-card{padding:14px}.friendly-players{gap:8px}.friendly-player strong{font-size:13px}.friendly-score{font-size:20px}.friendly-form{grid-template-columns:1fr}.friendly-form .wide{grid-column:auto}}
+</style>
+<script src="../assets/consent.js?v=20261226-ga4-url-clean" defer></script>
+</head>
+<body>
+<header class="topbar"><div class="wrap nav">
+<a class="brand" href="./"><span class="brand-mark">R</span><span>REEVYEXE <span style="color:#5de0ef">ARENA</span></span></a>
+<nav class="nav-links" aria-label="Main navigation"><a href="/tournament/">Tournament</a><a href="friendly.html">Friendly Matches</a><a href="community.html">Players</a><a href="friends.html">Friends</a><a class="back" href="../">Back to Shop</a></nav>
+</div></header>
+<main class="wrap app-main"><div class="friendly-shell">
+<span class="eyebrow">PRE-SEASON · PRACTICE MATCH CENTRE</span>
+<h1>Friendly Matches</h1>
+<p class="lead">Play random matches with registered Arena players while the official tournament is filling up.</p>
+<div class="friendly-notice"><strong>Practice only.</strong> Friendly scores, screenshots and reviews never change official tournament groups, fixtures, standings, player rankings, qualification or prizes. Screenshots use a separate evidence queue. For a non-draw score, the winner submits the result; either player can submit a draw.</div>
+<p id="friendly-status" class="app-status friendly-status" role="status" aria-live="polite"></p>
+<section id="friendly-admin" class="friendly-panel" hidden>
+<h2>Owner controls</h2>
+<p class="friendly-meta">Generate a random round for eligible registered players who are not already in an open friendly. Rounds remain available after the group draw and close when the official tournament start time arrives.</p>
+<button id="generate-friendly" class="btn" type="button">Generate random friendly round</button>
+</section>
+<section id="friendly-access" class="friendly-panel"><p class="friendly-empty">Checking your Arena membership…</p></section>
+<section id="friendly-list"><p class="friendly-empty">Loading friendly matches…</p></section>
+<section id="friendly-reviews" class="friendly-panel" hidden><h2>Friendly screenshot review</h2><div id="friendly-review-list"></div></section>
+</div></main>
+<footer class="wrap foot"><span>© 2026 Reevyexe Arena</span><a href="rules.html">Tournament rules</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+<script src="assets/tournament-supabase.js"></script><script src="assets/tournament-auth-nav.js"></script>
+<script>
+(async()=>{
+const db=window.arenaSupabase,$=id=>document.getElementById(id);
+const say=(message,isError=false)=>{$('friendly-status').textContent=message;$('friendly-status').classList.toggle('error',isError)};
+const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
+const date=value=>value?new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Algiers'})+' · Algeria time':'Not set';
+const invokeAdmin=async(action,extra={})=>{const {data,error}=await db.functions.invoke('arena-admin',{body:{action,...extra}});if(error)throw error;if(data?.error)throw new Error(data.error);if(data?.success===false)throw new Error(data.message||'The action could not be completed.');return data};
+const showMessage=(host,message)=>{host.replaceChildren(el('p',message,'friendly-empty'))};
+try{
+ const {data:{user},error:authError}=await db.auth.getUser();if(authError)throw authError;
+ if(!user){
+  const notice=el('p','Sign in with your registered Arena account to view and play friendly matches. ');
+  const login=el('a','Sign in');login.href='login.html';notice.append(login);
+  notice.append(document.createTextNode(' or '));
+  const register=el('a','register');register.href='register.html';notice.append(register);
+  $('friendly-access').replaceChildren(notice);$('friendly-list').replaceChildren();return
+ }
+ const {data:tournament,error:tournamentError}=await db.from('tournaments').select('id,name,status,max_players,draw_at,scheduled_start_at,rules_version').neq('status','draft').order('created_at',{ascending:false}).limit(1).maybeSingle();
+ if(tournamentError)throw tournamentError;
+ if(!tournament){showMessage($('friendly-access'),'No Arena tournament is available yet.');$('friendly-list').replaceChildren();return}
+ const beforeStart=!tournament.scheduled_start_at||Date.now()<new Date(tournament.scheduled_start_at).getTime();
+ const canGenerate=['registration_open','registration_closed'].includes(tournament.status)&&beforeStart;
+ const canPlay=canGenerate;
+ const [{data:member,error:memberError},{data:role,error:roleError}]=await Promise.all([
+  db.from('players').select('id,status,is_banned,email_verified').eq('id',user.id).eq('tournament_id',tournament.id).maybeSingle(),
+  db.from('tournament_admins').select('role').eq('user_id',user.id).maybeSingle()
+ ]);
+ if(memberError)throw memberError;if(roleError)throw roleError;
+ const isOwner=role?.role==='owner';
+ const isEligible=member&&['registered','active'].includes(member.status)&&!member.is_banned&&member.email_verified;
+ if(!isEligible&&!isOwner){showMessage($('friendly-access'),'This feature is for verified, registered tournament players. Waitlisted, banned or unverified accounts cannot join friendly matches.');$('friendly-list').replaceChildren();return}
+ $('friendly-access').replaceChildren(el('p','Signed in as '+(member?.status||'Arena owner')+'. Friendly matches are separate from the official tournament.','friendly-meta'));
+ if(isOwner){
+  $('friendly-admin').hidden=false;
+  if(!canGenerate){$('generate-friendly').disabled=true;$('generate-friendly').textContent='Official tournament start time reached — new rounds are closed'}
+  else $('generate-friendly').addEventListener('click',async()=>{if(!confirm('Generate a random friendly round for all eligible registered players who are not already in an open friendly? No official tournament data will change.'))return;const button=$('generate-friendly');button.disabled=true;try{const result=await invokeAdmin('generate_friendly_round',{tournament_id:tournament.id});say('Friendly round '+result.round_number+' created: '+result.matches_created+' matches for '+result.eligible_players+' eligible players.'+(Number(result.eligible_players)%2===1?' One player is waiting for the next round.':'')+(Number(result.expired_matches)>0?' '+result.expired_matches+' expired matches were cleared.':''));await loadMatches()}catch(error){say(error.message||'Could not generate a friendly round.',true)}finally{button.disabled=false}})
+ }
+ async function loadMatches(){
+  const host=$('friendly-list');host.replaceChildren(el('p','Loading friendly matches…','friendly-empty'));
+  const {data:matches,error:matchesError}=await db.from('friendly_matches').select('id,tournament_id,round_number,player_1,player_2,player_1_name_snapshot,player_2_name_snapshot,player_1_base_team_snapshot,player_2_base_team_snapshot,status,score_1,score_2,scheduled_at,preparation_started_at,result_deadline_at,screenshot_submitted_at,confirmed_at,created_at').eq('tournament_id',tournament.id).order('round_number',{ascending:false}).order('created_at',{ascending:false});
+  if(matchesError)throw matchesError;
+  if(!matches?.length){showMessage(host,canGenerate?'No friendly matches have been generated yet. The Arena owner can create a random round while the tournament is waiting to start.':'Friendly match generation is closed because the official tournament has started.');$('friendly-reviews').hidden=true;return}
+  const ids=matches.map(m=>m.id);
+  const {data:reports,error:reportsError}=await db.from('friendly_match_reports').select('id,match_id,submitted_by,proposed_score_1,proposed_score_2,status,submitted_at,screenshot_path,ai_review_status,ai_review_notes,ai_processing_consent_version').in('match_id',ids).order('created_at',{ascending:true});
+  if(reportsError)throw reportsError;
+  const reportIds=(reports||[]).map(r=>r.id);
+  let aiConsents=[];
+  if(reportIds.length){
+   const {data:consents,error:consentError}=await db.from('friendly_match_ai_consents').select('report_id,user_id,consent_version').in('report_id',reportIds);
+   if(consentError)throw consentError;
+   aiConsents=consents||[];
+  }
+  const reportByMatch=Object.fromEntries((reports||[]).filter(r=>r.status!=='rejected').map(r=>[r.match_id,r]));
+  host.replaceChildren();
+  for(const match of matches){
+   const report=reportByMatch[match.id],mine=match.player_1===user.id||match.player_2===user.id;
+   const card=el('article',undefined,'friendly-card');
+   const top=el('div',undefined,'friendly-meta');
+   const expired=match.status==='scheduled'&&Date.now()>=new Date(match.result_deadline_at).getTime();
+   top.append(el('span','ROUND '+match.round_number),el('span',match.status==='confirmed'?'Result confirmed':match.status==='reported'?'Screenshot submitted · review pending':match.status==='cancelled'?'Cancelled':expired?'Expired · awaiting next round':'Ready to play','friendly-state'));
+   card.append(top);
+   const players=el('div',undefined,'friendly-players');
+   const left=el('div',undefined,'friendly-player'),right=el('div',undefined,'friendly-player');
+   left.append(el('strong',match.player_1_name_snapshot||'Player 1'),el('small',match.player_1_base_team_snapshot||'Base team not recorded'));
+   right.append(el('strong',match.player_2_name_snapshot||'Player 2'),el('small',match.player_2_base_team_snapshot||'Base team not recorded'));
+   players.append(left,el('div',match.status==='confirmed'?String(match.score_1)+' – '+String(match.score_2):'VS','friendly-score'),right);card.append(players);
+   card.append(el('p','Created: '+date(match.scheduled_at)+' · Submission deadline: '+date(match.result_deadline_at),'friendly-meta'));
+   const rejectedReport=(reports||[]).filter(r=>r.match_id===match.id&&r.status==='rejected').slice(-1)[0];
+   if(rejectedReport&&!report)card.append(el('p','The previous screenshot was rejected. You can submit a new result and screenshot.','friendly-meta'));
+   if(report){
+    card.append(el('p','Screenshot submitted: '+date(report.submitted_at),'friendly-meta'));
+    const matchConsents=aiConsents.filter(c=>c.report_id===report.id&&c.consent_version==='2026-12-27-v1');
+    const myConsent=matchConsents.some(c=>c.user_id===user.id);
+    const bothConsented=[match.player_1,match.player_2].every(id=>matchConsents.some(c=>c.user_id===id));
+    card.append(el('p','Optional OpenAI screenshot review: '+matchConsents.length+'/2 players have independently consented. '+(bothConsented?'Both players consented.':'OpenAI processing stays disabled until both players opt in separately.')+' Owner approval is always required.','friendly-meta'));
+    if(mine&&report.status==='pending'){
+     const aiAlreadyStarted=['pending','clear','flagged'].includes(report.ai_review_status);
+     if(!aiAlreadyStarted){
+      const aiButton=el('button',!myConsent?'I agree to send this screenshot to OpenAI for an optional AI visual check':'Run AI screenshot check','btn secondary');
+      aiButton.type='button';aiButton.disabled=myConsent&&!bothConsented;
+      if(!myConsent||bothConsented){
+       aiButton.addEventListener('click',async()=>{
+        aiButton.disabled=true;
+        try{
+         if(!myConsent){
+          const {data:optInResult,error:optInError}=await db.rpc('record_arena_friendly_ai_consent',{p_report_id:report.id});
+          if(optInError)throw optInError;
+          if(optInResult?.success!==true)throw new Error(optInResult?.message||'Could not record your AI consent.');
+         }
+         const {data:latestConsents,error:latestConsentError}=await db.from('friendly_match_ai_consents').select('user_id,consent_version').eq('report_id',report.id);
+         if(latestConsentError)throw latestConsentError;
+         const ready=[match.player_1,match.player_2].every(id=>(latestConsents||[]).some(c=>c.user_id===id&&c.consent_version==='2026-12-27-v1'));
+         if(!ready){say('Your consent is saved. The other player must opt in separately before AI processing can begin.');await loadMatches();return}
+         const {data:aiResult,error:aiError}=await db.functions.invoke('arena-ai-review',{body:{action:'review_friendly_screenshot',report_id:report.id}});
+         if(aiError)throw aiError;
+         say(aiResult?.message||'AI review request completed. Owner approval is still required.');
+         await loadMatches();
+        }catch(error){say(error.message||'Could not update AI consent or run the screenshot check.',true);aiButton.disabled=false}
+       });
+      }
+      card.append(aiButton);
+     }
+    }
+    if(report.ai_review_notes)card.append(el('p',report.ai_review_notes,'friendly-meta'));
+   }
+   if(mine&&canPlay&&match.status==='scheduled'&&!report&&Date.now()<new Date(match.result_deadline_at).getTime()){
+    const form=el('form',undefined,'friendly-form'),s1=el('input'),s2=el('input'),file=el('input');
+    s1.type=s2.type='number';s1.min=s2.min='0';s1.max=s2.max='99';s1.required=s2.required=true;s1.placeholder='Player 1 score';s2.placeholder='Player 2 score';
+    file.type='file';file.accept='image/png,image/jpeg,image/webp';file.required=true;
+    const label=(caption,input)=>{const wrap=el('label',caption);wrap.append(input);return wrap};
+    const l1=label('Score · '+match.player_1_name_snapshot,s1),l2=label('Score · '+match.player_2_name_snapshot,s2),lf=label('Final match screenshot',file);
+    lf.className='wide';
+    const consentNote=el('p','Screenshots go to the Arena owner for manual review by default. Each player can separately opt in to sending this screenshot to OpenAI for optional AI visual processing.','friendly-meta');consentNote.className='wide';
+    const submit=el('button','Submit friendly result and screenshot','btn');submit.type='submit';const action=el('div',undefined,'wide');action.append(submit);
+    form.append(l1,l2,lf,consentNote,action);
+    form.addEventListener('submit',async event=>{
+     event.preventDefault();const a=Number(s1.value),b=Number(s2.value);
+     if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0||a>99||b>99){say('Enter valid scores between 0 and 99.',true);return}
+     if(a>b&&match.player_1!==user.id||b>a&&match.player_2!==user.id){say('The winner must submit the friendly result and screenshot.',true);return}
+     const image=file.files?.[0];if(!image||!['image/jpeg','image/png','image/webp'].includes(image.type)||image.size>10*1024*1024){say('Choose a JPG, PNG or WebP screenshot under 10 MB.',true);return}
+     submit.disabled=true;
+     try{
+      const ext=image.type==='image/png'?'png':image.type==='image/webp'?'webp':'jpg';
+      const path=match.id+'/'+user.id+'/'+crypto.randomUUID()+'.'+ext;
+      const {error:uploadError}=await db.storage.from('arena-friendly-evidence').upload(path,image,{contentType:image.type,upsert:false});
+      if(uploadError)throw uploadError;
+      const payload={match_id:match.id,submitted_by:user.id,proposed_score_1:a,proposed_score_2:b,screenshot_path:path};
+      const {data:createdReport,error:reportError}=await db.from('friendly_match_reports').insert(payload).select('id').single();
+      if(reportError){const {error:cleanupError}=await db.storage.from('arena-friendly-evidence').remove([path]);if(cleanupError)throw new Error('The report failed and the uploaded screenshot could not be cleaned up. Contact the Arena owner.');throw reportError}
+      say('Friendly screenshot submitted. Manual owner review is required unless both players independently opt in to AI processing.');await loadMatches();
+     }catch(error){say(error.message||'Could not submit the friendly screenshot.',true);submit.disabled=false}
+    });
+    card.append(form);
+   }
+   host.append(card);
+  }
+  if(isOwner){
+   const reviewHost=$('friendly-review-list');reviewHost.replaceChildren();const pending=(reports||[]).filter(r=>r.status==='pending');
+   if(!pending.length)reviewHost.append(el('p','No friendly screenshots are waiting for review.','friendly-empty'));
+   for(const report of pending){
+    const match=matches.find(m=>m.id===report.match_id),item=el('article',undefined,'friendly-card');
+    item.append(el('strong',(match?.player_1_name_snapshot||'Player 1')+' vs '+(match?.player_2_name_snapshot||'Player 2')));
+    item.append(el('p','Submitted score: '+report.proposed_score_1+' – '+report.proposed_score_2+' · '+date(report.submitted_at),'friendly-meta'));
+    item.append(el('p','AI review: '+(report.ai_review_status||'not requested')+' · owner decision required','friendly-meta'));
+    if(report.ai_review_notes)item.append(el('p',report.ai_review_notes,'friendly-meta'));
+    const {data:signed,error:signedError}=await db.storage.from('arena-friendly-evidence').createSignedUrl(report.screenshot_path,600);
+    if(!signedError&&signed?.signedUrl){const image=el('img');image.src=signed.signedUrl;image.alt='Friendly match screenshot';image.className='friendly-evidence';item.append(image);const link=el('a','Open screenshot ↗');link.href=signed.signedUrl;link.target='_blank';link.rel='noopener noreferrer';item.append(link)}else item.append(el('p','Screenshot file is unavailable.','friendly-empty'));
+    const actions=el('div',undefined,'friendly-admin-actions');
+    const act=async(decision,extra={})=>{await invokeAdmin('review_friendly_result',{report_id:report.id,decision,...extra});say(decision==='reject'?'Friendly screenshot rejected.':'Friendly result reviewed.');await loadMatches()};
+    const accept=el('button','Accept result','btn');accept.type='button';accept.addEventListener('click',()=>{if(confirm('Accept this friendly score? It will not affect official standings.'))act('approve').catch(e=>say(e.message||'Could not accept result.',true))});actions.append(accept);
+    const edit=el('button','Edit score','btn secondary');edit.type='button';edit.addEventListener('click',async()=>{const a=prompt('Player 1 score:',String(report.proposed_score_1));if(a===null)return;const b=prompt('Player 2 score:',String(report.proposed_score_2));if(b===null)return;await act('edit',{score_1:Number(a),score_2:Number(b),reason:'Owner corrected friendly result'}).catch(e=>say(e.message||'Could not edit result.',true))});actions.append(edit);
+    const reject=el('button','Reject screenshot','btn secondary');reject.type='button';reject.addEventListener('click',()=>{const reason=prompt('Why is this screenshot rejected?');if(!reason)return;act('reject',{reason}).catch(e=>say(e.message||'Could not reject screenshot.',true))});actions.append(reject);
+    item.append(actions);reviewHost.append(item);
+   }
+   $('friendly-reviews').hidden=false;
+  }
+ }
+ await loadMatches();
+}catch(error){say(error.message||'Friendly matches could not be loaded.',true);showMessage($('friendly-access'),'Friendly matches are temporarily unavailable.');$('friendly-list').replaceChildren()}
+})();
+</script>
+</body>
+</html>
