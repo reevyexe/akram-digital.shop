@@ -1590,8 +1590,10 @@ SELECT public.generate_arena_friendly_round(
 ) AS result;
 
 SELECT ok(
-  EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='friendly_matches'),
-  'friendly matches use a dedicated table separate from official matches'
+  EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='friendly_matches')
+  AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.friendly_matches'::regclass
+    AND tgname='friendly_matches_validate_player_tournament' AND NOT tgisinternal),
+  'friendly matches use a dedicated table and enforce same-tournament participants'
 );
 SELECT ok(
   (SELECT relrowsecurity FROM pg_class WHERE oid='public.friendly_matches'::regclass),
