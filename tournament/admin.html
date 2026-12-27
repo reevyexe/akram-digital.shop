@@ -223,7 +223,7 @@ emailTestButton.addEventListener('click',async()=>{
  emailTestButton.disabled=true;emailTestStatus.textContent='Sending test email…';
  try{
   const {data,error}=await db.functions.invoke('arena-email-test',{body:{}});
-  if(error)throw error;
+  if(error)throw new Error(await window.arenaFunctionMessage(error,'The email test failed.'));
   if(!data?.success)throw new Error(data?.error||'The email test was not accepted.');
   emailTestStatus.textContent='Resend accepted the test for '+data.recipient+'. Message ID: '+(data.provider_id||'not supplied')+'. Check inbox and spam.';
   emailTestStatus.classList.remove('error');
