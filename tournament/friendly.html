@@ -55,13 +55,13 @@ try{
  if(!tournament){showMessage($('friendly-access'),'No Arena tournament is available yet.');$('friendly-list').replaceChildren();return}
  const canGenerate= !tournament.draw_at && ['registration_open','registration_closed'].includes(tournament.status);
  const [{data:member,error:memberError},{data:role,error:roleError}]=await Promise.all([
-  db.from('players').select('id,status,is_banned,email_verified,club_id,instagram_url,rules_accepted_at,rules_version').eq('id',user.id).eq('tournament_id',tournament.id).maybeSingle(),
+  db.from('players').select('id,status,is_banned,email_verified').eq('id',user.id).eq('tournament_id',tournament.id).maybeSingle(),
   db.from('tournament_admins').select('role').eq('user_id',user.id).maybeSingle()
  ]);
  if(memberError)throw memberError;if(roleError)throw roleError;
  const isOwner=role?.role==='owner';
- const isEligible=member&&['registered','active'].includes(member.status)&&!member.is_banned&&member.email_verified&&member.club_id&&member.instagram_url&&member.rules_accepted_at&&member.rules_version===tournament.rules_version;
- if(!isEligible&&!isOwner){showMessage($('friendly-access'),'This feature is for verified, registered tournament players who have completed their team, Instagram and current-rules details. Waitlisted accounts cannot join friendly rounds yet.');$('friendly-list').replaceChildren();return}
+ const isEligible=member&&['registered','active'].includes(member.status)&&!member.is_banned&&member.email_verified;
+ if(!isEligible&&!isOwner){showMessage($('friendly-access'),'This feature is for verified, registered tournament players. Waitlisted, banned or unverified accounts cannot join friendly matches.');$('friendly-list').replaceChildren();return}
  $('friendly-access').replaceChildren(el('p','Signed in as '+(member?.status||'Arena owner')+'. Friendly matches are separate from the official tournament.','friendly-meta'));
  if(isOwner){
   $('friendly-admin').hidden=false;
