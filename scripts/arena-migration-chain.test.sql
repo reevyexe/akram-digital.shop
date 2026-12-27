@@ -1480,6 +1480,10 @@ SELECT throws_ok(
 INSERT INTO public.tournaments (id,name,status,max_players)
 VALUES ('00000000-0000-4000-8000-000000000954','Arena waitlist regression','registration_open',2);
 
+INSERT INTO public.tournament_admins(user_id,role)
+VALUES ('00000000-0000-4000-8000-000000000108','owner')
+ON CONFLICT DO NOTHING;
+
 INSERT INTO public.players (
   id,tournament_id,email,email_verified,display_name,club_id,instagram_url,
   rules_accepted_at,rules_version,status
