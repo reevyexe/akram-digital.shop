@@ -29,6 +29,31 @@ CREATE TABLE public.friendly_matches (
   )
 );
 
+CREATE OR REPLACE FUNCTION private.enforce_friendly_match_player_tournament()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF NEW.player_1 IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.players p WHERE p.id=NEW.player_1 AND p.tournament_id=NEW.tournament_id
+  ) THEN
+    RAISE EXCEPTION 'Friendly player 1 must belong to the selected tournament.' USING ERRCODE='23514';
+  END IF;
+  IF NEW.player_2 IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.players p WHERE p.id=NEW.player_2 AND p.tournament_id=NEW.tournament_id
+  ) THEN
+    RAISE EXCEPTION 'Friendly player 2 must belong to the selected tournament.' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.enforce_friendly_match_player_tournament() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER friendly_matches_validate_player_tournament
+  BEFORE INSERT OR UPDATE OF tournament_id,player_1,player_2 ON public.friendly_matches
+  FOR EACH ROW EXECUTE FUNCTION private.enforce_friendly_match_player_tournament();
+
 CREATE INDEX friendly_matches_tournament_round_idx
   ON public.friendly_matches(tournament_id,round_number,created_at);
 CREATE INDEX friendly_matches_pending_idx
