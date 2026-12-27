@@ -94,3 +94,6 @@ jobs:
 
       - name: Test published URL sanitizers
         run: node scripts/safe-href.test.mjs
+
+      - name: Test legal affiliate disclosures
+        run: node scripts/legal-disclosure.test.mjs
