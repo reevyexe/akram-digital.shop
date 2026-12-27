@@ -1664,7 +1664,7 @@ SELECT ok(
   'the random round creates one distinct two-player friendly fixture'
 );
 SELECT ok(
-  (SELECT bool_and(result_deadline_at='00000000-0000-4000-8000-000000000115'::uuid::text::timestamptz)
+  (SELECT bool_and(result_deadline_at=(SELECT scheduled_start_at FROM public.tournaments WHERE id='00000000-0000-4000-8000-000000000115'))
    FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'),
   'friendly match deadlines never extend beyond the official scheduled start'
 );
