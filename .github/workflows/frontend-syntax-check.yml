@@ -99,4 +99,4 @@ jobs:
         run: node scripts/legal-disclosure.test.mjs
 
       - name: Test Arena Algeria timezone formatting
-        run: node scripts/safe-href.test.mjs
+        run: node scripts/arena-timezone.test.mjs
