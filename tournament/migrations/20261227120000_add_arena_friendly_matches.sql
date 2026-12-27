@@ -107,7 +107,6 @@ ALTER TABLE public.friendly_match_ai_consents ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.friendly_matches,public.friendly_match_reports,public.friendly_match_ai_consents FROM anon,authenticated;
 GRANT SELECT ON TABLE public.friendly_matches,public.friendly_match_reports,public.friendly_match_ai_consents TO authenticated;
-GRANT INSERT (match_id,user_id,consent_version) ON public.friendly_match_ai_consents TO authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE public.friendly_matches,public.friendly_match_reports,public.friendly_match_ai_consents TO service_role;
 GRANT INSERT (match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path,ai_processing_consent_version)
   ON public.friendly_match_reports TO authenticated;
@@ -182,20 +181,6 @@ CREATE POLICY friendly_match_ai_consents_participant_read
         AND (m.player_1=(SELECT auth.uid()) OR m.player_2=(SELECT auth.uid()))
     )
     OR EXISTS (SELECT 1 FROM public.tournament_admins a WHERE a.user_id=(SELECT auth.uid()) AND a.role='owner')
-  );
-
-CREATE POLICY friendly_match_ai_consents_participant_insert
-  ON public.friendly_match_ai_consents FOR INSERT TO authenticated
-  WITH CHECK (
-    user_id=(SELECT auth.uid())
-    AND consent_version='2026-12-27-v1'
-    AND EXISTS (
-      SELECT 1 FROM public.friendly_matches m
-      JOIN public.friendly_match_reports r ON r.match_id=m.id
-      WHERE m.id=friendly_match_ai_consents.match_id
-        AND m.status='reported' AND r.status='pending'
-        AND (m.player_1=(SELECT auth.uid()) OR m.player_2=(SELECT auth.uid()))
-    )
   );
 
 CREATE POLICY friendly_match_ai_consents_active_session
@@ -562,6 +547,39 @@ BEGIN
   );
 END;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.record_arena_friendly_ai_consent(p_match_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  actor_id uuid:=auth.uid();
+  fixture public.friendly_matches%ROWTYPE;
+BEGIN
+  IF actor_id IS NULL OR NOT private.has_active_session() THEN
+    RETURN jsonb_build_object('success',false,'status',401,'message','An active authenticated session is required.');
+  END IF;
+  SELECT * INTO fixture FROM public.friendly_matches WHERE id=p_match_id;
+  IF NOT FOUND OR (fixture.player_1 IS DISTINCT FROM actor_id AND fixture.player_2 IS DISTINCT FROM actor_id) THEN
+    RETURN jsonb_build_object('success',false,'status',403,'message','Only a participant can consent to AI processing for this friendly match.');
+  END IF;
+  IF fixture.status IS DISTINCT FROM 'reported'
+     OR NOT EXISTS (
+       SELECT 1 FROM public.friendly_match_reports r
+       WHERE r.match_id=p_match_id AND r.status='pending'
+     ) THEN
+    RETURN jsonb_build_object('success',false,'status',409,'message','This friendly screenshot is no longer awaiting review.');
+  END IF;
+  INSERT INTO public.friendly_match_ai_consents(match_id,user_id,consent_version)
+  VALUES(p_match_id,actor_id,'2026-12-27-v1')
+  ON CONFLICT(match_id,user_id) DO NOTHING;
+  RETURN jsonb_build_object('success',true,'consented',true);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.record_arena_friendly_ai_consent(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.record_arena_friendly_ai_consent(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.claim_arena_friendly_ai_review(p_report_id uuid)
 RETURNS boolean
