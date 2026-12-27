@@ -351,6 +351,7 @@ DECLARE
   p1_team text;
   p2_team text;
   created_count integer:=0;
+  expired_count integer:=0;
   created_id uuid;
 BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.tournament_admins WHERE user_id=p_admin_id AND role='owner') THEN
@@ -365,6 +366,24 @@ BEGIN
      OR EXISTS(SELECT 1 FROM public.matches WHERE tournament_id=t.id) THEN
     RETURN jsonb_build_object('success',false,'status',409,'message','Friendly rounds are only available before the official group draw.');
   END IF;
+
+  WITH expired AS (
+    UPDATE public.friendly_matches
+    SET status='cancelled'
+    WHERE tournament_id=t.id AND status='scheduled'
+      AND result_deadline_at<=clock_timestamp()
+    RETURNING id,player_1,player_2
+  ), expired_notifications AS (
+    INSERT INTO public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+    SELECT participant_id,'friendly_match_expired','Friendly match expired',
+      'The friendly match submission window expired without a result. You can be paired again in a future round.',
+      '/tournament/friendly.html',e.id
+    FROM expired e
+    CROSS JOIN LATERAL (VALUES(e.player_1),(e.player_2)) v(participant_id)
+    WHERE participant_id IS NOT NULL
+    RETURNING id
+  )
+  SELECT count(*) INTO expired_count FROM expired;
 
   SELECT array_agg(p.id ORDER BY random()) INTO player_ids
   FROM public.players p
@@ -422,11 +441,11 @@ BEGIN
   INSERT INTO public.admin_audit_log(admin_user_id,action,entity_type,entity_id,details)
   VALUES(p_admin_id,'generate_friendly_round','tournament',t.id,
     jsonb_build_object('round_number',round_no,'eligible_players',player_count,
-      'matches_created',created_count,'unpaired_player',
+      'matches_created',created_count,'expired_matches',expired_count,'unpaired_player',
       CASE WHEN player_count%2=1 THEN player_ids[player_count] ELSE NULL END));
   RETURN jsonb_build_object(
     'success',true,'tournament_id',t.id,'round_number',round_no,
-    'eligible_players',player_count,'matches_created',created_count,
+    'eligible_players',player_count,'matches_created',created_count,'expired_matches',expired_count,
     'unpaired_player',CASE WHEN player_count%2=1 THEN player_ids[player_count] ELSE NULL END
   );
 END;
