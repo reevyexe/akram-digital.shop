@@ -30,7 +30,7 @@ const ARENA_HOME_LINK_PAGES = [
   "tournament/stats.html",
   "tournament/official.html",
 ];
-const PRIVATE_ARENA_PATH = /\/tournament\/(?:admin|friends|login|notifications|profile|register|reset-password)(?:\/|\.html|$)/i;
+const PRIVATE_ARENA_PATH = /\/tournament\/(?:admin|friends|friendly|login|notifications|profile|register|reset-password)(?:\/|\.html|$)/i;
 
 function read(path) {
   return readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
