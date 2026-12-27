@@ -16,7 +16,7 @@ assert.match(page,/profile:p\.display_name&&p\.club_id\?1:0/);
 assert.match(page,/const comingLater=/,"Future badges must be excluded from the attainable completion denominator.");
 assert.match(page,/const fetchAllPages=async makeQuery=>/,"Match history must be fetched across all API pages.");
 assert.match(page,/\.range\(offset,offset\+pageSize-1\)/,"Match history pagination must continue until the result set is exhausted.");
-assert.match(page,/\.order\('confirmed_at',\{ascending:false\}\)\.order\('id',\{ascending:false\}\)/,"Paginated match history must have a deterministic newest-first database order.");
+assert.match(page,/\.order\('confirmed_at',\{ascending:false\}\)\s*\.order\('id',\{ascending:false\}\)/,"Paginated match history must have a deterministic newest-first database order.");
 assert.match(page,/available badges unlocked/);
 assert.match(page,/friendlyUnavailable\?/);
 assert.match(page,/Coming later: verified Championship\/community records are not available yet/);
