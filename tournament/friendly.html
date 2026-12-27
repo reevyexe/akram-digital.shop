@@ -50,9 +50,10 @@ const showMessage=(host,message)=>{host.replaceChildren(el('p',message,'friendly
 try{
  const {data:{user},error:authError}=await db.auth.getUser();if(authError)throw authError;
  if(!user){showMessage($('friendly-access'),'Sign in with your registered Arena account to view and play friendly matches.');$('friendly-list').replaceChildren();return}
- const {data:tournament,error:tournamentError}=await db.from('tournaments').select('id,name,status,max_players,draw_at,rules_version').in('status',['registration_open','registration_closed']).is('draw_at',null).order('created_at',{ascending:false}).limit(1).maybeSingle();
+ const {data:tournament,error:tournamentError}=await db.from('tournaments').select('id,name,status,max_players,draw_at,rules_version').neq('status','draft').order('created_at',{ascending:false}).limit(1).maybeSingle();
  if(tournamentError)throw tournamentError;
- if(!tournament){showMessage($('friendly-access'),'Friendly matches are available only before the official group draw. The official draw has already started or no registration is open.');$('friendly-list').replaceChildren();return}
+ if(!tournament){showMessage($('friendly-access'),'No Arena tournament is available yet.');$('friendly-list').replaceChildren();return}
+ const canGenerate= !tournament.draw_at && ['registration_open','registration_closed'].includes(tournament.status);
  const [{data:member,error:memberError},{data:role,error:roleError}]=await Promise.all([
   db.from('players').select('id,status,is_banned,email_verified,club_id,instagram_url,rules_accepted_at,rules_version').eq('id',user.id).eq('tournament_id',tournament.id).maybeSingle(),
   db.from('tournament_admins').select('role').eq('user_id',user.id).maybeSingle()
@@ -62,7 +63,11 @@ try{
  const isEligible=member&&['registered','active'].includes(member.status)&&!member.is_banned&&member.email_verified&&member.club_id&&member.instagram_url&&member.rules_accepted_at&&member.rules_version===tournament.rules_version;
  if(!isEligible&&!isOwner){showMessage($('friendly-access'),'This feature is for verified, registered tournament players who have completed their team, Instagram and current-rules details. Waitlisted accounts cannot join friendly rounds yet.');$('friendly-list').replaceChildren();return}
  $('friendly-access').replaceChildren(el('p','Signed in as '+(member?.status||'Arena owner')+'. Friendly matches are separate from the official tournament.','friendly-meta'));
- if(isOwner){$('friendly-admin').hidden=false;$('generate-friendly').addEventListener('click',async()=>{if(!confirm('Generate a random friendly round for all eligible registered players who are not already in an open friendly? No official tournament data will change.'))return;const button=$('generate-friendly');button.disabled=true;try{const result=await invokeAdmin('generate_friendly_round',{tournament_id:tournament.id});say('Friendly round '+result.round_number+' created: '+result.matches_created+' matches for '+result.eligible_players+' eligible players.'+(Number(result.eligible_players)%2===1?' One player is waiting for the next round.':''));await loadMatches()}catch(error){say(error.message||'Could not generate a friendly round.',true)}finally{button.disabled=false}})}
+ if(isOwner){
+  $('friendly-admin').hidden=false;
+  if(!canGenerate){$('generate-friendly').disabled=true;$('generate-friendly').textContent='Official draw has started — new rounds are closed'}
+  else $('generate-friendly').addEventListener('click',async()=>{if(!confirm('Generate a random friendly round for all eligible registered players who are not already in an open friendly? No official tournament data will change.'))return;const button=$('generate-friendly');button.disabled=true;try{const result=await invokeAdmin('generate_friendly_round',{tournament_id:tournament.id});say('Friendly round '+result.round_number+' created: '+result.matches_created+' matches for '+result.eligible_players+' eligible players.'+(Number(result.eligible_players)%2===1?' One player is waiting for the next round.':''));await loadMatches()}catch(error){say(error.message||'Could not generate a friendly round.',true)}finally{button.disabled=false}})
+ }
  async function loadMatches(){
   const host=$('friendly-list');host.replaceChildren(el('p','Loading friendly matches…','friendly-empty'));
   const {data:matches,error:matchesError}=await db.from('friendly_matches').select('id,tournament_id,round_number,player_1,player_2,player_1_name_snapshot,player_2_name_snapshot,player_1_base_team_snapshot,player_2_base_team_snapshot,status,score_1,score_2,scheduled_at,preparation_started_at,result_deadline_at,screenshot_submitted_at,confirmed_at,created_at').eq('tournament_id',tournament.id).order('round_number',{ascending:false}).order('created_at',{ascending:false});
