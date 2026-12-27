@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(111);
+SELECT plan(129);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1564,6 +1564,114 @@ SELECT ok(
 SELECT ok(
   EXISTS(SELECT 1 FROM public.admin_audit_log WHERE admin_user_id='00000000-0000-4000-8000-000000000108' AND action='promote_waitlisted_player' AND entity_id='00000000-0000-4000-8000-000000000953'),
   'waitlist promotion writes an owner audit record'
+);
+
+
+-- Friendly matches are isolated from official tournament fixtures and standings.
+INSERT INTO auth.users (id,email,email_confirmed_at)
+VALUES
+  ('00000000-0000-4000-8000-000000000113','arena-friendly-player-1@example.invalid',statement_timestamp()),
+  ('00000000-0000-4000-8000-000000000114','arena-friendly-player-2@example.invalid',statement_timestamp());
+
+INSERT INTO public.tournaments (id,name,status,max_players)
+VALUES ('00000000-0000-4000-8000-000000000115','Arena friendly-match test','registration_open',16);
+
+INSERT INTO public.players (
+  id,tournament_id,email,email_verified,display_name,club_id,status,instagram_url,rules_accepted_at,rules_version
+)
+VALUES
+  ('00000000-0000-4000-8000-000000000113','00000000-0000-4000-8000-000000000115','arena-friendly-player-1@example.invalid',true,'Friendly Test Player One','00000000-0000-4000-8000-000000000103','registered','https://instagram.com/friendly_test_one',statement_timestamp(),'arena-season-1-v1'),
+  ('00000000-0000-4000-8000-000000000114','00000000-0000-4000-8000-000000000115','arena-friendly-player-2@example.invalid',true,'Friendly Test Player Two','00000000-0000-4000-8000-000000000103','registered','https://instagram.com/friendly_test_two',statement_timestamp(),'arena-season-1-v1');
+
+CREATE TEMP TABLE arena_friendly_round_result ON COMMIT DROP AS
+SELECT public.generate_arena_friendly_round(
+  '00000000-0000-4000-8000-000000000108'::uuid,
+  '00000000-0000-4000-8000-000000000115'::uuid
+) AS result;
+
+SELECT ok(
+  EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='friendly_matches'),
+  'friendly matches use a dedicated table separate from official matches'
+);
+SELECT ok(
+  (SELECT relrowsecurity FROM pg_class WHERE oid='public.friendly_matches'::regclass),
+  'friendly matches have row-level security enabled'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='friendly_match_reports'),
+  'friendly screenshot reports use a dedicated report table'
+);
+SELECT ok(
+  (SELECT relrowsecurity FROM pg_class WHERE oid='public.friendly_match_reports'::regclass),
+  'friendly screenshot reports have row-level security enabled'
+);
+SELECT ok(
+  NOT has_table_privilege('anon','public.friendly_matches','SELECT')
+  AND NOT has_table_privilege('anon','public.friendly_match_reports','SELECT')
+  AND NOT has_table_privilege('anon','public.friendly_match_reports','INSERT'),
+  'anonymous visitors cannot read or submit friendly match data'
+);
+SELECT ok(
+  to_regprocedure('public.generate_arena_friendly_round(uuid,uuid)') IS NOT NULL,
+  'owner-only random friendly round generator exists'
+);
+SELECT ok(
+  NOT has_function_privilege('anon',to_regprocedure('public.generate_arena_friendly_round(uuid,uuid)'),'EXECUTE')
+  AND NOT has_function_privilege('authenticated',to_regprocedure('public.generate_arena_friendly_round(uuid,uuid)'),'EXECUTE')
+  AND has_function_privilege('service_role',to_regprocedure('public.generate_arena_friendly_round(uuid,uuid)'),'EXECUTE'),
+  'friendly round generation is callable only by the server service role'
+);
+SELECT ok(
+  NOT has_function_privilege('anon',to_regprocedure('public.claim_arena_friendly_ai_review(uuid)'),'EXECUTE')
+  AND NOT has_function_privilege('authenticated',to_regprocedure('public.claim_arena_friendly_ai_review(uuid)'),'EXECUTE')
+  AND has_function_privilege('service_role',to_regprocedure('public.claim_arena_friendly_ai_review(uuid)'),'EXECUTE'),
+  'friendly AI screenshot claims are service-role only'
+);
+SELECT ok(
+  NOT has_function_privilege('anon',to_regprocedure('public.admin_review_friendly_match_report(uuid,uuid,text,integer,integer,text)'),'EXECUTE')
+  AND NOT has_function_privilege('authenticated',to_regprocedure('public.admin_review_friendly_match_report(uuid,uuid,text,integer,integer,text)'),'EXECUTE')
+  AND has_function_privilege('service_role',to_regprocedure('public.admin_review_friendly_match_report(uuid,uuid,text,integer,integer,text)'),'EXECUTE'),
+  'friendly result approval is service-role only'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM storage.buckets WHERE id='arena-friendly-evidence' AND public IS FALSE AND file_size_limit=10485760),
+  'friendly screenshots use a separate private 10 MB evidence bucket'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='friendly_match_evidence_upload' AND cmd='INSERT'),
+  'only eligible friendly participants can upload friendly screenshots'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='friendly_match_reports' AND policyname='friendly_match_reports_participant_insert' AND cmd='INSERT'),
+  'friendly screenshot reports require participant ownership and an eligible match'
+);
+SELECT ok(
+  (SELECT (result->>'success')::boolean FROM arena_friendly_round_result),
+  'the owner can generate a random friendly round before the official draw'
+);
+SELECT ok(
+  (SELECT result->>'eligible_players'='2' AND result->>'matches_created'='1' AND result->>'unpaired_player' IS NULL FROM arena_friendly_round_result),
+  'the friendly round pairs all eligible players exactly once'
+);
+SELECT ok(
+  (SELECT count(*)=1 AND bool_and(player_1 IS NOT NULL AND player_2 IS NOT NULL AND player_1<>player_2)
+   FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'),
+  'the random round creates one distinct two-player friendly fixture'
+);
+SELECT ok(
+  NOT EXISTS (SELECT 1 FROM public.matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'),
+  'friendly round generation never inserts or changes official tournament matches'
+);
+SELECT ok(
+  (SELECT count(*)=2 FROM public.arena_notifications WHERE reference_id IN
+    (SELECT id FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115')
+    AND event_type='friendly_match_ready'),
+  'both friendly participants receive a match-ready notification'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM public.admin_audit_log WHERE admin_user_id='00000000-0000-4000-8000-000000000108'
+    AND action='generate_friendly_round' AND entity_id='00000000-0000-4000-8000-000000000115'),
+  'friendly round generation is recorded in the owner audit log'
 );
 
 SELECT * FROM finish();
