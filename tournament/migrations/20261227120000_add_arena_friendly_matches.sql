@@ -225,6 +225,36 @@ CREATE POLICY friendly_evidence_active_session
     bucket_id<>'arena-friendly-evidence' OR private.has_active_session()
   );
 
+CREATE OR REPLACE FUNCTION private.validate_friendly_match_players()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  p1_tournament uuid;
+  p2_tournament uuid;
+BEGIN
+  IF NEW.player_1 IS NOT NULL THEN
+    SELECT tournament_id INTO p1_tournament FROM public.players WHERE id=NEW.player_1;
+    IF p1_tournament IS DISTINCT FROM NEW.tournament_id THEN
+      RAISE EXCEPTION 'Friendly match player 1 must belong to the same tournament.' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  IF NEW.player_2 IS NOT NULL THEN
+    SELECT tournament_id INTO p2_tournament FROM public.players WHERE id=NEW.player_2;
+    IF p2_tournament IS DISTINCT FROM NEW.tournament_id THEN
+      RAISE EXCEPTION 'Friendly match player 2 must belong to the same tournament.' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.validate_friendly_match_players() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER friendly_matches_validate_player_tournament
+  BEFORE INSERT OR UPDATE OF player_1,player_2,tournament_id ON public.friendly_matches
+  FOR EACH ROW EXECUTE FUNCTION private.validate_friendly_match_players();
+
 CREATE OR REPLACE FUNCTION private.lock_friendly_report_submission_window()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -391,7 +421,6 @@ BEGIN
     AND p.status IN ('registered','active')
     AND p.email_verified IS TRUE
     AND p.club_id IS NOT NULL
-    AND p.instagram_url IS NOT NULL AND btrim(p.instagram_url)<>''
     AND p.rules_accepted_at IS NOT NULL
     AND p.rules_version IS NOT DISTINCT FROM t.rules_version
     AND coalesce(p.is_banned,false)=false
