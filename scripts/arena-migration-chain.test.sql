@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(100);
+SELECT plan(111);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -14,7 +14,10 @@ VALUES
   ('00000000-0000-4000-8000-000000000109', 'arena-qa-active@example.invalid'),
   ('00000000-0000-4000-8000-000000000110', 'arena-qa-waitlisted@example.invalid'),
   ('00000000-0000-4000-8000-000000000111', 'arena-qa-banned@example.invalid'),
-  ('00000000-0000-4000-8000-000000000112', 'arena-qa-instagram-target@example.invalid');
+  ('00000000-0000-4000-8000-000000000112', 'arena-qa-instagram-target@example.invalid'),
+  ('00000000-0000-4000-8000-000000000951', 'arena-waitlist-registered-1@example.invalid'),
+  ('00000000-0000-4000-8000-000000000952', 'arena-waitlist-registered-2@example.invalid'),
+  ('00000000-0000-4000-8000-000000000953', 'arena-waitlist-target@example.invalid');
 
 INSERT INTO auth.sessions (id, user_id, created_at, not_after)
 VALUES
@@ -1470,6 +1473,93 @@ SELECT throws_ok(
   '23514',
   'Registration details can only be completed while registration is open and before the group draw.',
   'registration completion is locked once registration closes'
+);
+
+-- Exercise the actual post-quota waiting-list registration and owner promotion
+-- in an isolated two-slot tournament. All records are synthetic and rolled back.
+INSERT INTO public.tournaments (id,name,status,max_players)
+VALUES ('00000000-0000-4000-8000-000000000954','Arena waitlist regression','registration_open',2);
+
+INSERT INTO public.players (
+  id,tournament_id,email,email_verified,display_name,club_id,instagram_url,
+  rules_accepted_at,rules_version,status
+)
+VALUES
+  ('00000000-0000-4000-8000-000000000951','00000000-0000-4000-8000-000000000954','arena-waitlist-registered-1@example.invalid',true,'Waitlist Regression Player One','00000000-0000-4000-8000-000000000103','https://instagram.com/waitlist_regression_one',now(),'arena-season-1-v1','registered'),
+  ('00000000-0000-4000-8000-000000000952','00000000-0000-4000-8000-000000000954','arena-waitlist-registered-2@example.invalid',true,'Waitlist Regression Player Two','00000000-0000-4000-8000-000000000103','https://instagram.com/waitlist_regression_two',now(),'arena-season-1-v1','registered');
+
+SELECT ok(
+  (SELECT status='registration_closed' FROM public.tournaments WHERE id='00000000-0000-4000-8000-000000000954'),
+  'two complete registrations close the two-slot tournament'
+);
+
+SELECT ok(
+  (SELECT count(*)=2 FROM public.players WHERE tournament_id='00000000-0000-4000-8000-000000000954' AND status IN ('registered','active')),
+  'registered count remains at the configured capacity'
+);
+
+SELECT ok(
+  (public.register_arena_player_atomic(
+    '00000000-0000-4000-8000-000000000953'::uuid,
+    '00000000-0000-4000-8000-000000000954'::uuid,
+    'arena-waitlist-target@example.invalid',
+    'Waitlist Regression Target',
+    '00000000-0000-4000-8000-000000000103'::uuid,
+    'https://instagram.com/waitlist_regression_target',
+    'arena-season-1-v1'
+  )->>'status')='waitlisted',
+  'a new player is added to the waiting list after quota closes and before group draw'
+);
+
+SELECT ok(
+  (SELECT status='waitlisted' FROM public.players WHERE id='00000000-0000-4000-8000-000000000953'),
+  'waitlisted registration is stored with waitlisted status'
+);
+
+SELECT ok(
+  (SELECT count(*)=2 FROM public.players WHERE tournament_id='00000000-0000-4000-8000-000000000954' AND status IN ('registered','active')),
+  'waitlisted player does not exceed or inflate the registered quota'
+);
+
+SELECT throws_ok(
+  'SELECT public.register_arena_player_atomic(''00000000-0000-4000-8000-000000000953''::uuid,''00000000-0000-4000-8000-000000000954''::uuid,''arena-waitlist-target@example.invalid'',''Waitlist Regression Target'',''00000000-0000-4000-8000-000000000103''::uuid,''https://instagram.com/waitlist_regression_target'',''arena-season-1-v1'')',
+  '23505',
+  'duplicate key value violates unique constraint "players_pkey"',
+  'duplicate waitlist registration is rejected by the player primary key'
+);
+
+SELECT throws_ok(
+  'SELECT public.admin_promote_waitlisted_player(''00000000-0000-4000-8000-000000000952''::uuid,''00000000-0000-4000-8000-000000000953''::uuid)',
+  '42501',
+  'Owner access required',
+  'non-owner cannot promote a waitlisted player'
+);
+
+UPDATE public.players
+SET status='withdrawn'
+WHERE id='00000000-0000-4000-8000-000000000951';
+
+SELECT ok(
+  (public.admin_promote_waitlisted_player(
+    '00000000-0000-4000-8000-000000000108'::uuid,
+    '00000000-0000-4000-8000-000000000953'::uuid
+  )->>'success')::boolean,
+  'owner can promote a waitlisted player after a place opens'
+);
+
+SELECT ok(
+  (SELECT status='registered' FROM public.players WHERE id='00000000-0000-4000-8000-000000000953'),
+  'promoted player becomes registered'
+);
+
+SELECT ok(
+  EXISTS(SELECT 1 FROM public.arena_notifications WHERE user_id='00000000-0000-4000-8000-000000000953' AND event_type='waitlist_promoted'),
+  'waitlist promotion creates a player notification'
+);
+
+SELECT ok(
+  EXISTS(SELECT 1 FROM public.admin_audit_log WHERE admin_user_id='00000000-0000-4000-8000-000000000108' AND action='promote_waitlisted_player' AND entity_id='00000000-0000-4000-8000-000000000953'),
+  'waitlist promotion writes an owner audit record'
 );
 
 SELECT * FROM finish();
