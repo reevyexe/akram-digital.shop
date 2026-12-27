@@ -1670,8 +1670,13 @@ SELECT ok(
   (SELECT count(*)=2 FROM public.arena_notifications WHERE reference_id IN
     (SELECT id FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115')
     AND event_type='friendly_match_ready')
-  AND (SELECT count(*)=1 FROM public.arena_notifications WHERE reference_id='00000000-0000-4000-8000-000000000115'
-    AND user_id='00000000-0000-4000-8000-000000000117' AND event_type='friendly_match_waiting'),
+  AND (SELECT count(*)=1 FROM public.arena_notifications n
+    WHERE n.reference_id='00000000-0000-4000-8000-000000000115'
+      AND n.event_type='friendly_match_waiting'
+      AND n.user_id NOT IN (
+        SELECT player_1 FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'
+        UNION SELECT player_2 FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'
+      )),
   'paired players and the odd unpaired player receive appropriate notifications'
 );
 SELECT ok(
@@ -1690,21 +1695,29 @@ LIMIT 1;
 GRANT SELECT ON arena_friendly_evidence_fixture TO authenticated;
 
 INSERT INTO auth.sessions (id,user_id,created_at,not_after)
-VALUES ('00000000-0000-4000-8000-000000000213',
-        '00000000-0000-4000-8000-000000000113',
-        statement_timestamp(),statement_timestamp()+interval '1 hour');
+VALUES
+  ('00000000-0000-4000-8000-000000000213','00000000-0000-4000-8000-000000000113',statement_timestamp(),statement_timestamp()+interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000214','00000000-0000-4000-8000-000000000114',statement_timestamp(),statement_timestamp()+interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000217','00000000-0000-4000-8000-000000000117',statement_timestamp(),statement_timestamp()+interval '1 hour');
 
-SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000113',true);
-SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000113","session_id":"00000000-0000-4000-8000-000000000213"}',true);
+SELECT set_config('request.jwt.claim.sub',(SELECT player_1::text FROM arena_friendly_evidence_fixture),true);
+SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
+  'sub',player_1::text,
+  'session_id',CASE player_1::text
+    WHEN '00000000-0000-4000-8000-000000000113' THEN '00000000-0000-4000-8000-000000000213'
+    WHEN '00000000-0000-4000-8000-000000000114' THEN '00000000-0000-4000-8000-000000000214'
+    ELSE '00000000-0000-4000-8000-000000000217'
+  END
+)::text FROM arena_friendly_evidence_fixture),true);
 SET LOCAL ROLE authenticated;
 INSERT INTO storage.objects(bucket_id,name)
-SELECT 'arena-friendly-evidence',id::text||'/00000000-0000-4000-8000-000000000113/test.png'
+SELECT 'arena-friendly-evidence',id::text||'/'||player_1::text||'/test.png'
 FROM arena_friendly_evidence_fixture;
 INSERT INTO public.friendly_match_reports (
   match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path,ai_processing_consent_version
 )
-SELECT id,'00000000-0000-4000-8000-000000000113',1,1,
-  id::text||'/00000000-0000-4000-8000-000000000113/test.png','2026-12-10-v1'
+SELECT id,player_1,1,1,
+  id::text||'/'||player_1::text||'/test.png','2026-12-10-v1'
 FROM arena_friendly_evidence_fixture;
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','',true);
