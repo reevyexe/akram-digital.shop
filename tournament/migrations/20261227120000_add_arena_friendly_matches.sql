@@ -383,7 +383,20 @@ BEGIN
       statement_timestamp(),statement_timestamp(),statement_timestamp()+interval '36 hours'
     ) RETURNING id INTO created_id;
     created_count:=created_count+1;
+    INSERT INTO public.arena_notifications(user_id,event_type,title,body,href,reference_id)
+    VALUES
+      (p1,'friendly_match_ready','Your friendly match is ready',
+       'A random pre-tournament friendly has been assigned. Open Friendly Matches to play and submit your screenshot.',
+       '/tournament/friendly.html',created_id),
+      (p2,'friendly_match_ready','Your friendly match is ready',
+       'A random pre-tournament friendly has been assigned. Open Friendly Matches to play and submit your screenshot.',
+       '/tournament/friendly.html',created_id);
   END LOOP;
+  INSERT INTO public.admin_audit_log(admin_user_id,action,entity_type,entity_id,details)
+  VALUES(p_admin_id,'generate_friendly_round','tournament',t.id,
+    jsonb_build_object('round_number',round_no,'eligible_players',player_count,
+      'matches_created',created_count,'unpaired_player',
+      CASE WHEN player_count%2=1 THEN player_ids[player_count] ELSE NULL END));
   RETURN jsonb_build_object(
     'success',true,'tournament_id',t.id,'round_number',round_no,
     'eligible_players',player_count,'matches_created',created_count,
