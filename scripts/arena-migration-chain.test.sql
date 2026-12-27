@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(129);
+SELECT plan(134);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1672,6 +1672,63 @@ SELECT ok(
   EXISTS (SELECT 1 FROM public.admin_audit_log WHERE admin_user_id='00000000-0000-4000-8000-000000000108'
     AND action='generate_friendly_round' AND entity_id='00000000-0000-4000-8000-000000000115'),
   'friendly round generation is recorded in the owner audit log'
+);
+
+
+-- Exercise the authenticated friendly screenshot submission path with synthetic storage evidence.
+CREATE TEMP TABLE arena_friendly_evidence_fixture ON COMMIT DROP AS
+SELECT id,player_1,player_2
+FROM public.friendly_matches
+WHERE tournament_id='00000000-0000-4000-8000-000000000115'
+LIMIT 1;
+
+INSERT INTO auth.sessions (id,user_id,created_at,not_after)
+VALUES ('00000000-0000-4000-8000-000000000213',
+        '00000000-0000-4000-8000-000000000113',
+        statement_timestamp(),statement_timestamp()+interval '1 hour');
+
+INSERT INTO storage.objects(bucket_id,name)
+SELECT 'arena-friendly-evidence',id::text||'/00000000-0000-4000-8000-000000000113/test.png'
+FROM arena_friendly_evidence_fixture;
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000113',true);
+SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000113","session_id":"00000000-0000-4000-8000-000000000213"}',true);
+SET LOCAL ROLE authenticated;
+INSERT INTO public.friendly_match_reports (
+  match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path,ai_processing_consent_version
+)
+SELECT id,'00000000-0000-4000-8000-000000000113',1,1,
+  id::text||'/00000000-0000-4000-8000-000000000113/test.png','2026-12-10-v1'
+FROM arena_friendly_evidence_fixture;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claims','{}',true);
+
+SELECT ok(
+  (SELECT count(*)=1 AND bool_and(status='pending' AND ai_processing_consent_version='2026-12-10-v1' AND ai_processing_consent_at IS NOT NULL)
+   FROM public.friendly_match_reports r
+   JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
+  'an eligible participant can submit friendly screenshot evidence with the server-recorded AI consent timestamp'
+);
+SELECT ok(
+  (SELECT status='reported' AND screenshot_submitted_at IS NOT NULL
+   FROM public.friendly_matches m JOIN arena_friendly_evidence_fixture f ON f.id=m.id),
+  'friendly screenshot submission moves only the friendly fixture into reported status'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM public.admin_inbox i JOIN arena_friendly_evidence_fixture f ON f.id=i.reference_id
+    WHERE i.category='screenshot_review' AND i.title='Friendly match screenshot needs review'),
+  'friendly screenshot submission creates a dedicated owner-review inbox item'
+);
+SELECT ok(
+  (SELECT count(*)=2 FROM public.arena_notifications n JOIN arena_friendly_evidence_fixture f ON f.id=n.reference_id
+   WHERE n.event_type='friendly_evidence_submitted'),
+  'both friendly participants are notified when screenshot evidence is submitted'
+);
+SELECT ok(
+  (SELECT public.claim_arena_friendly_ai_review(r.id) IS TRUE
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
+  'the friendly screenshot bot can atomically claim a consented pending report'
 );
 
 SELECT * FROM finish();
