@@ -1688,13 +1688,12 @@ VALUES ('00000000-0000-4000-8000-000000000213',
         '00000000-0000-4000-8000-000000000113',
         statement_timestamp(),statement_timestamp()+interval '1 hour');
 
-INSERT INTO storage.objects(bucket_id,name)
-SELECT 'arena-friendly-evidence',id::text||'/00000000-0000-4000-8000-000000000113/test.png'
-FROM arena_friendly_evidence_fixture;
-
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000113',true);
 SELECT set_config('request.jwt.claims','{"sub":"00000000-0000-4000-8000-000000000113","session_id":"00000000-0000-4000-8000-000000000213"}',true);
 SET LOCAL ROLE authenticated;
+INSERT INTO storage.objects(bucket_id,name)
+SELECT 'arena-friendly-evidence',id::text||'/00000000-0000-4000-8000-000000000113/test.png'
+FROM arena_friendly_evidence_fixture;
 INSERT INTO public.friendly_match_reports (
   match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path,ai_processing_consent_version
 )
