@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(134);
+SELECT plan(139);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1730,6 +1730,40 @@ SELECT ok(
   (SELECT public.claim_arena_friendly_ai_review(r.id) IS TRUE
    FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
   'the friendly screenshot bot can atomically claim a consented pending report'
+);
+
+
+CREATE TEMP TABLE arena_friendly_review_result ON COMMIT DROP AS
+SELECT public.admin_review_friendly_match_report(
+  '00000000-0000-4000-8000-000000000108'::uuid,
+  r.id,'approve',NULL,NULL,'Synthetic friendly screenshot review'
+) AS result
+FROM public.friendly_match_reports r
+JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id;
+
+SELECT ok(
+  (SELECT (result->>'success')::boolean FROM arena_friendly_review_result),
+  'the Arena owner can approve a friendly screenshot result'
+);
+SELECT ok(
+  (SELECT status='confirmed' AND score_1=1 AND score_2=1
+   FROM public.friendly_matches m JOIN arena_friendly_evidence_fixture f ON f.id=m.id),
+  'owner approval confirms the friendly result without creating an official fixture'
+);
+SELECT ok(
+  (SELECT status='approved' AND reviewed_by='00000000-0000-4000-8000-000000000108'::uuid
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
+  'friendly screenshot report records the owner review decision'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM public.admin_audit_log a JOIN arena_friendly_evidence_fixture f ON f.id=a.entity_id
+    WHERE a.admin_user_id='00000000-0000-4000-8000-000000000108' AND a.action='approve_friendly_result'),
+  'friendly result approval is written to the owner audit log'
+);
+SELECT ok(
+  (SELECT count(*)=2 FROM public.arena_notifications n JOIN arena_friendly_evidence_fixture f ON f.id=n.reference_id
+   WHERE n.event_type='friendly_result_confirmed'),
+  'both players are notified after a friendly result is approved'
 );
 
 SELECT * FROM finish();
