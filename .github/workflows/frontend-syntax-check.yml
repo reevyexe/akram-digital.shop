@@ -100,5 +100,7 @@ jobs:
       - name: Test primary accent contrast
         run: node scripts/accent-contrast.test.mjs
 
+      - name: Test Arena regression guards
+        run: node scripts/arena-regression.test.mjs
       - name: Test Arena Algeria timezone formatting
         run: node scripts/arena-timezone.test.mjs
