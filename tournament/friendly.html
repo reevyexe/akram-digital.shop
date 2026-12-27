@@ -84,7 +84,7 @@ try{
   const ids=matches.map(m=>m.id);
   const {data:reports,error:reportsError}=await db.from('friendly_match_reports').select('id,match_id,submitted_by,proposed_score_1,proposed_score_2,status,submitted_at,screenshot_path,ai_review_status,ai_review_notes,ai_processing_consent_version').in('match_id',ids).order('created_at',{ascending:true});
   if(reportsError)throw reportsError;
-  const reportByMatch=Object.fromEntries((reports||[]).filter(r=>r.status!=='rejected').map(r=>[r.match_id,r]));
+  const {data:aiConsents,error:consentError}=await db.from('friendly_match_ai_consents').select('match_id,user_id,consent_version').in('match_id',ids);\n  if(consentError)throw consentError;\n  const reportByMatch=Object.fromEntries((reports||[]).filter(r=>r.status!=='rejected').map(r=>[r.match_id,r]));
   host.replaceChildren();
   for(const match of matches){
    const report=reportByMatch[match.id],mine=match.player_1===user.id||match.player_2===user.id;
@@ -103,20 +103,47 @@ try{
    if(rejectedReport&&!report)card.append(el('p','The previous screenshot was rejected. You can submit a new result and screenshot.','friendly-meta'));
    if(report){
     card.append(el('p','Screenshot submitted: '+date(report.submitted_at),'friendly-meta'));
-    card.append(el('p',report.ai_processing_consent_version==='2026-12-10-v1'?'AI screenshot check: '+(report.ai_review_status||'pending')+'. Owner approval is still required.':'AI screenshot check: manual review only; no AI processing consent was recorded.','friendly-meta'));
+    const matchConsents=(aiConsents||[]).filter(c=>c.match_id===match.id&&c.consent_version==='2026-12-10-v1');
+    const myConsent=matchConsents.some(c=>c.user_id===user.id);
+    const bothConsented=[match.player_1,match.player_2].every(id=>matchConsents.some(c=>c.user_id===id));
+    card.append(el('p','Optional AI screenshot review: '+matchConsents.length+'/2 players have independently consented. '+(bothConsented?'Both players consented.':'AI review stays disabled until both players opt in separately.')+' Owner approval is always required.','friendly-meta'));
+    if(mine&&report.status==='pending'){
+     const aiButton=el('button',!myConsent?'I agree to optional AI screenshot review':bothConsented?'Run AI screenshot check':'Waiting for opponent consent','btn secondary');
+     aiButton.type='button';aiButton.disabled=(!myConsent&&false)||(!bothConsented&&myConsent)||['pending','clear','flagged'].includes(report.ai_review_status);
+     if(!myConsent||bothConsented){
+      aiButton.disabled=false;
+      aiButton.addEventListener('click',async()=>{
+       aiButton.disabled=true;
+       try{
+        if(!myConsent){
+         const {error:optInError}=await db.from('friendly_match_ai_consents').insert({match_id:match.id,user_id:user.id,consent_version:'2026-12-10-v1'});
+         if(optInError)throw optInError;
+        }
+        const {data:latestConsents,error:latestConsentError}=await db.from('friendly_match_ai_consents').select('user_id,consent_version').eq('match_id',match.id);
+        if(latestConsentError)throw latestConsentError;
+        const ready=[match.player_1,match.player_2].every(id=>(latestConsents||[]).some(c=>c.user_id===id&&c.consent_version==='2026-12-10-v1'));
+        if(!ready){say('Your consent is saved. The other player must opt in separately before AI processing can begin.');await loadMatches();return}
+        const {data:aiResult,error:aiError}=await db.functions.invoke('arena-ai-review',{body:{action:'review_friendly_screenshot',report_id:report.id}});
+        if(aiError)throw aiError;
+        say(aiResult?.message||'AI review request completed. Owner approval is still required.');
+        await loadMatches();
+       }catch(error){say(error.message||'Could not update AI consent or run the screenshot check.',true);aiButton.disabled=false}
+      });
+     }
+     card.append(aiButton);
+    }
     if(report.ai_review_notes)card.append(el('p',report.ai_review_notes,'friendly-meta'));
    }
    if(mine&&canPlay&&match.status==='scheduled'&&!report&&Date.now()<new Date(match.result_deadline_at).getTime()){
-    const form=el('form',undefined,'friendly-form'),s1=el('input'),s2=el('input'),file=el('input'),consent=el('input');
+    const form=el('form',undefined,'friendly-form'),s1=el('input'),s2=el('input'),file=el('input');
     s1.type=s2.type='number';s1.min=s2.min='0';s1.max=s2.max='99';s1.required=s2.required=true;s1.placeholder='Player 1 score';s2.placeholder='Player 2 score';
     file.type='file';file.accept='image/png,image/jpeg,image/webp';file.required=true;
-    consent.type='checkbox';
     const label=(caption,input)=>{const wrap=el('label',caption);wrap.append(input);return wrap};
     const l1=label('Score · '+match.player_1_name_snapshot,s1),l2=label('Score · '+match.player_2_name_snapshot,s2),lf=label('Final match screenshot',file);
     lf.className='wide';
-    const consentLabel=el('label','I confirm both players agree to send this screenshot to OpenAI for an optional AI visual check. If unchecked, the screenshot receives manual owner review only.','consent wide');consentLabel.prepend(consent);
+    const consentNote=el('p','Screenshots are sent for manual owner review by default. Each player can independently opt in to optional AI processing after submission.','friendly-meta');consentNote.className='wide';
     const submit=el('button','Submit friendly result and screenshot','btn');submit.type='submit';const action=el('div',undefined,'wide');action.append(submit);
-    form.append(l1,l2,lf,consentLabel,action);
+    form.append(l1,l2,lf,consentNote,action);
     form.addEventListener('submit',async event=>{
      event.preventDefault();const a=Number(s1.value),b=Number(s2.value);
      if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0||a>99||b>99){say('Enter valid scores between 0 and 99.',true);return}
@@ -129,14 +156,9 @@ try{
       const {error:uploadError}=await db.storage.from('arena-friendly-evidence').upload(path,image,{contentType:image.type,upsert:false});
       if(uploadError)throw uploadError;
       const payload={match_id:match.id,submitted_by:user.id,proposed_score_1:a,proposed_score_2:b,screenshot_path:path};
-      if(consent.checked)payload.ai_processing_consent_version='2026-12-10-v1';
       const {data:createdReport,error:reportError}=await db.from('friendly_match_reports').insert(payload).select('id').single();
       if(reportError){const {error:cleanupError}=await db.storage.from('arena-friendly-evidence').remove([path]);if(cleanupError)throw new Error('The report failed and the uploaded screenshot could not be cleaned up. Contact the Arena owner.');throw reportError}
-      let aiMessage=' Manual owner review is required.';
-      if(consent.checked){
-       try{const {data:aiResult,error:aiError}=await db.functions.invoke('arena-ai-review',{body:{action:'review_friendly_screenshot',report_id:createdReport.id}});if(aiError)aiMessage=' AI review could not run; manual owner review is still required.';else if(aiResult?.status==='clear')aiMessage=' AI visual check completed; owner approval is still required.';else if(aiResult?.status==='flagged'||aiResult?.status==='uncertain')aiMessage=' AI flagged visual details for owner review.';else aiMessage=' AI review is not configured or requires manual review.'}catch{aiMessage=' AI review could not run; manual owner review is still required.'}
-      }
-      say('Friendly screenshot submitted.'+aiMessage);await loadMatches();
+      say('Friendly screenshot submitted. Manual owner review is required unless both players independently opt in to AI processing.');await loadMatches();
      }catch(error){say(error.message||'Could not submit the friendly screenshot.',true);submit.disabled=false}
     });
     card.append(form);
