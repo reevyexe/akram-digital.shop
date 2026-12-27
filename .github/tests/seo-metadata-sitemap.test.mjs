@@ -24,6 +24,7 @@ const EXPECTED_PUBLIC_URLS = [
 ];
 const ARENA_HOME_LINK_PAGES = [
   "tournament/fixtures.html",
+  "tournament/friendly.html",
   "tournament/hub.html",
   "tournament/archive.html",
   "tournament/stats.html",
