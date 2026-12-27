@@ -76,3 +76,13 @@
  .nav-links a:not(.back):hover{background:#162641;border-color:#263e5c}
  .nav-links .back{margin-top:5px}
 }
+
+
+/* Compact desktop link row: the shared helper adds the same navigation destinations across pages. */
+@media(min-width:1280px){
+ .nav{gap:12px}
+ .nav-links{gap:clamp(7px,.9vw,14px)}
+ .nav-links a{font-size:11px}
+ .nav-links .back{padding:7px 9px}
+ .nav-links button{font-size:11px!important;padding:7px 9px!important;min-height:36px!important}
+}
