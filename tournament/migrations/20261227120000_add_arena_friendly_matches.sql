@@ -25,7 +25,7 @@ CREATE TABLE public.friendly_matches (
   CONSTRAINT friendly_matches_distinct_players CHECK (player_1 IS DISTINCT FROM player_2),
   CONSTRAINT friendly_matches_score_pair_check CHECK (
     (score_1 IS NULL AND score_2 IS NULL)
-    OR (score_1 BETWEEN 0 AND 99 AND score_2 BETWEEN 0 AND 99)
+    OR (score_1 IS NOT NULL AND score_2 IS NOT NULL AND score_1 BETWEEN 0 AND 99 AND score_2 BETWEEN 0 AND 99)
   ),
   CONSTRAINT friendly_matches_player_1_same_tournament_fk
     FOREIGN KEY (player_1,tournament_id) REFERENCES public.players(id,tournament_id) ON DELETE SET NULL (player_1),
@@ -329,7 +329,8 @@ DECLARE
   p2_name text;
   p1_team text;
   p2_team text;
-  created_ids uuid[]:=ARRAY[]::uuid[];
+  created_count integer:=0;
+  created_id uuid;
 BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.tournament_admins WHERE user_id=p_admin_id AND role='owner') THEN
     RAISE EXCEPTION 'Owner access required' USING ERRCODE='42501';
@@ -380,11 +381,12 @@ BEGIN
     ) VALUES (
       t.id,round_no,p1,p2,p1_name,p2_name,p1_team,p2_team,'scheduled',
       statement_timestamp(),statement_timestamp(),statement_timestamp()+interval '36 hours'
-    ) RETURNING id INTO created_ids[array_length(created_ids,1)+1];
+    ) RETURNING id INTO created_id;
+    created_count:=created_count+1;
   END LOOP;
   RETURN jsonb_build_object(
     'success',true,'tournament_id',t.id,'round_number',round_no,
-    'eligible_players',player_count,'matches_created',coalesce(array_length(created_ids,1),0),
+    'eligible_players',player_count,'matches_created',created_count,
     'unpaired_player',CASE WHEN player_count%2=1 THEN player_ids[player_count] ELSE NULL END
   );
 END;
@@ -465,7 +467,7 @@ BEGIN
     RETURN jsonb_build_object('success',true,'message','Friendly screenshot rejected. The match is ready for a new submission.');
   END IF;
 
-  IF p_decision NOT IN ('approve','edit') THEN
+  IF p_decision IS NULL OR p_decision NOT IN ('approve','edit') THEN
     RETURN jsonb_build_object('success',false,'status',400,'message','Choose approve, edit or reject.');
   END IF;
   s1:=CASE WHEN p_decision='edit' THEN p_score_1 ELSE r.proposed_score_1 END;
