@@ -120,6 +120,17 @@ try {
           }
           if (route === "/redotpay/" && profile.name === "desktop") {
             await page.locator(".rx-consent-panel .rx-consent-actions").first().locator("button").first().click();
+            await page.waitForTimeout(500);
+            const redotpayConsentState = await page.evaluate(() => ({
+              panelHidden: document.querySelector("#rx-consent-panel")?.hidden,
+              choice: localStorage.getItem("reevyexe_privacy_choices_v1"),
+              gaDisable: window["ga-disable-G-M27L5GF8SM"],
+              trackers: [...document.scripts].filter(s => /analytics\\.js|impactcdn/.test(s.src)).map(s => ({
+                src: s.src,
+                tracker: s.getAttribute("data-rx-tracker"),
+              })),
+            }));
+            console.log("RedotPay consent diagnostic: " + JSON.stringify(redotpayConsentState));
             await page.waitForFunction(() => Boolean(document.querySelector('script[data-rx-tracker="ga4"]')), { timeout: 10000 });
             await page.route("https://url.hk/**", route => route.abort());
             await page.locator('a[href="https://url.hk/a/ywy6fk"][data-product="redotpay-referral"]').click();
