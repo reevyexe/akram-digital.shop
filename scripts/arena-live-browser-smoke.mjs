@@ -97,6 +97,28 @@ try {
           if (initialMotion.storyPinned !== (profile.name === "desktop")) {
             throw new Error("Storefront storytelling pin does not match the desktop/mobile breakpoint.");
           }
+          const heroBackground = await page.locator(".hero").evaluate(el => getComputedStyle(el).backgroundImage);
+          if (!heroBackground.includes("reevyexe-cinematic.svg")) {
+            throw new Error("The cinematic hero image is missing from the computed background; parallax would be invisible.");
+          }
+          const progressResize = await page.evaluate(async () => {
+            const spacer = document.createElement("div");
+            spacer.id = "rx-progress-resize-probe";
+            spacer.style.height = "900px";
+            document.body.appendChild(spacer);
+            window.scrollTo(0, 240);
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const before = Number(document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"));
+            spacer.style.height = "2600px";
+            await new Promise(resolve => setTimeout(resolve, 120));
+            const after = Number(document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"));
+            spacer.remove();
+            window.scrollTo(0, 0);
+            return { before, after };
+          });
+          if (!Number.isFinite(progressResize.before) || !Number.isFinite(progressResize.after) || progressResize.after >= progressResize.before) {
+            throw new Error("Scroll progress did not update after the document height changed without a scroll or resize event.");
+          }
           await page.emulateMedia({ reducedMotion: "reduce" });
           await page.waitForFunction(() => !document.documentElement.classList.contains("rx-motion-ready") && !document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin"));
           const reducedMotionState = await page.evaluate(() => ({
