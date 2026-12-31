@@ -84,6 +84,94 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (route === "/" ) {
+          await page.waitForSelector(".rx-scroll-progress[role='progressbar']", { state: "attached", timeout: 10000 });
+          const initialMotion = await page.evaluate(() => ({
+            progressLabel: document.querySelector(".rx-scroll-progress")?.getAttribute("aria-label"),
+            progressValue: document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"),
+            storyPinned: Boolean(document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin")),
+          }));
+          if (initialMotion.progressLabel !== "Page reading progress" || !/^\d+(?:\.\d+)?$/.test(initialMotion.progressValue || "")) {
+            throw new Error("Storefront scroll progress indicator is missing accessible progress semantics.");
+          }
+          if (initialMotion.storyPinned !== (profile.name === "desktop")) {
+            throw new Error("Storefront storytelling pin does not match the desktop/mobile breakpoint.");
+          }
+          const heroBackground = await page.locator(".hero").evaluate(el => getComputedStyle(el).backgroundImage);
+          if (!heroBackground.includes("reevyexe-cinematic.svg")) {
+            throw new Error("The cinematic hero image is missing from the computed background; parallax would be invisible.");
+          }
+          const progressResize = await page.evaluate(async () => {
+            const html = document.documentElement;
+            const oldScrollBehavior = html.style.scrollBehavior;
+            html.style.scrollBehavior = "auto";
+            const grid = document.getElementById("grid");
+            const spacer = document.createElement("div");
+            spacer.id = "rx-progress-resize-probe";
+            spacer.style.cssText = "grid-column:1/-1;height:800px";
+            grid.appendChild(spacer);
+            await new Promise(resolve => setTimeout(resolve, 60));
+            window.scrollTo(0, 240);
+            await new Promise(resolve => setTimeout(resolve, 60));
+            const heightBefore = document.documentElement.scrollHeight;
+            const before = Number(document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"));
+            const extra = document.createElement("div");
+            extra.id = "rx-progress-resize-extra";
+            extra.style.cssText = "grid-column:1/-1;height:1800px";
+            grid.appendChild(extra);
+            await new Promise(resolve => setTimeout(resolve, 140));
+            const heightAfter = document.documentElement.scrollHeight;
+            const after = Number(document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"));
+            spacer.remove();
+            extra.remove();
+            html.style.scrollBehavior = oldScrollBehavior;
+            window.scrollTo(0, 0);
+            return { before, after, heightBefore, heightAfter };
+          });
+          if (!Number.isFinite(progressResize.before) || !Number.isFinite(progressResize.after) ||
+              progressResize.heightAfter <= progressResize.heightBefore || progressResize.after >= progressResize.before) {
+            throw new Error("Scroll progress did not update after a catalogue content-height change without a scroll or resize event: " + JSON.stringify(progressResize));
+          }
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          await page.waitForTimeout(1200);
+          const reducedMotionClasses = await page.evaluate(() => ({
+            mediaMatches: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+            motionReady: document.documentElement.classList.contains("rx-motion-ready"),
+            storyPinned: Boolean(document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin")),
+          }));
+          if (!reducedMotionClasses.mediaMatches || reducedMotionClasses.motionReady || reducedMotionClasses.storyPinned) {
+            throw new Error("Reduced-motion preference change did not disable reveals and the storytelling pin: " + JSON.stringify(reducedMotionClasses));
+          }
+          const reducedMotionState = await page.evaluate(async () => {
+            window.scrollTo(0, 240);
+            await new Promise(resolve => setTimeout(resolve, 60));
+            const progress = document.querySelector(".rx-scroll-progress");
+            const value = Number(progress?.getAttribute("aria-valuenow"));
+            const transform = progress?.querySelector("span") ? getComputedStyle(progress.querySelector("span")).transform : "none";
+            const scale = transform === "none" ? 1 : new DOMMatrixReadOnly(transform).a;
+            return {
+              progressExists: Boolean(progress),
+              progressValue: value,
+              progressScale: scale,
+              heroParallax: document.querySelector(".hero")?.style.getPropertyValue("--rx-parallax-y") || "",
+              hiddenRevealCount: [...document.querySelectorAll(".reveal")].filter(el => getComputedStyle(el).opacity === "0").length,
+            };
+          });
+          if (!reducedMotionState.progressExists || reducedMotionState.heroParallax || reducedMotionState.hiddenRevealCount) {
+            throw new Error("Storefront reduced-motion mode leaves animated, hidden, or parallax content active.");
+          }
+          if (reducedMotionState.progressValue <= 0 || Math.abs(reducedMotionState.progressScale - reducedMotionState.progressValue / 100) > 0.015) {
+            throw new Error("Reduced-motion mode does not preserve the visible scroll-progress value: " + JSON.stringify(reducedMotionState));
+          }
+          await page.emulateMedia({ reducedMotion: "no-preference" });
+          await page.waitForTimeout(1200);
+          const restoredMotion = await page.evaluate(() => document.documentElement.classList.contains("rx-motion-ready"));
+          if (!restoredMotion) throw new Error("Storefront did not restore motion after the reduced-motion preference was removed.");
+          const restoredPin = await page.locator(".efootball-topup-head").evaluate(el => el.classList.contains("rx-story-pin"));
+          if (restoredPin !== (profile.name === "desktop")) {
+            throw new Error("Storefront did not restore the correct storytelling pin after reduced-motion preference changed.");
+          }
+        }
         if (route === "/tournament/friendly.html" && profile.name === "tablet") {
           const menuToggle = page.locator(".nav-toggle");
           await menuToggle.waitFor({ state: "visible", timeout: 10000 });
