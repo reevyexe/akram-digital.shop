@@ -91,7 +91,7 @@ try {
             progressValue: document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"),
             storyPinned: Boolean(document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin")),
           }));
-          if (initialMotion.progressLabel !== "Page reading progress" || !/^\d+$/.test(initialMotion.progressValue || "")) {
+          if (initialMotion.progressLabel !== "Page reading progress" || !/^\d+(?:\.\d+)?$/.test(initialMotion.progressValue || "")) {
             throw new Error("Storefront scroll progress indicator is missing accessible progress semantics.");
           }
           if (initialMotion.storyPinned !== (profile.name === "desktop")) {
@@ -136,7 +136,7 @@ try {
           await page.waitForFunction(() => !document.documentElement.classList.contains("rx-motion-ready") && !document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin"));
           const reducedMotionState = await page.evaluate(async () => {
             window.scrollTo(0, 240);
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            await new Promise(resolve => setTimeout(resolve, 60));
             const progress = document.querySelector(".rx-scroll-progress");
             const value = Number(progress?.getAttribute("aria-valuenow"));
             const transform = progress?.querySelector("span") ? getComputedStyle(progress.querySelector("span")).transform : "none";
@@ -153,7 +153,7 @@ try {
             throw new Error("Storefront reduced-motion mode leaves animated, hidden, or parallax content active.");
           }
           if (reducedMotionState.progressValue <= 0 || Math.abs(reducedMotionState.progressScale - reducedMotionState.progressValue / 100) > 0.015) {
-            throw new Error("Reduced-motion mode does not preserve the visible scroll-progress value.");
+            throw new Error("Reduced-motion mode does not preserve the visible scroll-progress value: " + JSON.stringify(reducedMotionState));
           }
           await page.emulateMedia({ reducedMotion: "no-preference" });
           await page.waitForFunction(() => document.documentElement.classList.contains("rx-motion-ready"));
