@@ -1,0 +1,24 @@
+/* Storefront scroll engine: restrained motion, clear reading rhythm, mobile-safe defaults. */
+.rx-scroll-progress{position:fixed;inset-block-start:env(safe-area-inset-top,0px);inset-inline:0;z-index:90;height:3px;background:rgba(143,192,255,.12);pointer-events:none}
+.rx-scroll-progress>span{display:block;width:100%;height:100%;background:linear-gradient(90deg,#347fff,#8fc0ff);transform:scaleX(0);transform-origin:left center;will-change:transform}
+html[dir="rtl"] .rx-scroll-progress>span{transform-origin:right center}
+html.rx-motion-ready .reveal{opacity:0;transform:translate3d(0,22px,0);transition:opacity .72s cubic-bezier(.2,.7,.2,1),transform .72s cubic-bezier(.2,.7,.2,1);transition-delay:var(--rx-reveal-delay,0ms);will-change:opacity,transform}
+html.rx-motion-ready .reveal.is-visible{opacity:1;transform:none}
+html.rx-motion-ready .reveal[data-rx-reveal="soft"]{transform:translate3d(0,12px,0)}
+html.rx-motion-ready .reveal[data-rx-reveal="soft"].is-visible{transform:none}
+/* One contained storytelling pin: the eFootball offer heading stays in view while its cards pass. */
+@media(min-width:761px) and (prefers-reduced-motion:no-preference){
+  .efootball-topup-head.rx-story-pin{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);z-index:4;padding:14px 0 16px;margin:0 0 12px;background:linear-gradient(180deg,rgba(12,22,39,.98),rgba(12,22,39,.9));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid rgba(143,192,255,.14)}
+}
+/* Gentle image/hero depth; JS only updates this variable while the hero is near the viewport. */
+.hero{background-position:60% calc(50% + var(--rx-parallax-y,0px))}
+@media(max-width:760px){
+  .rx-scroll-progress{height:2px}
+  html.rx-motion-ready .reveal{transform:translate3d(0,14px,0);transition-duration:.56s}
+  .hero{background-position:58% center}
+}
+@media(prefers-reduced-motion:reduce){
+  .rx-scroll-progress>span{transform:none!important}
+  html.rx-motion-ready .reveal,html.rx-motion-ready .reveal.is-visible{opacity:1;transform:none;transition:none;will-change:auto}
+  .hero{background-position:60% center!important}
+}
