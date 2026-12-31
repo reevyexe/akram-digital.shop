@@ -91,7 +91,7 @@ try {
             progressValue: document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"),
             storyPinned: Boolean(document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin")),
           }));
-          if (initialMotion.progressLabel !== "Page reading progress" || !/^\\d+$/.test(initialMotion.progressValue || "")) {
+          if (initialMotion.progressLabel !== "Page reading progress" || !/^\d+$/.test(initialMotion.progressValue || "")) {
             throw new Error("Storefront scroll progress indicator is missing accessible progress semantics.");
           }
           if (initialMotion.storyPinned !== (profile.name === "desktop")) {
