@@ -6,7 +6,7 @@ Reevyexe Store and Reevyexe Arena are served as a static site from GitHub Pages 
 
 - The storefront and Arena pages are HTML, CSS and browser JavaScript. There is no root `package.json` or frontend bundler in the current repository.
 - Supabase provides Arena authentication, PostgreSQL data, Row Level Security, Storage and Edge Functions.
-- Arena Edge Functions live in `supabase/functions/`: `arena-admin`, `arena-ai-review`, `manage-player-account`, `register-player` and `verify-email`.
+- Arena Edge Functions live in `supabase/functions/`: `arena-admin`, `arena-ai-review`, `manage-player-account`, `owner-console`, `register-player`, `submit-enquiry` and `verify-email`.
 - SQL changes are tracked in `tournament/migrations/`.
 - Public Arena pages live under `tournament/`; keep owner/admin and account pages out of public discovery.
 
@@ -31,8 +31,8 @@ Pull-request Pages validation packages the candidate site but does not deploy it
 | `browser-smoke` | Playwright smoke checks for the storefront and public Arena pages on desktop and mobile. On PRs it serves and tests the PR checkout locally; on main/scheduled runs it tests the production site. |
 | `build` | Packages the GitHub Pages artifact for PR validation. The production Pages workflow separately builds and deploys main. |
 | `syntax` | Runs Node syntax checks over JavaScript files and inline HTML scripts. |
-| `Arena Edge Function Checks` | Deno type-checks the five Arena Edge Functions, runs shared session tests, and checks selected security guards. |
-| `Club Reservation Trigger PostgreSQL Integration` | Runs PostgreSQL 17 integration tests, migration replay and the 98-assertion Arena pgTAP suite against a synthetic CI baseline. |
+| `Arena Edge Function Checks` | Deno type-checks the seven Arena Edge Functions, runs shared session tests, and checks selected security guards. |
+| `Club Reservation Trigger PostgreSQL Integration` | Runs PostgreSQL 17 integration tests, migration replay and the 106-assertion Arena pgTAP suite against a synthetic CI baseline. |
 | `Arena Migration SQL Static Check` | Checks migration-chain and pgTAP contracts. |
 | `Arena 48-hour quota scheduling integration` | Tests the 48-hour scheduling migration and related SQL behavior. |
 
