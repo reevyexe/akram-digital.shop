@@ -8,25 +8,37 @@ const helperSource = shared.slice(shared.indexOf("// Shared helpers for Arena pa
 const sandbox = { window: {}, Response };
 vm.runInNewContext(helperSource, sandbox);
 
-let selected = "";
 const rows = [
   { id: "old-open", status: "registration_open", created_at: "2026-12-20T00:00:00Z" },
   { id: "new-live", status: "in_progress", created_at: "2026-12-26T00:00:00Z" },
-  { id: "new-open", status: "registration_open", created_at: "2026-12-25T00:00:00Z" }
+  { id: "new-open", status: "registration_open", created_at: "2026-12-25T00:00:00Z" },
+  ...Array.from({ length: 30 }, (_, index) => ({
+    id: "cancelled-" + index, status: "cancelled",
+    created_at: new Date(Date.UTC(2026, 11, 31, 0, index)).toISOString()
+  }))
 ];
-const query = {
-  select(value) { selected = value; return this; },
-  neq() { return this; },
-  order() { return this; },
-  limit() { return Promise.resolve({ data: rows, error: null }); }
-};
-const db = { from(table) { assert.equal(table, "tournaments"); return query; } };
+const calls = [];
+const db = { from(table) {
+  assert.equal(table, "tournaments");
+  let status = "";
+  let limit = 0;
+  const query = {
+    select(value) { this.columns = value; return this; },
+    eq(column, value) { assert.equal(column, "status"); status = value; return this; },
+    order(column, options) { assert.equal(column, "created_at"); assert.equal(options.ascending, false); return this; },
+    limit(value) { limit = value; return this; },
+    async maybeSingle() {
+      calls.push({ status, limit });
+      return { data: rows.filter(row => row.status === status).sort((a,b) => b.created_at.localeCompare(a.created_at))[0] || null, error: null };
+    }
+  };
+  return query;
+} };
 const chosen = await sandbox.window.arenaCurrentTournament(db, "id,name,status,max_players", ["in_progress", "registration_open"]);
-assert.equal(selected.split(",").filter(value => value === "status").length, 1, "status must not be selected twice");
-assert.equal(selected.split(",").filter(value => value === "created_at").length, 1, "created_at must not be selected twice");
-assert.equal(chosen.id, "new-live", "explicit status priority must be respected");
+assert.equal(chosen.id, "new-live", "status priority must be applied before lower-priority rows can crowd out candidates");
 const newestOpen = await sandbox.window.arenaCurrentTournament(db, "id,name,max_players", ["registration_open"]);
-assert.equal(newestOpen.id, "new-open", "same-status tie must choose newest tournament");
+assert.equal(newestOpen.id, "new-open", "same-status selection must choose the newest tournament");
+assert.deepEqual(calls.slice(0, 2).map(call => call.status), ["in_progress", "registration_open"]);
 
 const edgeError = await sandbox.window.arenaFunctionMessage(
   { context: new Response(JSON.stringify({ error: "Registration is closed." }), { status: 409 }) },
@@ -37,8 +49,14 @@ assert.equal(edgeError, "Registration is closed.", "Edge Function response messa
 const registration = read("supabase/functions/register-player/index.ts");
 assert.ok(registration.includes('"register-player-attempt", 20, 600'), "raw request ceiling missing");
 assert.ok(registration.includes('"register-player", 3, 600'), "validated registration ceiling missing");
-assert.ok(registration.indexOf("if (!club) return") < registration.indexOf('"register-player", 3, 600'), "invalid club selection must not consume validated quota");
-assert.ok(registration.indexOf("if (existing) return") < registration.indexOf('"register-player", 3, 600'), "duplicate accounts must not consume validated quota");
+const clubGuard = registration.indexOf("if (!club) return");
+const existingGuard = registration.indexOf("if (existing) return");
+const validatedQuota = registration.indexOf('"register-player", 3, 600');
+assert.ok(clubGuard >= 0, "invalid club guard must exist");
+assert.ok(existingGuard >= 0, "duplicate-account guard must exist");
+assert.ok(validatedQuota >= 0, "validated registration quota must exist");
+assert.ok(clubGuard < validatedQuota, "invalid club selection must not consume validated quota");
+assert.ok(existingGuard < validatedQuota, "duplicate accounts must not consume validated quota");
 assert.ok(registration.indexOf('"register-player", 3, 600') < registration.indexOf("register_arena_player_atomic"), "strict quota must run before atomic registration");
 
 const css = read("tournament/assets/tournament.css");
