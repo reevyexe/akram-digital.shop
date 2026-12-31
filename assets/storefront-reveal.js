@@ -18,7 +18,7 @@
   function setProgress(){
     raf=0;var max=Math.max(1,root.scrollHeight-window.innerHeight);
     var pct=Math.max(0,Math.min(100,(window.scrollY||root.scrollTop)/max*100));
-    fill.style.transform='scaleX('+pct/100+')';bar.setAttribute('aria-valuenow',String(Math.round(pct)));
+    fill.style.transform='scaleX('+pct/100+')';bar.setAttribute('aria-valuenow',pct.toFixed(2));
   }
   function scheduleProgress(){if(!raf)raf=window.requestAnimationFrame(setProgress);}
   window.addEventListener('scroll',scheduleProgress,{passive:true});
