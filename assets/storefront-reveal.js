@@ -95,6 +95,9 @@
     else if(media.addListener)media.addListener(callback);
   }
   listenMedia(reduce,onMotionChange);
+  /* Some embedded Chromium/WebKit shells change the media result without delivering
+     MediaQueryList change events; this low-frequency fallback keeps the preference live. */
+  if(reduce)window.setInterval(onMotionChange,1000);
   listenMedia(mobile,function(){
     if(storyHead)storyHead.classList.toggle('rx-story-pin',!mobile.matches&&!reducedMotionActive);
   });
