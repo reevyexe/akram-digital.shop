@@ -133,12 +133,13 @@ try {
             throw new Error("Scroll progress did not update after a catalogue content-height change without a scroll or resize event: " + JSON.stringify(progressResize));
           }
           await page.emulateMedia({ reducedMotion: "reduce" });
-          await page.waitForTimeout(120);
+          await page.waitForTimeout(500);
           const reducedMotionClasses = await page.evaluate(() => ({
+            mediaMatches: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
             motionReady: document.documentElement.classList.contains("rx-motion-ready"),
             storyPinned: Boolean(document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin")),
           }));
-          if (reducedMotionClasses.motionReady || reducedMotionClasses.storyPinned) {
+          if (!reducedMotionClasses.mediaMatches || reducedMotionClasses.motionReady || reducedMotionClasses.storyPinned) {
             throw new Error("Reduced-motion preference change did not disable reveals and the storytelling pin: " + JSON.stringify(reducedMotionClasses));
           }
           const reducedMotionState = await page.evaluate(async () => {
@@ -163,7 +164,7 @@ try {
             throw new Error("Reduced-motion mode does not preserve the visible scroll-progress value: " + JSON.stringify(reducedMotionState));
           }
           await page.emulateMedia({ reducedMotion: "no-preference" });
-          await page.waitForTimeout(120);
+          await page.waitForTimeout(500);
           const restoredMotion = await page.evaluate(() => document.documentElement.classList.contains("rx-motion-ready"));
           if (!restoredMotion) throw new Error("Storefront did not restore motion after the reduced-motion preference was removed.");
           const restoredPin = await page.locator(".efootball-topup-head").evaluate(el => el.classList.contains("rx-story-pin"));
