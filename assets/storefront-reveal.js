@@ -22,7 +22,10 @@
   }
   function scheduleProgress(){if(!raf)raf=window.requestAnimationFrame(setProgress);}
   window.addEventListener('scroll',scheduleProgress,{passive:true});
-  window.addEventListener('resize',scheduleProgress,{passive:true});setProgress();
+  window.addEventListener('resize',scheduleProgress,{passive:true});
+  var progressResizeObserver=null;
+  if('ResizeObserver' in window){progressResizeObserver=new ResizeObserver(scheduleProgress);progressResizeObserver.observe(root);if(doc.body)progressResizeObserver.observe(doc.body);}
+  setProgress();
   function reveal(el){
     if(!el||el.dataset.rxObserved==='1')return;
     el.dataset.rxObserved='1';el.classList.add('reveal');
@@ -64,6 +67,7 @@
     if('MutationObserver' in window){
       if(mutationObserver)mutationObserver.disconnect();
       mutationObserver=new MutationObserver(function(records){
+        scheduleProgress();
         records.forEach(function(record){record.addedNodes.forEach(function(node){
           if(node.nodeType!==1)return;
           if(node.matches&&node.matches('.card'))reveal(node);
