@@ -102,22 +102,31 @@ try {
             throw new Error("The cinematic hero image is missing from the computed background; parallax would be invisible.");
           }
           const progressResize = await page.evaluate(async () => {
+            const html = document.documentElement;
+            const oldScrollBehavior = html.style.scrollBehavior;
+            html.style.scrollBehavior = "auto";
+            const grid = document.getElementById("grid");
             const spacer = document.createElement("div");
             spacer.id = "rx-progress-resize-probe";
-            spacer.style.height = "900px";
-            document.body.appendChild(spacer);
+            spacer.style.cssText = "grid-column:1/-1;height:800px";
+            grid.appendChild(spacer);
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             window.scrollTo(0, 240);
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const heightBefore = document.documentElement.scrollHeight;
             const before = Number(document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"));
             spacer.style.height = "2600px";
-            await new Promise(resolve => setTimeout(resolve, 120));
+            await new Promise(resolve => setTimeout(resolve, 140));
+            const heightAfter = document.documentElement.scrollHeight;
             const after = Number(document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"));
             spacer.remove();
+            html.style.scrollBehavior = oldScrollBehavior;
             window.scrollTo(0, 0);
-            return { before, after };
+            return { before, after, heightBefore, heightAfter };
           });
-          if (!Number.isFinite(progressResize.before) || !Number.isFinite(progressResize.after) || progressResize.after >= progressResize.before) {
-            throw new Error("Scroll progress did not update after the document height changed without a scroll or resize event.");
+          if (!Number.isFinite(progressResize.before) || !Number.isFinite(progressResize.after) ||
+              progressResize.heightAfter <= progressResize.heightBefore || progressResize.after >= progressResize.before) {
+            throw new Error("Scroll progress did not update after a catalogue content-height change without a scroll or resize event: " + JSON.stringify(progressResize));
           }
           await page.emulateMedia({ reducedMotion: "reduce" });
           await page.waitForFunction(() => !document.documentElement.classList.contains("rx-motion-ready") && !document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin"));
