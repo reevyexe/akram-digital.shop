@@ -23,18 +23,18 @@ window.arenaFunctionMessage = async function (error, fallback) {
 window.arenaCurrentTournament = async function (db, columns, priority) {
   const requested = String(columns || "id,name").split(",").map(value => value.trim()).filter(Boolean);
   const selectColumns = [...new Set([...requested, "status", "created_at"])].join(",");
-  const { data, error } = await db.from("tournaments")
-    .select(selectColumns)
-    .neq("status", "draft")
-    .order("created_at", { ascending: false })
-    .limit(25);
-  if (error) throw error;
   const order = priority || ["registration_open", "in_progress", "registration_closed", "completed", "cancelled"];
-  const rank = status => {
-    const index = order.indexOf(status);
-    return index === -1 ? order.length : index;
-  };
-  return (data || []).slice().sort((a, b) =>
-    rank(a.status) - rank(b.status) || new Date(b.created_at) - new Date(a.created_at)
-  )[0] || null;
+  // Query each status separately so a large number of lower-priority rows can never
+  // push the preferred live/open tournament outside an arbitrary result limit.
+  for (const status of order) {
+    const { data, error } = await db.from("tournaments")
+      .select(selectColumns)
+      .eq("status", status)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    if (data) return data;
+  }
+  return null;
 };
