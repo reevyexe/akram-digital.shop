@@ -15,11 +15,13 @@ html.rx-motion-ready .reveal[data-rx-reveal="soft"].is-visible{transform:none}
 @media(max-width:760px){
   .rx-scroll-progress{height:2px}
   html.rx-motion-ready .reveal{transform:translate3d(0,14px,0);transition-duration:.56s}
+  /* Give the portrait hero crop enough vertical image overscan for the same small parallax travel. */
+  .hero{background-size:auto,auto calc(100% + 28px)}
 }
 @media(prefers-reduced-motion:reduce){
   .rx-scroll-progress>span{transform:none!important}
   html.rx-motion-ready .reveal,html.rx-motion-ready .reveal.is-visible{opacity:1;transform:none;transition:none;will-change:auto}
-  .hero{background-position:60% center!important}
+  .hero{background-position:60% center!important;background-size:auto,cover!important}
 }
 
 @media(prefers-reduced-motion:no-preference){html.rx-motion-ready .card.reveal{animation:none!important}}
