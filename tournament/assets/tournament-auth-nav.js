@@ -54,7 +54,7 @@
     if (event.key === "Escape") { closeMenu(); toggle.focus(); }
   });
   window.addEventListener("resize", () => {
-    if (window.matchMedia("(min-width: 761px)").matches) closeMenu();
+    if (window.matchMedia("(min-width: 1280px)").matches) closeMenu();
   });
 
   if (!db || nav.querySelector("[data-arena-logout]")) return;
