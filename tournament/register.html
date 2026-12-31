@@ -70,10 +70,10 @@
   async function loadClubs() {
     const select = document.getElementById("club-id");
     try {
-      const { data: tournament, error: tournamentError } = await client
-        .from("tournaments").select("rules_version").eq("status", "registration_open")
-        .order("created_at", { ascending: true }).limit(1).maybeSingle();
-      if (tournamentError) throw tournamentError;
+      const tournament = await window.arenaCurrentTournament(
+        client, "id,rules_version", ["registration_open", "registration_closed"]
+      );
+      
       if (!tournament?.rules_version) {
         select.replaceChildren(new Option("Registration is not open", ""));
         say("Registration is not currently open.", true);
