@@ -19,7 +19,7 @@ html.rx-motion-ready .reveal[data-rx-reveal="soft"].is-visible{transform:none}
   .hero{background-position:85% 10%,center center,60% calc(50% + var(--rx-parallax-y,0px));background-size:auto,auto,auto calc(100% + 28px)}
 }
 @media(prefers-reduced-motion:reduce){
-  .rx-scroll-progress>span{transform:none!important}
+  
   html.rx-motion-ready .reveal,html.rx-motion-ready .reveal.is-visible{opacity:1;transform:none;transition:none;will-change:auto}
   .hero{background-position:85% 10%,center center,60% center!important;background-size:auto,auto,cover!important}
 }
