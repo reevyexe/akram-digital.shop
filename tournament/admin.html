@@ -21,7 +21,7 @@ const db=window.arenaSupabase,$=id=>document.getElementById(id);let state=null;
 const say=(m,e=false)=>{$('admin-status').textContent=m;$('admin-status').classList.toggle('error',e)};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(label,fn,cls='btn secondary')=>{const b=el('button',label,cls);b.type='button';b.addEventListener('click',()=>Promise.resolve(fn()).catch(e=>say(e.message||'Action failed.',true)));return b};
-const call=async(action,extra={})=>{const {data,error}=await db.functions.invoke('arena-admin',{body:{action,...extra}});if(error)throw error;if(data?.error)throw new Error(data.error);if(data?.success===false)throw new Error(data.message||'Action failed.');return data};
+const call=async(action,extra={})=>{const {data,error}=await db.functions.invoke('arena-admin',{body:{action,...extra}});if(error)throw new Error(await window.arenaFunctionMessage(error,'Action failed.'));if(data?.error)throw new Error(data.error);if(data?.success===false)throw new Error(data.message||'Action failed.');return data};
 const section=(title,host)=>{const box=el('section',undefined,'admin-panel');box.append(el('h2',title));box.append(host);return box};
 const date=v=>v?new Date(v).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Algiers'}):'Not set';
 const playerName=id=>state?.playerMap?.[id]?.display_name||'Unknown player';
@@ -65,7 +65,7 @@ function render(){
    drawButton.disabled=true;drawButton.textContent='Generating draw…';
    try{
      const {data,error}=await db.functions.invoke('arena-draw',{body:{tournament_id:tournament.id}});
-     if(error)throw error;
+     if(error)throw new Error(await window.arenaFunctionMessage(error,'The draw could not be generated.'));
      if(data?.error||data?.success===false)throw new Error(data?.error||data?.message||'The draw could not be generated.');
      say('Draw generated and locked. Four groups and '+data.group_fixtures+' fixtures created.');
      await refresh();
@@ -223,7 +223,7 @@ emailTestButton.addEventListener('click',async()=>{
  emailTestButton.disabled=true;emailTestStatus.textContent='Sending test email…';
  try{
   const {data,error}=await db.functions.invoke('arena-email-test',{body:{}});
-  if(error)throw error;
+  if(error)throw new Error(await window.arenaFunctionMessage(error,'The email test failed.'));
   if(!data?.success)throw new Error(data?.error||'The email test was not accepted.');
   emailTestStatus.textContent='Resend accepted the test for '+data.recipient+'. Message ID: '+(data.provider_id||'not supplied')+'. Check inbox and spam.';
   emailTestStatus.classList.remove('error');

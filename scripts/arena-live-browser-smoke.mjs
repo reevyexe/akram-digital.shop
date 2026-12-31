@@ -40,12 +40,10 @@ try {
   for (const route of routes) {
     const url = new URL(route, base).toString();
     const profiles = [
-      { name: "desktop", viewport: { width: 1365, height: 900 } },
+      { name: "desktop", viewport: { width: 1280, height: 900 } },
+      { name: "tablet", viewport: { width: 1024, height: 900 } },
       { name: "mobile", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     ];
-    if (route === "/tournament/friendly.html") {
-      profiles.push({ name: "tablet", viewport: { width: 1024, height: 900 } });
-    }
     for (const profile of profiles) {
       const context = await browser.newContext({
         viewport: profile.viewport,
@@ -84,6 +82,34 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (route.startsWith("/tournament/") && profile.name === "desktop") {
+          const layout = await page.locator(".nav").evaluate(nav => {
+            const shell = nav.getBoundingClientRect();
+            const links = [...nav.querySelectorAll(".nav-links a")].map(link => {
+              const rect = link.getBoundingClientRect();
+              return { top: Math.round(rect.top), right: rect.right };
+            });
+            const tops = links.map(link => link.top);
+            return { shellRight: shell.right, topSpread: Math.max(0, ...tops) - Math.min(...tops), lastRight: Math.max(0, ...links.map(link => link.right)) };
+          });
+          if (layout.topSpread > 8 || layout.lastRight > layout.shellRight + 2) {
+            throw new Error("Arena desktop navigation wraps or overflows at 1280px: " + JSON.stringify(layout));
+          }
+          console.log("PASS 1280px " + route + " keeps the full navigation on one line.");
+        }
+        if (route.startsWith("/tournament/") && profile.name === "tablet") {
+          const menu = page.locator(".nav-toggle");
+          await menu.waitFor({ state: "visible", timeout: 10000 });
+          if (await menu.getAttribute("aria-expanded") !== "false") {
+            throw new Error("Arena tablet navigation must start collapsed.");
+          }
+          await menu.click();
+          await page.locator(".nav-links.is-open").waitFor({ state: "visible", timeout: 5000 });
+          if (await menu.getAttribute("aria-expanded") !== "true") {
+            throw new Error("Arena tablet Menu control did not update aria-expanded.");
+          }
+          console.log("PASS tablet " + route + " exposes a working Menu control.");
+        }
         if (route === "/" ) {
           await page.waitForSelector(".rx-scroll-progress[role='progressbar']", { state: "attached", timeout: 10000 });
           const initialMotion = await page.evaluate(() => ({
@@ -170,14 +196,6 @@ try {
           const restoredPin = await page.locator(".efootball-topup-head").evaluate(el => el.classList.contains("rx-story-pin"));
           if (restoredPin !== (profile.name === "desktop")) {
             throw new Error("Storefront did not restore the correct storytelling pin after reduced-motion preference changed.");
-          }
-        }
-        if (route === "/tournament/friendly.html" && profile.name === "tablet") {
-          const menuToggle = page.locator(".nav-toggle");
-          await menuToggle.waitFor({ state: "visible", timeout: 10000 });
-          await menuToggle.click();
-          if (!(await page.locator(".nav-links.is-open").count())) {
-            throw new Error("Friendly Matches tablet navigation menu did not open.");
           }
         }
         if (consentGatedArenaRoutes.includes(route)) {
@@ -537,5 +555,5 @@ if (failures.length) {
   console.error(JSON.stringify(failures, null, 2));
   process.exitCode = 1;
 } else {
-  console.log(`PASS: ${routes.length * 2} browser checks across desktop and mobile${isolatedPreview ? " (isolated PR preview; Supabase network blocked)" : " (live public site; read-only checks)"}.`);
+  console.log(`PASS: ${routes.length * 3} browser checks across desktop, tablet and mobile${isolatedPreview ? " (isolated PR preview; Supabase network blocked)" : " (live public site; read-only checks)"}.`);
 }
