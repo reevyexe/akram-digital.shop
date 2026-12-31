@@ -22,3 +22,5 @@ html.rx-motion-ready .reveal[data-rx-reveal="soft"].is-visible{transform:none}
   html.rx-motion-ready .reveal,html.rx-motion-ready .reveal.is-visible{opacity:1;transform:none;transition:none;will-change:auto}
   .hero{background-position:60% center!important}
 }
+
+@media(prefers-reduced-motion:no-preference){html.rx-motion-ready .card.reveal{animation:none!important}}
