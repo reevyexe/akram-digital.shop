@@ -1,4 +1,4 @@
-/* Reevyexe storefront scroll engine. Progressive enhancement; never hides content without working observers. */
+/* Reevyexe storefront scroll engine. Motion is progressive; reading progress works in every motion mode. */
 (function(){
   'use strict';
   var doc=document,root=doc.documentElement;
@@ -13,26 +13,40 @@
   var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)');
   var mobile=window.matchMedia&&window.matchMedia('(max-width: 760px)');
   var targetsSelector='.hero,.brand-showcase,.efootball-topup,.redotpay-service,.catalog-intro,.catalog-tools,.tabs,.info,.foot';
-  var observer=null,mutationObserver=null,raf=0,parallaxObserver=null;
+  var observer=null,parallaxObserver=null,raf=0;
   var hero=doc.querySelector('.hero'),storyHead=doc.querySelector('.efootball-topup-head');
   function setProgress(){
-    raf=0;var max=Math.max(1,root.scrollHeight-window.innerHeight);
+    raf=0;
+    var max=Math.max(1,root.scrollHeight-window.innerHeight);
     var pct=Math.max(0,Math.min(100,(window.scrollY||root.scrollTop)/max*100));
-    fill.style.transform='scaleX('+pct/100+')';bar.setAttribute('aria-valuenow',pct.toFixed(2));
+    fill.style.transform='scaleX('+pct/100+')';
+    bar.setAttribute('aria-valuenow',pct.toFixed(2));
   }
   function scheduleProgress(){if(!raf)raf=window.requestAnimationFrame(setProgress);}
   window.addEventListener('scroll',scheduleProgress,{passive:true});
   window.addEventListener('resize',scheduleProgress,{passive:true});
-  var progressResizeObserver=null;
-  if('ResizeObserver' in window){progressResizeObserver=new ResizeObserver(scheduleProgress);progressResizeObserver.observe(root);if(doc.body)progressResizeObserver.observe(doc.body);}
+  /* Observe layout changes independently of animation so filtering still updates progress
+     when reduced motion is enabled or IntersectionObserver is unavailable. */
+  var grid=doc.getElementById('grid');
+  if('ResizeObserver' in window){
+    var progressResizeObserver=new ResizeObserver(scheduleProgress);
+    progressResizeObserver.observe(root);
+    if(doc.body)progressResizeObserver.observe(doc.body);
+    if(grid)progressResizeObserver.observe(grid);
+  }
+  if('MutationObserver' in window&&grid){
+    var progressMutationObserver=new MutationObserver(scheduleProgress);
+    progressMutationObserver.observe(grid,{childList:true,subtree:true,characterData:true});
+  }
   setProgress();
   function reveal(el){
     if(!el||el.dataset.rxObserved==='1')return;
     el.dataset.rxObserved='1';el.classList.add('reveal');
-    if(!observer){el.classList.add('is-visible');return;}observer.observe(el);
+    if(!observer){el.classList.add('is-visible');return;}
+    observer.observe(el);
   }
   function updateParallax(){
-    if(!hero||reduce&&reduce.matches)return;
+    if(!hero||(reduce&&reduce.matches))return;
     var rect=hero.getBoundingClientRect();
     var travel=Math.max(-12,Math.min(12,(window.innerHeight/2-(rect.top+rect.height/2))*.035));
     hero.style.setProperty('--rx-parallax-y',travel.toFixed(1)+'px');
@@ -42,6 +56,7 @@
     doc.querySelectorAll('.reveal').forEach(function(el){el.classList.add('is-visible');});
     if(hero)hero.style.removeProperty('--rx-parallax-y');
     if(storyHead)storyHead.classList.remove('rx-story-pin');
+    if(observer)observer.disconnect();
     if(parallaxObserver)parallaxObserver.disconnect();
     window.removeEventListener('scroll',updateParallax);
   }
@@ -62,19 +77,8 @@
           if(entry.isIntersecting){window.addEventListener('scroll',updateParallax,{passive:true});updateParallax();}
           else{window.removeEventListener('scroll',updateParallax);hero.style.removeProperty('--rx-parallax-y');}
         });
-      },{rootMargin:'120px 0px 120px 0px'});parallaxObserver.observe(hero);
-    }
-    if('MutationObserver' in window){
-      if(mutationObserver)mutationObserver.disconnect();
-      mutationObserver=new MutationObserver(function(records){
-        scheduleProgress();
-        records.forEach(function(record){record.addedNodes.forEach(function(node){
-          if(node.nodeType!==1)return;
-          if(node.matches&&node.matches('.card'))reveal(node);
-          if(node.querySelectorAll)node.querySelectorAll('.card').forEach(reveal);
-        });});
-      });
-      var grid=doc.getElementById('grid');if(grid)mutationObserver.observe(grid,{childList:true});
+      },{rootMargin:'120px 0px 120px 0px'});
+      parallaxObserver.observe(hero);
     }
   }
   var reducedMotionActive=!!(reduce&&reduce.matches);
@@ -82,8 +86,8 @@
     var nextReduced=!!(reduce&&reduce.matches);
     if(nextReduced===reducedMotionActive)return;
     reducedMotionActive=nextReduced;
-    if(nextReduced){if(observer)observer.disconnect();if(mutationObserver)mutationObserver.disconnect();showAll();}
-    else enableMotion();
+    if(nextReduced)showAll();else enableMotion();
+    scheduleProgress();
   }
   function listenMedia(media,callback){
     if(!media)return;
@@ -91,12 +95,8 @@
     else if(media.addListener)media.addListener(callback);
   }
   listenMedia(reduce,onMotionChange);
-  if(reduce){
-    /* Some embedded browsers miss MediaQueryList change events; keep the preference in sync cheaply. */
-    window.setInterval(onMotionChange,1000);
-    window.addEventListener('focus',onMotionChange);
-    doc.addEventListener('visibilitychange',onMotionChange);
-  }
-  listenMedia(mobile,function(){if(storyHead)storyHead.classList.toggle('rx-story-pin',!mobile.matches&&!reducedMotionActive);});
-  if(reduce&&reduce.matches)showAll();else enableMotion();
+  listenMedia(mobile,function(){
+    if(storyHead)storyHead.classList.toggle('rx-story-pin',!mobile.matches&&!reducedMotionActive);
+  });
+  if(reducedMotionActive)showAll();else enableMotion();
 })();
