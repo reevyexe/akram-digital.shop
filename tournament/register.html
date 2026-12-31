@@ -81,7 +81,7 @@
       }
       window.currentArenaRulesVersion = tournament.rules_version;
       const { data, error } = await client.from("clubs").select("id,name,region").order("sort_order");
-      if (error) throw error;
+      if (error) throw new Error(await window.arenaFunctionMessage(error, "Registration could not be completed. Please try again."));
       select.replaceChildren(new Option("Choose your preferred club", ""));
       for (const club of data || []) select.add(new Option(club.name + " · " + club.region, club.id));
     } catch (error) {
