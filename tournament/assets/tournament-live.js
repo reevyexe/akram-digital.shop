@@ -28,14 +28,9 @@
   }
 
   try {
-    const { data: event, error: eventError } = await db
-      .from('tournaments')
-      .select('id,name,status,max_players,scheduled_start_at')
-      .neq('status', 'draft')
-      .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    if (eventError) throw eventError;
+    const event = typeof window.arenaCurrentTournament === 'function'
+      ? await window.arenaCurrentTournament(db, 'id,name,max_players,scheduled_start_at')
+      : null;
     if (!event) {
       if (format) format.textContent = 'Event details pending';
       setStatus('No open event');
