@@ -115,11 +115,15 @@ try {
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const heightBefore = document.documentElement.scrollHeight;
             const before = Number(document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"));
-            spacer.style.height = "2600px";
+            const extra = document.createElement("div");
+            extra.id = "rx-progress-resize-extra";
+            extra.style.cssText = "grid-column:1/-1;height:1800px";
+            grid.appendChild(extra);
             await new Promise(resolve => setTimeout(resolve, 140));
             const heightAfter = document.documentElement.scrollHeight;
             const after = Number(document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"));
             spacer.remove();
+            extra.remove();
             html.style.scrollBehavior = oldScrollBehavior;
             window.scrollTo(0, 0);
             return { before, after, heightBefore, heightAfter };
