@@ -21,7 +21,9 @@ Deno.serve(async (req: Request) => {
 
   try {
     const user = await requireVerifiedUser(req);
-    await enforceRateLimit(user.id, "register-player", 3, 600);
+    // Bound abusive raw traffic separately; malformed form attempts do not consume
+    // the stricter quota reserved for fully validated registration attempts.
+    await enforceRateLimit(user.id, "register-player-attempt", 20, 600);
     const body = await req.json().catch(() => ({}));
     const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 40) : "";
     const clubId = typeof body.club_id === "string" ? body.club_id : "";
@@ -49,13 +51,13 @@ Deno.serve(async (req: Request) => {
 
     const { data: openTournament, error: openTournamentError } = await admin
       .from("tournaments").select("id,max_players,status,rules_version")
-      .eq("status", "registration_open").order("created_at", { ascending: true }).limit(1).maybeSingle();
+      .eq("status", "registration_open").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (openTournamentError) throw openTournamentError;
     let tournament: any = openTournament;
     if (!tournament) {
       const { data: closedTournament, error: closedTournamentError } = await admin
         .from("tournaments").select("id,max_players,status,rules_version")
-        .eq("status", "registration_closed").order("created_at", { ascending: true }).limit(1).maybeSingle();
+        .eq("status", "registration_closed").order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (closedTournamentError) throw closedTournamentError;
       tournament = closedTournament;
     }
@@ -70,6 +72,9 @@ Deno.serve(async (req: Request) => {
     const { data: existing, error: existingError } = await admin.from("players").select("id").eq("id", user.id).maybeSingle();
     if (existingError) throw existingError;
     if (existing) return jsonResponse({ error: "This account is already registered. Sign in to view your player profile." }, 409, origin);
+
+    // Count only requests that passed field, club, tournament and duplicate-account validation.
+    await enforceRateLimit(user.id, "register-player", 3, 600);
 
     // Keep player creation and profile creation in one database transaction.
     const { data: player, error: registrationError } = await admin.rpc("register_arena_player_atomic", {
