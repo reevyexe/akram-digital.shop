@@ -110,9 +110,9 @@ try {
             spacer.id = "rx-progress-resize-probe";
             spacer.style.cssText = "grid-column:1/-1;height:800px";
             grid.appendChild(spacer);
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            await new Promise(resolve => setTimeout(resolve, 60));
             window.scrollTo(0, 240);
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            await new Promise(resolve => setTimeout(resolve, 60));
             const heightBefore = document.documentElement.scrollHeight;
             const before = Number(document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"));
             const extra = document.createElement("div");
