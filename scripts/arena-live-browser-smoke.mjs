@@ -84,6 +84,36 @@ try {
           throw new Error(`HTTP ${response.status()}`);
         }
         await page.locator("body").waitFor({ state: "visible", timeout: 10000 });
+        if (route === "/" ) {
+          await page.waitForSelector(".rx-scroll-progress[role='progressbar']", { state: "attached", timeout: 10000 });
+          const initialMotion = await page.evaluate(() => ({
+            progressLabel: document.querySelector(".rx-scroll-progress")?.getAttribute("aria-label"),
+            progressValue: document.querySelector(".rx-scroll-progress")?.getAttribute("aria-valuenow"),
+            storyPinned: Boolean(document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin")),
+          }));
+          if (initialMotion.progressLabel !== "Page reading progress" || !/^\\d+$/.test(initialMotion.progressValue || "")) {
+            throw new Error("Storefront scroll progress indicator is missing accessible progress semantics.");
+          }
+          if (initialMotion.storyPinned !== (profile.name === "desktop")) {
+            throw new Error("Storefront storytelling pin does not match the desktop/mobile breakpoint.");
+          }
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          await page.waitForFunction(() => !document.documentElement.classList.contains("rx-motion-ready") && !document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin"));
+          const reducedMotionState = await page.evaluate(() => ({
+            progressExists: Boolean(document.querySelector(".rx-scroll-progress")),
+            heroParallax: document.querySelector(".hero")?.style.getPropertyValue("--rx-parallax-y") || "",
+            hiddenRevealCount: [...document.querySelectorAll(".reveal")].filter(el => getComputedStyle(el).opacity === "0").length,
+          }));
+          if (!reducedMotionState.progressExists || reducedMotionState.heroParallax || reducedMotionState.hiddenRevealCount) {
+            throw new Error("Storefront reduced-motion mode leaves animated, hidden, or parallax content active.");
+          }
+          await page.emulateMedia({ reducedMotion: "no-preference" });
+          await page.waitForFunction(() => document.documentElement.classList.contains("rx-motion-ready"));
+          const restoredPin = await page.locator(".efootball-topup-head").evaluate(el => el.classList.contains("rx-story-pin"));
+          if (restoredPin !== (profile.name === "desktop")) {
+            throw new Error("Storefront did not restore the correct storytelling pin after reduced-motion preference changed.");
+          }
+        }
         if (route === "/tournament/friendly.html" && profile.name === "tablet") {
           const menuToggle = page.locator(".nav-toggle");
           await menuToggle.waitFor({ state: "visible", timeout: 10000 });
