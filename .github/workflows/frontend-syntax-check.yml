@@ -6,11 +6,19 @@ on:
     paths:
       - "**/*.html"
       - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.ts"
+      - "**/*.css"
+      - "**/*.sql"
       - ".github/workflows/frontend-syntax-check.yml"
   pull_request:
     paths:
       - "**/*.html"
       - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.ts"
+      - "**/*.css"
+      - "**/*.sql"
       - ".github/workflows/frontend-syntax-check.yml"
 permissions:
   contents: read
