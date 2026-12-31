@@ -58,6 +58,15 @@ assert.ok(validatedQuota >= 0, "validated registration quota must exist");
 assert.ok(clubGuard < validatedQuota, "invalid club selection must not consume validated quota");
 assert.ok(existingGuard < validatedQuota, "duplicate accounts must not consume validated quota");
 assert.ok(registration.indexOf('"register-player", 3, 600') < registration.indexOf("register_arena_player_atomic"), "strict quota must run before atomic registration");
+const registerPage = read("tournament/register.html");
+assert.ok(registerPage.includes('window.arenaCurrentTournament('), "registration UI must use the shared tournament selector");
+assert.ok(registerPage.includes('["registration_open", "registration_closed"]'), "registration UI must prioritize the same open tournament and use the pre-draw waiting-list fallback");
+assert.ok(registration.includes('.eq("status", "registration_open").order("created_at", { ascending: false })'), "server must select the newest open tournament, matching the UI");
+assert.ok(registration.includes('.eq("status", "registration_closed").order("created_at", { ascending: false })'), "server must select the newest closed tournament for the waiting list");
+const workflow = read(".github/workflows/frontend-syntax-check.yml");
+for (const extension of ["**/*.mjs", "**/*.ts", "**/*.css", "**/*.sql"]) {
+  assert.ok(workflow.includes(extension), `workflow must run Arena regression guards when ${extension} files change`);
+}
 
 const css = read("tournament/assets/tournament.css");
 const navScript = read("tournament/assets/tournament-auth-nav.js");
