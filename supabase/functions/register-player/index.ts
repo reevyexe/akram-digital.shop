@@ -51,13 +51,13 @@ Deno.serve(async (req: Request) => {
 
     const { data: openTournament, error: openTournamentError } = await admin
       .from("tournaments").select("id,max_players,status,rules_version")
-      .eq("status", "registration_open").order("created_at", { ascending: true }).limit(1).maybeSingle();
+      .eq("status", "registration_open").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (openTournamentError) throw openTournamentError;
     let tournament: any = openTournament;
     if (!tournament) {
       const { data: closedTournament, error: closedTournamentError } = await admin
         .from("tournaments").select("id,max_players,status,rules_version")
-        .eq("status", "registration_closed").order("created_at", { ascending: true }).limit(1).maybeSingle();
+        .eq("status", "registration_closed").order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (closedTournamentError) throw closedTournamentError;
       tournament = closedTournament;
     }
