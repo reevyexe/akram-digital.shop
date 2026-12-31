@@ -20,6 +20,8 @@ const routes = [
   "/tournament/friends.html",
   "/tournament/hub.html",
   "/tournament/fixtures.html",
+  "/tournament/friendly.html",
+  "/tournament/achievements.html",
   "/tournament/reset-password.html",
   "/tournament/profile.html",
   "/tournament/archive.html",
@@ -29,7 +31,7 @@ const routes = [
   "/tournament/admin.html",
 ];
 
-const consentGatedArenaRoutes = ["/tournament/", "/tournament/rules.html", "/tournament/community.html", "/tournament/friends.html", "/tournament/hub.html", "/tournament/fixtures.html", "/tournament/profile.html", "/tournament/archive.html", "/tournament/official.html", "/tournament/stats.html"];
+const consentGatedArenaRoutes = ["/tournament/", "/tournament/rules.html", "/tournament/community.html", "/tournament/friends.html", "/tournament/hub.html", "/tournament/fixtures.html", "/tournament/friendly.html", "/tournament/achievements.html", "/tournament/profile.html", "/tournament/archive.html", "/tournament/official.html", "/tournament/stats.html"];
 const trackerFreeArenaRoutes = ["/tournament/admin.html", "/tournament/login.html", "/tournament/notifications.html", "/tournament/register.html", "/tournament/reset-password.html"];
 
 const browser = await chromium.launch({ headless: true });
@@ -37,11 +39,12 @@ const failures = [];
 try {
   for (const route of routes) {
     const url = new URL(route, base).toString();
-    for (const profile of [
+    const profiles = [
       { name: "desktop", viewport: { width: 1280, height: 900 } },
       { name: "tablet", viewport: { width: 1024, height: 900 } },
       { name: "mobile", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
-    ]) {
+    ];
+    for (const profile of profiles) {
       const context = await browser.newContext({
         viewport: profile.viewport,
         isMobile: Boolean(profile.isMobile),
@@ -106,6 +109,14 @@ try {
             throw new Error("Arena tablet Menu control did not update aria-expanded.");
           }
           console.log("PASS tablet " + route + " exposes a working Menu control.");
+        }
+        if (route === "/tournament/friendly.html" && profile.name === "tablet") {
+          const menuToggle = page.locator(".nav-toggle");
+          await menuToggle.waitFor({ state: "visible", timeout: 10000 });
+          await menuToggle.click();
+          if (!(await page.locator(".nav-links.is-open").count())) {
+            throw new Error("Friendly Matches tablet navigation menu did not open.");
+          }
         }
         if (consentGatedArenaRoutes.includes(route)) {
           await page.locator("#rx-consent-title").waitFor({ state: "visible", timeout: 15000 });
@@ -463,5 +474,5 @@ if (failures.length) {
   console.error(JSON.stringify(failures, null, 2));
   process.exitCode = 1;
 } else {
-  console.log(`PASS: ${routes.length * 2} browser checks across desktop and mobile${isolatedPreview ? " (isolated PR preview; Supabase network blocked)" : " (live public site; read-only checks)"}.`);
+  console.log(`PASS: ${routes.length * 3} browser checks across desktop, tablet and mobile${isolatedPreview ? " (isolated PR preview; Supabase network blocked)" : " (live public site; read-only checks)"}.`);
 }

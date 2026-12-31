@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(111);
+SELECT plan(147);
 
 -- Exercise the exact Auth cascade that previously failed. All fixtures are
 -- synthetic and the surrounding test transaction rolls them back.
@@ -1564,6 +1564,325 @@ SELECT ok(
 SELECT ok(
   EXISTS(SELECT 1 FROM public.admin_audit_log WHERE admin_user_id='00000000-0000-4000-8000-000000000108' AND action='promote_waitlisted_player' AND entity_id='00000000-0000-4000-8000-000000000953'),
   'waitlist promotion writes an owner audit record'
+);
+
+
+-- Friendly matches are isolated from official tournament fixtures and standings.
+INSERT INTO auth.users (id,email,email_confirmed_at)
+VALUES
+  ('00000000-0000-4000-8000-000000000113','arena-friendly-player-1@example.invalid',statement_timestamp()),
+  ('00000000-0000-4000-8000-000000000114','arena-friendly-player-2@example.invalid',statement_timestamp()),
+  ('00000000-0000-4000-8000-000000000117','arena-friendly-player-3@example.invalid',statement_timestamp());
+
+INSERT INTO public.tournaments (id,name,status,max_players,draw_at,scheduled_start_at)
+VALUES ('00000000-0000-4000-8000-000000000115','Arena friendly-match test','registration_closed',16,
+  statement_timestamp()-interval '1 hour',statement_timestamp()+interval '12 hours');
+
+INSERT INTO public.players (
+  id,tournament_id,email,email_verified,display_name,club_id,status,instagram_url,rules_accepted_at,rules_version
+)
+VALUES
+  ('00000000-0000-4000-8000-000000000113','00000000-0000-4000-8000-000000000115','arena-friendly-player-1@example.invalid',true,'Friendly Test Player One','00000000-0000-4000-8000-000000000103','registered','https://instagram.com/friendly_test_one',statement_timestamp(),'arena-season-1-v1'),
+  ('00000000-0000-4000-8000-000000000114','00000000-0000-4000-8000-000000000115','arena-friendly-player-2@example.invalid',true,'Friendly Test Player Two','00000000-0000-4000-8000-000000000103','registered','https://instagram.com/friendly_test_two',statement_timestamp(),'arena-season-1-v1'),
+  ('00000000-0000-4000-8000-000000000117','00000000-0000-4000-8000-000000000115','arena-friendly-player-3@example.invalid',true,'Friendly Test Player Three','00000000-0000-4000-8000-000000000103','registered','https://instagram.com/friendly_test_three',statement_timestamp(),'arena-season-1-v1');
+
+CREATE TEMP TABLE arena_friendly_round_result ON COMMIT DROP AS
+SELECT public.generate_arena_friendly_round(
+  '00000000-0000-4000-8000-000000000108'::uuid,
+  '00000000-0000-4000-8000-000000000115'::uuid
+) AS result;
+
+SELECT ok(
+  EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='friendly_matches')
+  AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.friendly_matches'::regclass
+    AND tgname='friendly_matches_validate_player_tournament' AND NOT tgisinternal),
+  'friendly matches use a dedicated table and enforce same-tournament participants'
+);
+SELECT ok(
+  (SELECT relrowsecurity FROM pg_class WHERE oid='public.friendly_matches'::regclass),
+  'friendly matches have row-level security enabled'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='friendly_match_reports'),
+  'friendly screenshot reports use a dedicated report table'
+);
+SELECT ok(
+  (SELECT relrowsecurity FROM pg_class WHERE oid='public.friendly_match_reports'::regclass),
+  'friendly screenshot reports have row-level security enabled'
+);
+SELECT ok(
+  NOT has_table_privilege('anon','public.friendly_matches','SELECT')
+  AND NOT has_table_privilege('anon','public.friendly_match_reports','SELECT')
+  AND NOT has_table_privilege('anon','public.friendly_match_reports','INSERT'),
+  'anonymous visitors cannot read or submit friendly match data'
+);
+SELECT ok(
+  to_regprocedure('public.generate_arena_friendly_round(uuid,uuid)') IS NOT NULL,
+  'owner-only random friendly round generator exists'
+);
+SELECT ok(
+  NOT has_function_privilege('anon',to_regprocedure('public.generate_arena_friendly_round(uuid,uuid)'),'EXECUTE')
+  AND NOT has_function_privilege('authenticated',to_regprocedure('public.generate_arena_friendly_round(uuid,uuid)'),'EXECUTE')
+  AND has_function_privilege('service_role',to_regprocedure('public.generate_arena_friendly_round(uuid,uuid)'),'EXECUTE'),
+  'friendly round generation is callable only by the server service role'
+);
+SELECT ok(
+  NOT has_function_privilege('anon',to_regprocedure('public.claim_arena_friendly_ai_review(uuid)'),'EXECUTE')
+  AND NOT has_function_privilege('authenticated',to_regprocedure('public.claim_arena_friendly_ai_review(uuid)'),'EXECUTE')
+  AND has_function_privilege('service_role',to_regprocedure('public.claim_arena_friendly_ai_review(uuid)'),'EXECUTE'),
+  'friendly AI screenshot claims are service-role only'
+);
+SELECT ok(
+  NOT has_function_privilege('anon',to_regprocedure('public.admin_review_friendly_match_report(uuid,uuid,text,integer,integer,text)'),'EXECUTE')
+  AND NOT has_function_privilege('authenticated',to_regprocedure('public.admin_review_friendly_match_report(uuid,uuid,text,integer,integer,text)'),'EXECUTE')
+  AND has_function_privilege('service_role',to_regprocedure('public.admin_review_friendly_match_report(uuid,uuid,text,integer,integer,text)'),'EXECUTE'),
+  'friendly result approval is service-role only'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM storage.buckets WHERE id='arena-friendly-evidence' AND public IS FALSE AND file_size_limit=10485760),
+  'friendly screenshots use a separate private 10 MB evidence bucket'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='friendly_match_evidence_upload' AND cmd='INSERT'),
+  'only eligible friendly participants can upload friendly screenshots'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='friendly_match_reports' AND policyname='friendly_match_reports_participant_insert' AND cmd='INSERT'),
+  'friendly screenshot reports require participant ownership and an eligible match'
+);
+SELECT ok(
+  (SELECT (result->>'success')::boolean FROM arena_friendly_round_result),
+  'the owner can generate a random friendly round after the draw while players wait for the scheduled tournament start'
+);
+SELECT ok(
+  (SELECT result->>'eligible_players'='3' AND result->>'matches_created'='1' AND result->>'unpaired_player' IS NOT NULL FROM arena_friendly_round_result),
+  'the friendly round pairs all eligible players exactly once'
+);
+SELECT ok(
+  (SELECT count(*)=1 AND bool_and(player_1 IS NOT NULL AND player_2 IS NOT NULL AND player_1<>player_2)
+   FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'),
+  'the random round creates one distinct two-player friendly fixture'
+);
+SELECT ok(
+  (SELECT bool_and(result_deadline_at=(SELECT scheduled_start_at FROM public.tournaments WHERE id='00000000-0000-4000-8000-000000000115'))
+   FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'),
+  'friendly match deadlines never extend beyond the official scheduled start'
+);
+SELECT ok(
+  NOT EXISTS (SELECT 1 FROM public.matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'),
+  'friendly round generation never inserts or changes official tournament matches'
+);
+SELECT ok(
+  (SELECT count(*)=2 FROM public.arena_notifications WHERE reference_id IN
+    (SELECT id FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115')
+    AND event_type='friendly_match_ready')
+  AND (SELECT count(*)=1 FROM public.arena_notifications n
+    WHERE n.reference_id='00000000-0000-4000-8000-000000000115'
+      AND n.event_type='friendly_match_waiting'
+      AND n.user_id NOT IN (
+        SELECT player_1 FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'
+        UNION SELECT player_2 FROM public.friendly_matches WHERE tournament_id='00000000-0000-4000-8000-000000000115'
+      )),
+  'paired players and the odd unpaired player receive appropriate notifications'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM public.admin_audit_log WHERE admin_user_id='00000000-0000-4000-8000-000000000108'
+    AND action='generate_friendly_round' AND entity_id='00000000-0000-4000-8000-000000000115'),
+  'friendly round generation is recorded in the owner audit log'
+);
+
+
+-- Exercise the authenticated friendly screenshot submission path with synthetic storage evidence.
+CREATE TEMP TABLE arena_friendly_evidence_fixture ON COMMIT DROP AS
+SELECT id,player_1,player_2
+FROM public.friendly_matches
+WHERE tournament_id='00000000-0000-4000-8000-000000000115'
+LIMIT 1;
+GRANT SELECT ON arena_friendly_evidence_fixture TO authenticated;
+
+INSERT INTO auth.sessions (id,user_id,created_at,not_after)
+VALUES
+  ('00000000-0000-4000-8000-000000000213','00000000-0000-4000-8000-000000000113',statement_timestamp(),statement_timestamp()+interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000214','00000000-0000-4000-8000-000000000114',statement_timestamp(),statement_timestamp()+interval '1 hour'),
+  ('00000000-0000-4000-8000-000000000217','00000000-0000-4000-8000-000000000117',statement_timestamp(),statement_timestamp()+interval '1 hour');
+
+SELECT set_config('request.jwt.claim.sub',(SELECT player_1::text FROM arena_friendly_evidence_fixture),true);
+SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
+  'sub',player_1::text,
+  'session_id',CASE player_1::text
+    WHEN '00000000-0000-4000-8000-000000000113' THEN '00000000-0000-4000-8000-000000000213'
+    WHEN '00000000-0000-4000-8000-000000000114' THEN '00000000-0000-4000-8000-000000000214'
+    ELSE '00000000-0000-4000-8000-000000000217'
+  END
+)::text FROM arena_friendly_evidence_fixture),true);
+SET LOCAL ROLE authenticated;
+INSERT INTO storage.objects(bucket_id,name)
+SELECT 'arena-friendly-evidence',id::text||'/'||player_1::text||'/test.png'
+FROM arena_friendly_evidence_fixture;
+INSERT INTO storage.objects(bucket_id,name)
+SELECT 'arena-friendly-evidence',f.id::text||'/'||f.player_1::text||'/test-'||n||'.png'
+FROM arena_friendly_evidence_fixture f CROSS JOIN generate_series(2,3) n;
+INSERT INTO public.friendly_match_reports (
+  match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path
+)
+SELECT id,player_1,1,1,id::text||'/'||player_1::text||'/test.png'
+FROM arena_friendly_evidence_fixture;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claims','{}',true);
+
+SELECT ok(
+  (SELECT count(*)=1 AND bool_and(status='pending' AND ai_processing_consent_version IS NULL AND ai_processing_consent_at IS NULL)
+   FROM public.friendly_match_reports r
+   JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
+  'submitting friendly evidence does not imply consent to AI processing'
+);
+SELECT ok(
+  NOT private.can_upload_friendly_evidence(
+    (SELECT id::text||'/'||player_1::text||'/fourth.png' FROM arena_friendly_evidence_fixture),
+    (SELECT player_1 FROM arena_friendly_evidence_fixture)
+  ),
+  'friendly evidence uploads are capped at three objects per player and match'
+);
+SELECT ok(
+  (SELECT status='reported' AND screenshot_submitted_at IS NOT NULL
+   FROM public.friendly_matches m JOIN arena_friendly_evidence_fixture f ON f.id=m.id),
+  'friendly screenshot submission moves only the friendly fixture into reported status'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM public.admin_inbox i JOIN arena_friendly_evidence_fixture f ON f.id=i.reference_id
+    WHERE i.category='screenshot_review' AND i.title='Friendly match screenshot needs review'),
+  'friendly screenshot submission creates a dedicated owner-review inbox item'
+);
+SELECT ok(
+  (SELECT count(*)=2 FROM public.arena_notifications n JOIN arena_friendly_evidence_fixture f ON f.id=n.reference_id
+   WHERE n.event_type='friendly_evidence_submitted'),
+  'both friendly participants are notified when screenshot evidence is submitted'
+);
+SELECT set_config('request.jwt.claim.sub',(SELECT player_1::text FROM arena_friendly_evidence_fixture),true);
+SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
+  'sub',player_1::text,
+  'session_id',CASE player_1::text
+    WHEN '00000000-0000-4000-8000-000000000113' THEN '00000000-0000-4000-8000-000000000213'
+    WHEN '00000000-0000-4000-8000-000000000114' THEN '00000000-0000-4000-8000-000000000214'
+    ELSE '00000000-0000-4000-8000-000000000217'
+  END
+)::text FROM arena_friendly_evidence_fixture),true);
+SET LOCAL ROLE authenticated;
+SELECT public.record_arena_friendly_ai_consent(r.id)
+FROM public.friendly_match_reports r
+JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+WHERE r.status='pending';
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claims','{}',true);
+SELECT ok(
+  (SELECT public.claim_arena_friendly_ai_review(r.id) IS FALSE
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
+  'one player consent alone cannot authorize AI screenshot processing'
+);
+
+SELECT set_config('request.jwt.claim.sub',(SELECT player_2::text FROM arena_friendly_evidence_fixture),true);
+SELECT set_config('request.jwt.claims',(SELECT jsonb_build_object(
+  'sub',player_2::text,
+  'session_id',CASE player_2::text
+    WHEN '00000000-0000-4000-8000-000000000113' THEN '00000000-0000-4000-8000-000000000213'
+    WHEN '00000000-0000-4000-8000-000000000114' THEN '00000000-0000-4000-8000-000000000214'
+    ELSE '00000000-0000-4000-8000-000000000217'
+  END
+)::text FROM arena_friendly_evidence_fixture),true);
+SET LOCAL ROLE authenticated;
+SELECT public.record_arena_friendly_ai_consent(r.id)
+FROM public.friendly_match_reports r
+JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+WHERE r.status='pending';
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','',true);
+SELECT set_config('request.jwt.claims','{}',true);
+SELECT ok(
+  (SELECT count(*)=2 FROM public.friendly_match_ai_consents c
+   JOIN public.friendly_match_reports r ON r.id=c.report_id
+   JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+   WHERE r.status='pending'),
+  'both friendly participants must record separate AI-processing consent'
+);
+SELECT ok(
+  (SELECT public.claim_arena_friendly_ai_review(r.id) IS TRUE
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id),
+  'the friendly screenshot bot can atomically claim a report after both players consent'
+);
+
+SELECT ok(
+  (SELECT (public.admin_review_friendly_match_report(
+    '00000000-0000-4000-8000-000000000108'::uuid,r.id,'reject',NULL,NULL,'Synthetic resubmission test'
+  )->>'success')::boolean
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+   WHERE r.status='pending'),
+  'rejecting a friendly screenshot reopens the match for a replacement submission'
+);
+INSERT INTO public.friendly_match_reports (
+  match_id,submitted_by,proposed_score_1,proposed_score_2,screenshot_path
+)
+SELECT f.id,f.player_1,1,1,f.id::text||'/'||f.player_1::text||'/test.png'
+FROM arena_friendly_evidence_fixture f;
+SELECT ok(
+  (SELECT count(*)=0 FROM public.friendly_match_ai_consents c
+   JOIN public.friendly_match_reports r ON r.id=c.report_id
+   JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+   WHERE r.status='pending'),
+  'a replacement screenshot starts with no inherited AI consents'
+);
+SELECT ok(
+  (SELECT public.claim_arena_friendly_ai_review(r.id) IS FALSE
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+   WHERE r.status='pending'),
+  'a replacement screenshot cannot reuse consent from the rejected report'
+);
+
+
+CREATE TEMP TABLE arena_friendly_review_result ON COMMIT DROP AS
+SELECT public.admin_review_friendly_match_report(
+  '00000000-0000-4000-8000-000000000108'::uuid,
+  r.id,'approve',NULL,NULL,'Synthetic friendly screenshot review'
+) AS result
+FROM public.friendly_match_reports r
+JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+WHERE r.status='pending';
+
+SELECT ok(
+  (SELECT (result->>'success')::boolean FROM arena_friendly_review_result),
+  'the Arena owner can approve a friendly screenshot result'
+);
+SELECT ok(
+  (SELECT status='confirmed' AND score_1=1 AND score_2=1
+   FROM public.friendly_matches m JOIN arena_friendly_evidence_fixture f ON f.id=m.id),
+  'owner approval confirms the friendly result without creating an official fixture'
+);
+SELECT ok(
+  (SELECT status='approved' AND reviewed_by='00000000-0000-4000-8000-000000000108'::uuid
+   FROM public.friendly_match_reports r JOIN arena_friendly_evidence_fixture f ON f.id=r.match_id
+   WHERE r.status='approved'),
+  'friendly screenshot report records the owner review decision'
+);
+SELECT ok(
+  EXISTS (SELECT 1 FROM public.admin_audit_log a JOIN arena_friendly_evidence_fixture f ON f.id=a.entity_id
+    WHERE a.admin_user_id='00000000-0000-4000-8000-000000000108' AND a.action='approve_friendly_result'),
+  'friendly result approval is written to the owner audit log'
+);
+SELECT ok(
+  (SELECT count(*)=2 FROM public.arena_notifications n JOIN arena_friendly_evidence_fixture f ON f.id=n.reference_id
+   WHERE n.event_type='friendly_result_confirmed'),
+  'both players are notified after a friendly result is approved'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public' AND tablename='friendly_match_ai_consents'
+      AND policyname='friendly_match_ai_consents_active_session'
+      AND permissive='RESTRICTIVE' AND cmd='ALL'
+  ),
+  'AI consent records require an active authenticated session'
 );
 
 SELECT * FROM finish();

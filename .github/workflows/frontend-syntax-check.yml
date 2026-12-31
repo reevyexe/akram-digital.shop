@@ -102,5 +102,8 @@ jobs:
 
       - name: Test Arena regression guards
         run: node scripts/arena-regression.test.mjs
+
       - name: Test Arena Algeria timezone formatting
         run: node scripts/arena-timezone.test.mjs
+      - name: Test Arena achievement definitions and progress rules
+        run: node scripts/arena-achievements.test.mjs

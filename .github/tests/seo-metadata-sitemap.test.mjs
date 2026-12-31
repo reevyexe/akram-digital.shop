@@ -24,12 +24,13 @@ const EXPECTED_PUBLIC_URLS = [
 ];
 const ARENA_HOME_LINK_PAGES = [
   "tournament/fixtures.html",
+  "tournament/friendly.html",
   "tournament/hub.html",
   "tournament/archive.html",
   "tournament/stats.html",
   "tournament/official.html",
 ];
-const PRIVATE_ARENA_PATH = /\/tournament\/(?:admin|friends|login|notifications|profile|register|reset-password)(?:\/|\.html|$)/i;
+const PRIVATE_ARENA_PATH = /\/tournament\/(?:admin|friends|friendly|login|notifications|profile|register|reset-password)(?:\/|\.html|$)/i;
 
 function read(path) {
   return readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
@@ -115,6 +116,12 @@ test("private Arena routes are excluded from the public sitemap", () => {
   for (const url of sitemapUrls()) {
     assert.equal(PRIVATE_ARENA_PATH.test(new URL(url).pathname), false, `private route listed: ${url}`);
   }
+});
+
+test("Friendly Matches is a noindex member-only Arena route", () => {
+  const friendly = read("tournament/friendly.html");
+  assert.match(friendly, /<meta\s+name=["']robots["']\s+content=["']noindex,nofollow["']/i);
+  assert.equal(sitemapUrls().includes(`${ORIGIN}/tournament/friendly.html`), false);
 });
 
 test("robots.txt allows public crawling, excludes Cloudflare internals, and points to the sitemap", () => {
