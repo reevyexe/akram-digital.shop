@@ -91,6 +91,12 @@
     else if(media.addListener)media.addListener(callback);
   }
   listenMedia(reduce,onMotionChange);
+  if(reduce){
+    /* Some embedded browsers miss MediaQueryList change events; keep the preference in sync cheaply. */
+    window.setInterval(onMotionChange,1000);
+    window.addEventListener('focus',onMotionChange);
+    doc.addEventListener('visibilitychange',onMotionChange);
+  }
   listenMedia(mobile,function(){if(storyHead)storyHead.classList.toggle('rx-story-pin',!mobile.matches&&!reducedMotionActive);});
   if(reduce&&reduce.matches)showAll();else enableMotion();
 })();
