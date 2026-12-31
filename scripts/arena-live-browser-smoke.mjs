@@ -121,13 +121,26 @@ try {
           }
           await page.emulateMedia({ reducedMotion: "reduce" });
           await page.waitForFunction(() => !document.documentElement.classList.contains("rx-motion-ready") && !document.querySelector(".efootball-topup-head")?.classList.contains("rx-story-pin"));
-          const reducedMotionState = await page.evaluate(() => ({
-            progressExists: Boolean(document.querySelector(".rx-scroll-progress")),
-            heroParallax: document.querySelector(".hero")?.style.getPropertyValue("--rx-parallax-y") || "",
-            hiddenRevealCount: [...document.querySelectorAll(".reveal")].filter(el => getComputedStyle(el).opacity === "0").length,
-          }));
+          const reducedMotionState = await page.evaluate(async () => {
+            window.scrollTo(0, 240);
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const progress = document.querySelector(".rx-scroll-progress");
+            const value = Number(progress?.getAttribute("aria-valuenow"));
+            const transform = progress?.querySelector("span") ? getComputedStyle(progress.querySelector("span")).transform : "none";
+            const scale = transform === "none" ? 1 : new DOMMatrixReadOnly(transform).a;
+            return {
+              progressExists: Boolean(progress),
+              progressValue: value,
+              progressScale: scale,
+              heroParallax: document.querySelector(".hero")?.style.getPropertyValue("--rx-parallax-y") || "",
+              hiddenRevealCount: [...document.querySelectorAll(".reveal")].filter(el => getComputedStyle(el).opacity === "0").length,
+            };
+          });
           if (!reducedMotionState.progressExists || reducedMotionState.heroParallax || reducedMotionState.hiddenRevealCount) {
             throw new Error("Storefront reduced-motion mode leaves animated, hidden, or parallax content active.");
+          }
+          if (reducedMotionState.progressValue <= 0 || Math.abs(reducedMotionState.progressScale - reducedMotionState.progressValue / 100) > 0.015) {
+            throw new Error("Reduced-motion mode does not preserve the visible scroll-progress value.");
           }
           await page.emulateMedia({ reducedMotion: "no-preference" });
           await page.waitForFunction(() => document.documentElement.classList.contains("rx-motion-ready"));
