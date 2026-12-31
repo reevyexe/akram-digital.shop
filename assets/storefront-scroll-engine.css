@@ -11,7 +11,7 @@ html.rx-motion-ready .reveal[data-rx-reveal="soft"].is-visible{transform:none}
   .efootball-topup-head.rx-story-pin{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);z-index:4;padding:14px 0 16px;margin:0 0 12px;background:linear-gradient(180deg,rgba(12,22,39,.98),rgba(12,22,39,.9));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid rgba(143,192,255,.14)}
 }
 /* Gentle parallax on the existing cinematic SVG hero background; loaded after the inline hero background declaration. */
-.hero{background-image:radial-gradient(ellipse at 85% 10%,rgba(139,124,255,.24),transparent 45%),linear-gradient(135deg,#17213a,#10182b 65%,#1a2140),url('/assets/reevyexe-cinematic.svg');background-position:85% 10%,center center,60% calc(50% + var(--rx-parallax-y,0px));background-size:auto,auto,cover;background-repeat:no-repeat}
+.hero{background-image:radial-gradient(ellipse at 85% 10%,rgba(139,124,255,.24),transparent 45%),linear-gradient(135deg,rgba(23,33,58,.88),rgba(16,24,43,.66) 65%,rgba(26,33,64,.38)),url('/assets/reevyexe-cinematic.svg');background-position:85% 10%,center center,60% calc(50% + var(--rx-parallax-y,0px));background-size:auto,auto,cover;background-repeat:no-repeat}
 @media(max-width:760px){
   .rx-scroll-progress{height:2px}
   html.rx-motion-ready .reveal{transform:translate3d(0,14px,0);transition-duration:.56s}
