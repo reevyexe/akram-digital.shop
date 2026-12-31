@@ -11,7 +11,7 @@
   bar.setAttribute('aria-valuemax','100');
   var fill=doc.createElement('span');bar.appendChild(fill);doc.body.appendChild(bar);
   var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)');
-  var mobile=window.matchMedia&&window.matchMedia('(max-width: 760px)');
+  var desktop=window.matchMedia&&window.matchMedia('(min-width: 1280px)');
   var targetsSelector='.hero,.brand-showcase,.efootball-topup,.redotpay-service,.catalog-intro,.catalog-tools,.tabs,.info,.foot';
   var observer=null,parallaxObserver=null,raf=0;
   var hero=doc.querySelector('.hero'),storyHead=doc.querySelector('.efootball-topup-head');
@@ -69,7 +69,7 @@
     root.classList.add('rx-motion-ready');
     doc.querySelectorAll(targetsSelector).forEach(reveal);
     doc.querySelectorAll('#grid .card').forEach(reveal);
-    if(storyHead&&!mobile.matches)storyHead.classList.add('rx-story-pin');
+    if(storyHead&&desktop&&desktop.matches)storyHead.classList.add('rx-story-pin');
     if(hero){
       if(parallaxObserver)parallaxObserver.disconnect();
       parallaxObserver=new IntersectionObserver(function(entries){
@@ -98,8 +98,8 @@
   /* Some embedded Chromium/WebKit shells change the media result without delivering
      MediaQueryList change events; this low-frequency fallback keeps the preference live. */
   if(reduce)window.setInterval(onMotionChange,1000);
-  listenMedia(mobile,function(){
-    if(storyHead)storyHead.classList.toggle('rx-story-pin',!mobile.matches&&!reducedMotionActive);
+  listenMedia(desktop,function(){
+    if(storyHead)storyHead.classList.toggle('rx-story-pin',!!(desktop&&desktop.matches)&&!reducedMotionActive);
   });
   if(reducedMotionActive)showAll();else enableMotion();
 })();
