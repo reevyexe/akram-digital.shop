@@ -270,10 +270,11 @@ try {
           if (!cardCount || disclosureCount !== cardCount) {
             throw new Error(`Expected one individual disclosure per partner card; found ${disclosureCount} for ${cardCount} cards.`);
           }
-          const englishDisclosure = await page.locator("article.card.partner").first().locator(".partner-disclosure").innerText();
-          if (!/Affiliate link/i.test(englishDisclosure)) throw new Error("The English affiliate disclosure is not visible beside the offer.");
+          if (await page.locator("html").getAttribute("lang") !== "en") await page.locator("#lang-btn").click();
+          const englishDisclosure = await page.locator('article.card.partner[data-product="vpn"] .partner-disclosure').innerText();
+          if (!/Affiliate link/i.test(englishDisclosure)) throw new Error("The English affiliate disclosure is not visible beside the Surfshark offer.");
           await page.locator("#lang-btn").click();
-          const arabicDisclosure = await page.locator("article.card.partner").first().locator(".partner-disclosure").innerText();
+          const arabicDisclosure = await page.locator('article.card.partner[data-product="vpn"] .partner-disclosure').innerText();
           if (!/رابط تسويق بالعمولة/.test(arabicDisclosure)) throw new Error("The Arabic affiliate disclosure is not visible beside the offer.");
           console.log("PASS " + profile.name + " every partner offer has a visible bilingual disclosure.");
           const redotpayOffer = page.locator('article.card.partner[data-product="redotpay-referral"]');
